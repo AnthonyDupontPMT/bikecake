@@ -8,6 +8,7 @@ interface Props {
   capabilities?: TrainerCapabilities;
   enabled: boolean;
   onTargetChange: (t: Target) => void;
+  onResult?: (t: Target, ok: boolean) => void;
 }
 
 const MODES: { id: Mode; label: string; help: string }[] = [
@@ -20,7 +21,7 @@ const MODES: { id: Mode; label: string; help: string }[] = [
 const STEP = { erg: 5, sim: 0.5, resistance: 5 };
 const BIG_STEP = { erg: 25, sim: 2, resistance: 10 };
 
-export function ControlPanel({ trainer, capabilities, enabled, onTargetChange }: Props) {
+export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, onResult }: Props) {
   const [mode, setMode] = useState<Mode>('free');
   const [watts, setWatts] = useState(150);
   const [grade, setGrade] = useState(0);
@@ -51,6 +52,7 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange }:
       lastSent.current = { trainer, key };
       const res = await trainer.setTarget(target);
       setResult({ ...res, at: Date.now() });
+      onResult?.(target, res.ok);
     }, 250);
     return () => clearTimeout(timer.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps

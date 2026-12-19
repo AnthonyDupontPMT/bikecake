@@ -1,4 +1,4 @@
-# Roulevent
+# BikeCake
 
 App de vélo d'intérieur dans le navigateur, avec son propre monde et son propre style.
 **Phase 1 : le lien avec le home trainer** (Van Rysel D100, protocole FTMS, par Web Bluetooth).
@@ -13,6 +13,17 @@ App de vélo d'intérieur dans le navigateur, avec son propre monde et son propr
 - **Mode démo** sans matériel, et panneau **Diagnostic** (capacités FTMS, firmware, paquets bruts, accusés de commande) avec « Copier le rapport ».
 - Écran maintenu allumé pendant la sortie (Wake Lock, si le navigateur le permet).
 - Clavier : `↑`/`↓` ajustent la consigne (`Maj` = grand pas), `1`–`4` changent de mode.
+
+## Le côté jeu
+
+Même en développement, BikeCake se joue :
+
+- **Quêtes d'atelier** : chaque étape du test du trainer rapporte de l'XP (Premier contact, Premiers tours,
+  Ça grimpe, Métronome, Phénix, Mécano…). Le panneau « Atelier » sert donc aussi de liste de contrôle.
+- **Niveaux pâtissiers** : Pâte crue → Génoise → Biscuit roulé → Fraisier → Forêt-noire → Pièce montée.
+- **Parts de gâteau** : 1 part = 350 kJ produits (≈ 350 kcal brûlées). Rouler rapporte aussi 1 XP par 10 kJ.
+- Seul un **vrai trainer** fait progresser : le mode démo ne débloque que « Répétition générale ».
+- La progression est gardée dans le navigateur (localStorage).
 
 ## Lancer
 
@@ -40,6 +51,8 @@ Web Bluetooth exige aussi HTTPS. Deux options :
 4. Vérifier dans **Diagnostic** : profil FTMS, ERG oui/non, pente oui/non, plage ERG.
 5. Pédaler : les chiffres bougent ? Onglet **Pente**, monter à +5 % : ça doit durcir. Onglet **ERG** à 150 W puis 250 W.
 6. En cas de souci, « Copier le rapport » et le coller dans la conversation avec Claude.
+
+Chaque étape réussie coche une quête dans le panneau « Atelier ».
 
 ## Structure
 

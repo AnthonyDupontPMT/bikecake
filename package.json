@@ -1,7 +1,7 @@
 {
-  "name": "roulevent",
+  "name": "bikecake",
   "version": "0.1.0",
-  "description": "Roulevent — app de vélo d’intérieur (phase 1 : lien home trainer FTMS)",
+  "description": "BikeCake — app de vélo d’intérieur (phase 1 : lien home trainer FTMS)",
   "scripts": {
     "dev": "vite",
     "dev:lan": "vite --host --mode lan",

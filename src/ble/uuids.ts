@@ -1,4 +1,4 @@
-// UUID Bluetooth SIG (forme courte 16 bits) utilisés par Roulevent.
+// UUID Bluetooth SIG (forme courte 16 bits) utilisés par BikeCake.
 
 export const SERVICE = {
   fitnessMachine: 0x1826, // FTMS : données + contrôle du home trainer

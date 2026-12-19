@@ -2,14 +2,14 @@ import { useState } from 'react';
 import type { LogEntry, Trainer } from '../ble/types';
 
 /** Journal et capacités du trainer : de quoi comprendre un D100 qui se comporte mal. */
-export function Diagnostics({ logs, trainer, onClear }: { logs: LogEntry[]; trainer: Trainer | null; onClear: () => void }) {
+export function Diagnostics({ logs, trainer, onClear, onCopied }: { logs: LogEntry[]; trainer: Trainer | null; onClear: () => void; onCopied?: () => void }) {
   const [copied, setCopied] = useState(false);
   const caps = trainer?.capabilities;
   const info = trainer?.info;
 
   const report = () =>
     [
-      `Roulevent — diagnostic ${new Date().toISOString()}`,
+      `BikeCake — diagnostic ${new Date().toISOString()}`,
       `Navigateur : ${navigator.userAgent}`,
       info && `Appareil : ${JSON.stringify(info)}`,
       caps && `Capacités : ${JSON.stringify({ ...caps, features: caps.features && { machine: caps.features.machine, target: caps.features.target } })}`,
@@ -23,6 +23,7 @@ export function Diagnostics({ logs, trainer, onClear }: { logs: LogEntry[]; trai
     try {
       await navigator.clipboard.writeText(report());
       setCopied(true);
+      onCopied?.();
       setTimeout(() => setCopied(false), 1500);
     } catch {
       /* presse-papiers refusé */

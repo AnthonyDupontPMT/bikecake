@@ -9,7 +9,7 @@ const TICK_MS = 250;
  * l'interface sans matériel, et à tester l'app partout.
  */
 export class DemoTrainer extends Emitter<SensorEvents> implements Trainer {
-  info: DeviceInfo = { name: 'Trainer de démonstration', manufacturer: 'Roulevent', model: 'Démo' };
+  info: DeviceInfo = { name: 'Trainer de démonstration', manufacturer: 'BikeCake', model: 'Démo' };
   capabilities: TrainerCapabilities = {
     source: 'demo',
     erg: true,

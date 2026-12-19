@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ControlPanel } from './components/ControlPanel';
 import { DeviceCard } from './components/DeviceCard';
+import { GamePanel, Toast } from './components/GamePanel';
 import { Diagnostics } from './components/Diagnostics';
 import { LiveChart } from './components/LiveChart';
 import { Logo } from './components/Logo';
 import { MetricTile } from './components/MetricTile';
 import { SupportBanner } from './components/SupportBanner';
 import { useSensors } from './hooks/useSensors';
+import { useGame } from './game/useGame';
+import { levelFor } from './game/achievements';
 import type { Target } from './ble/types';
 
 const STALE_MS = 3000;
@@ -22,16 +25,24 @@ export default function App() {
   const avg3 = average(s.history.current.filter((x) => now - x.t <= 3000).map((x) => x.powerW));
   const caps = s.trainer?.capabilities;
   const connected = s.trainerState === 'connected';
+  const game = useGame({
+    trainerState: s.trainerState,
+    source: caps?.source,
+    hrState: s.hrState,
+    metrics: m,
+    metricsAt: m.trainerAt,
+    target,
+  });
 
   return (
     <div className="app">
       <header className="topbar">
         <Logo />
         <div>
-          <h1>Roulevent</h1>
-          <p className="tagline">Rouler contre le vent, au chaud.</p>
+          <h1>BikeCake</h1>
+          <p className="tagline">Pédale, gagne ta part.</p>
         </div>
-        <span className="phase">Atelier · phase 1</span>
+        <span className="phase">Niv. {levelFor(game.xp).index} · {game.xp} XP</span>
       </header>
 
       <SupportBanner />
@@ -69,7 +80,7 @@ export default function App() {
             disabled={!hasBt}
           />
         </div>
-        <ControlPanel trainer={s.trainer} capabilities={caps} enabled={connected} onTargetChange={setTarget} />
+        <ControlPanel trainer={s.trainer} capabilities={caps} enabled={connected} onTargetChange={setTarget} onResult={game.onCommand} />
         </div>
 
         <div className="col">
@@ -89,10 +100,12 @@ export default function App() {
           </header>
           <LiveChart history={s.history} targetW={target.kind === 'erg' ? target.watts : undefined} />
         </section>
+        <GamePanel xp={game.xp} slices={game.slices} unlocked={game.unlocked} onReset={game.reset} />
         </div>
 
-        <Diagnostics logs={s.logs} trainer={s.trainer} onClear={s.clearLogs} />
+        <Diagnostics logs={s.logs} trainer={s.trainer} onClear={s.clearLogs} onCopied={() => game.unlock('mechanic')} />
       </main>
+      <Toast item={game.toasts[0]} onDone={game.dismissToast} />
     </div>
   );
 }
