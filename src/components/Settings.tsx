@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { describeWorld3D, getWorld3DState, onWorld3DState, probeWebGL } from '../world/status';
 import { COLORS } from '../../worker/roomCore';
 import { clearAll, exportBackup, importBackup, type Quality } from '../settings';
 import type { Profile } from '../online/client';
@@ -24,6 +25,9 @@ export function Settings(p: Props) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [armed, setArmed] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [gl] = useState(probeWebGL);
+  const [w3d, setW3d] = useState(getWorld3DState);
+  useEffect(() => onWorld3DState(setW3d), []);
 
   const save = () => {
     p.onProfile({ name: name.trim() || 'Cycliste' });
@@ -112,6 +116,15 @@ export function Settings(p: Props) {
           <li>Un souci ? Panneau « Diagnostic » → « Copier le rapport ».</li>
         </ul>
         <button className="btn small ghost" onClick={p.onOnboarding}>Revoir l’accueil</button>
+
+        <h3>À propos</h3>
+        <dl className="caps about">
+          <dt>Version</dt><dd className="num" id="app-version">{__APP_VERSION__}</dd>
+          <dt>3D</dt><dd id="gl-status">{describeWorld3D(w3d, gl)}</dd>
+          <dt>Bluetooth</dt><dd>{'bluetooth' in navigator ? 'disponible' : 'absent de ce navigateur'}</dd>
+          <dt>Navigateur</dt><dd className="small">{navigator.userAgent}</dd>
+        </dl>
+        <p className="muted small">Si quelque chose ne marche pas, donnez ces lignes (ou « Copier le rapport » du Diagnostic).</p>
         {msg && <div className={msg.ok ? 'hint' : 'error'} style={{ marginTop: 10 }}>{msg.text}</div>}
       </div>
     </div>

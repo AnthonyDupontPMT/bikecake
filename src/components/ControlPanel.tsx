@@ -18,6 +18,8 @@ interface Props {
   override?: { label: string; watts: number | null };
   /** Vitesse virtuelle en vigueur (pour le tableau de bord 3D), ou undefined si sans objet. */
   onGearChange?: (gear: number | undefined) => void;
+  /** Demande externe de changement de mode (ex. bouton « Passer en Parcours »). */
+  modeRequest?: { mode: Mode; n: number };
 }
 
 const MODES: { id: Mode; label: string; help: string; full?: string }[] = [
@@ -31,7 +33,7 @@ const MODES: { id: Mode; label: string; help: string; full?: string }[] = [
 const STEP = { erg: 5, sim: 0.5 };
 const BIG_STEP = { erg: 25, sim: 2 };
 
-export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, onResult, routeGradePct = 0, onRoadChange, override, onGearChange }: Props) {
+export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, onResult, routeGradePct = 0, onRoadChange, override, onGearChange, modeRequest }: Props) {
   const [mode, setMode] = useState<Mode>('free');
   const [watts, setWatts] = useState(150);
   const [grade, setGrade] = useState(0);
@@ -102,6 +104,11 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
     if (mode === 'sim') setGrade((g) => round1(clamp(g + dir * (big ? BIG_STEP.sim : STEP.sim), -10, 20)));
     if (mode === 'resistance') setLevel(roundTo(clamp(lvl + dir * resNudge * (big ? 2 : 1), resMin, resMax), resStep));
   };
+
+  useEffect(() => {
+    if (modeRequest && supported(modeRequest.mode)) setMode(modeRequest.mode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modeRequest?.n]);
 
   const shift = (dir: 1 | -1) => setGear((g) => clampGear(g + dir));
   const gearShown = usesGears && !(override && override.watts !== null) ? gear : undefined;

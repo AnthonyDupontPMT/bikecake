@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Route } from '../ride/route';
 import type { World, WorldState } from '../world/world3d';
+import { explainWorldError, probeWebGL, setWorld3DState } from '../world/status';
 
 interface Hud {
   powerW?: number;
@@ -42,17 +43,39 @@ export function World3D({ route, state, hud, quality }: Props) {
     let cancelled = false;
     const c = canvas.current;
     if (!c) return;
+    const probe = probeWebGL();
+    setFailed(null);
+    setProgress('Chargement de la 3D…');
+    setWorld3DState({ state: 'loading', step: 'chargement du module' });
+    const fail = (err: unknown) => {
+      if (cancelled) return;
+      const msg = explainWorldError(err, probe);
+      setFailed(msg);
+      setWorld3DState({ state: 'error', message: msg });
+    };
+    if (!probe.webgl2) {
+      fail(new Error('WebGL 2 absent'));
+      return;
+    }
     import('../world/world3d')
-      .then(({ createWorld }) => createWorld(c, route, () => stateRef.current, (m) => !cancelled && setProgress(m), { quality: effective }))
+      .then(({ createWorld }) =>
+        createWorld(c, route, () => stateRef.current, (m) => {
+          if (cancelled) return;
+          setProgress(m);
+          if (m) setWorld3DState({ state: 'loading', step: m });
+        }, { quality: effective }),
+      )
       .then((w) => {
         if (cancelled) return w.dispose();
         world.current = w;
+        setWorld3DState({ state: 'ok', quality: effective, fps: 0 });
       })
-      .catch((err) => !cancelled && setFailed(err instanceof Error ? err.message : String(err)));
+      .catch(fail);
     return () => {
       cancelled = true;
       world.current?.dispose();
       world.current = null;
+      setWorld3DState({ state: 'inactive' });
     };
   }, [route, effective]);
 
@@ -67,6 +90,7 @@ export function World3D({ route, state, hud, quality }: Props) {
     const t = setInterval(() => {
       const f = world.current?.fps() ?? 0;
       setFps(f);
+      if (world.current) setWorld3DState({ state: 'ok', quality: effective, fps: f });
       // « Auto » : 8 secondes sous 24 i/s, et on allège la scène.
       slow.current = f > 0 && f < 24 ? slow.current + 1 : 0;
       if (slow.current >= 8) {
@@ -79,7 +103,7 @@ export function World3D({ route, state, hud, quality }: Props) {
       document.removeEventListener('visibilitychange', vis);
       clearInterval(t);
     };
-  }, []);
+  }, [effective]);
 
   useEffect(() => {
     if (!immersive) return;
@@ -92,7 +116,7 @@ export function World3D({ route, state, hud, quality }: Props) {
     <div ref={box} className={`world${immersive ? ' immersive' : ''}`}>
       <canvas ref={canvas} className="world-canvas" aria-label="Vue 3D de la Boucle du Fraisier" />
       {(progress || failed) && (
-        <div className="world-msg">{failed ? `3D indisponible sur cet appareil (${failed}). Le reste de l’app fonctionne.` : progress}</div>
+        <div className={`world-msg${failed ? ' failed' : ''}`} role={failed ? 'alert' : undefined}>{failed ?? progress}</div>
       )}
       <div className="hud">
         <div className="hud-main">

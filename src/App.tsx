@@ -47,6 +47,7 @@ export default function App() {
   const [target, setTarget] = useState<Target>({ kind: 'free' });
   const [gear, setGear] = useState<number | undefined>(undefined);
   const [quality, setQualityState] = useState<Quality>(loadQuality);
+  const [modeRequest, setModeRequest] = useState<{ mode: Mode; n: number } | undefined>(undefined);
   const [showSettings, setShowSettings] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(() => !isOnboarded());
   const [road, setRoad] = useState<{ grade: number; mode: Mode }>({ grade: 0, mode: 'free' });
@@ -222,7 +223,7 @@ export default function App() {
         </div>
         <ControlPanel trainer={s.trainer} capabilities={caps} enabled={connected} onTargetChange={setTarget} onResult={game.onCommand}
           routeGradePct={ride.live.routeGradePct} onRoadChange={(grade, mode) => setRoad({ grade, mode })}
-          override={wo.player ? { label: wo.player.workout.name, watts: wo.player.targetW } : undefined} onGearChange={setGear} />
+          override={wo.player ? { label: wo.player.workout.name, watts: wo.player.targetW } : undefined} onGearChange={setGear} modeRequest={modeRequest} />
         <RidePanel state={ride.state} current={ride.current} interrupted={ride.interrupted} connected={connected}
           weightKg={ride.weightKg} onWeight={ride.setWeight}
           onStart={() => ride.start()} onPause={ride.pause} onResume={ride.resume}
@@ -247,6 +248,15 @@ export default function App() {
           <MetricTile label="Cardio" value={m.heartRateBpm} unit="bpm" accent="var(--coral)" stale={hrStale} />
         </section>
 
+        {road.mode !== 'route' && (
+          <section className="card world-hint">
+            <div>
+              <strong>Vue 3D</strong>
+              <div className="muted small">La route en 3D s’affiche en mode « Parcours » (la pente suit le profil).</div>
+            </div>
+            <button className="btn small primary" onClick={() => setModeRequest((r) => ({ mode: 'route', n: (r?.n ?? 0) + 1 }))}>Passer en Parcours</button>
+          </section>
+        )}
         {road.mode === 'route' && (
           <section className="card world-card">
             <ErrorBoundary name="Vue 3D">

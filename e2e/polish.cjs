@@ -94,13 +94,15 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [finit
     return { name: m.name, display: m.display, icons: icons.every(Boolean), n: m.icons.length };
   });
   check(manifest.name === 'BikeCake' && manifest.display === 'standalone' && manifest.icons && manifest.n === 3, 'manifeste d’app valide (nom, plein écran, 3 icônes)');
-  const sw = await q.evaluate(async () => { const r = await navigator.serviceWorker.ready; return !!r.active; });
-  check(sw, 'service worker actif (installable)');
+  const sw = await q.evaluate(async () => { const r = await navigator.serviceWorker.ready; return r.active?.scriptURL ?? ''; });
+  check(/sw\.js\?v=\w/.test(sw), `service worker actif, propre à cette version (${sw.split('/').pop()})`);
   await q.waitForTimeout(3000); // l'app range ses fichiers pour l'ouverture hors ligne
   await ctx2.setOffline(true);
   await q.reload();
   await q.waitForTimeout(1500);
   check((await q.title()) === 'BikeCake' && (await q.locator('h1').innerText()) === 'BikeCake' && await q.getByRole('button', { name: 'Mode démo' }).isVisible(), 'hors connexion : l’app s’ouvre quand même');
+  const keys = await q.evaluate(async () => caches.keys());
+  check(keys.length === 1 && keys[0].startsWith('bikecake-') && keys[0] !== 'bikecake-v1', `un seul cache, celui de la version (${keys.join(', ')})`);
   await q.getByRole('button', { name: 'Mode démo' }).click();
   await q.waitForTimeout(1500);
   check(/Connecté/.test(await q.locator('.device').first().innerText()), 'hors connexion : mode démo utilisable');

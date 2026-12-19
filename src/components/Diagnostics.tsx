@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { describeWorld3D, getWorld3DState, probeWebGL } from '../world/status';
 import type { LogEntry, Trainer } from '../ble/types';
 
 /** Journal et capacités du trainer : de quoi comprendre un D100 qui se comporte mal. */
@@ -10,7 +11,9 @@ export function Diagnostics({ logs, trainer, onClear, onCopied }: { logs: LogEnt
   const report = () =>
     [
       `BikeCake — diagnostic ${new Date().toISOString()}`,
+      `Version : ${__APP_VERSION__}`,
       `Navigateur : ${navigator.userAgent}`,
+      `3D : ${describeWorld3D(getWorld3DState(), probeWebGL())}`,
       info && `Appareil : ${JSON.stringify(info)}`,
       caps && `Capacités : ${JSON.stringify({ ...caps, features: caps.features && { machine: caps.features.machine, target: caps.features.target } })}`,
       '',
@@ -36,6 +39,7 @@ export function Diagnostics({ logs, trainer, onClear, onCopied }: { logs: LogEnt
         <h2>Diagnostic</h2>
         <span className="muted small">{logs.length} événements</span>
       </summary>
+      <p className="muted small">Version {__APP_VERSION__}</p>
       {caps && (
         <dl className="caps">
           <dt>Profil</dt><dd>{caps.source === 'ftms' ? 'FTMS (contrôle complet)' : caps.source === 'cps' ? 'Cycling Power (lecture seule)' : 'Démo'}</dd>

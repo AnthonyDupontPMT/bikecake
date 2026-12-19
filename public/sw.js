@@ -2,7 +2,8 @@
 // - Pages : réseau d'abord (toujours la dernière version), sinon la copie gardée.
 // - Fichiers /assets/* (noms avec empreinte, donc immuables) : copie gardée d'abord.
 // - /api/* (Strava, en ligne) : jamais mis en cache.
-const CACHE = 'bikecake-v1'; // (même nom dans main.tsx)
+// Un cache par version de l'app (?v=… à l'enregistrement) : une nouvelle version efface l'ancienne.
+const CACHE = `bikecake-${new URL(self.location.href).searchParams.get('v') || 'v1'}`;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './icon-192.png'])).then(() => self.skipWaiting()));

@@ -44,7 +44,7 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5p
   .grid { grid-template-columns: 1fr; }
   /* Une colonne : on intercale les blocs pour garder les commandes près du haut. */
   .grid > .col { display: contents; }
-  .metrics { order: 1; } .world-card { order: 2; } .route-card { order: 2; } .routes { order: 2; } .race { order: 2; } .devices { order: 3; } .control { order: 4; } .ride { order: 5; }
+  .metrics { order: 1; } .world-card { order: 2; } .world-hint { order: 2; } .route-card { order: 2; } .routes { order: 2; } .race { order: 2; } .devices { order: 3; } .control { order: 4; } .ride { order: 5; }
   .online { order: 6; } .workout { order: 6; } .chart-card { order: 7; } .rides { order: 8; } .game { order: 9; } .diag { order: 10; }
   .devices { grid-template-columns: 1fr 1fr; }
   .metrics { grid-template-columns: 1fr 1fr; }
@@ -313,3 +313,7 @@ h3.small { margin: 12px 0 4px; font-weight: 600; }
 .steps span { height: 5px; flex: 1; border-radius: 99px; background: var(--bg2); }
 .steps .on { background: var(--berry); }
 .topbar .btn.settings { margin-left: 8px; }
+
+.world-hint { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.world-msg.failed { background: #3b1b20ee; color: #ffd0d6; font-weight: 500; }
+.about dd { overflow-wrap: anywhere; }
