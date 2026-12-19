@@ -8,6 +8,11 @@ interface CfWebSocket {
 interface CfDurableObjectState {
   acceptWebSocket(ws: CfWebSocket): void;
   getWebSockets(): CfWebSocket[];
+  storage: {
+    get<T>(key: string): Promise<T | undefined>;
+    put(key: string, value: unknown): Promise<void>;
+    delete(key: string): Promise<boolean>;
+  };
 }
 interface CfDurableObjectNamespace {
   idFromName(name: string): unknown;

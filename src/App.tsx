@@ -7,6 +7,10 @@ import { World3D } from './components/World3D';
 import { useRide } from './hooks/useRide';
 import { useRoutes } from './hooks/useRoutes';
 import { useOnline } from './hooks/useOnline';
+import { useRace } from './hooks/useRace';
+import { RaceCard } from './components/RaceCard';
+import { nextScheduledStart } from './race/race';
+import type { OnlineRace } from './online/client';
 import { OnlineCard } from './components/OnlineCard';
 import { draftFactor } from './online/draft';
 import { extrapolate } from './online/client';
@@ -84,8 +88,51 @@ export default function App() {
     },
   });
   const online = useOnline({ routeId: routes.selected.id, distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, powerW: trainerStale ? 0 : m.powerW });
-  const draft = online.session && road.mode === 'route'
-    ? draftFactor(ride.live.distanceM, online.riders.map((r) => ({ id: r.id, name: r.name, d: extrapolate(r, now) })), routeLength(ride.route))
+  // Course programmée des routes ouvertes (toutes les 30 min) : proposée la dernière minute avant le départ.
+  let scheduled: OnlineRace | null = null;
+  if (online.session?.kind === 'route' && online.status.status === 'online' && routes.selected.source !== 'gpx') {
+    const off = online.clockOffset();
+    const serverStart = nextScheduledStart(Date.now() + off);
+    const local = serverStart - off;
+    if (local - Date.now() <= 60_000) {
+      scheduled = { id: `sched-${serverStart}`, name: `Course de la demi-heure · ${routes.selected.name}`, routeId: routes.selected.id,
+        laps: Math.max(1, Math.round(20_000 / routeLength(routes.selected))), startAt: local, by: 'BikeCake' };
+    }
+  }
+  const race = useRace({
+    route: routes.selected,
+    distanceM: ride.live.distanceM,
+    speedMs: ride.live.speedMs,
+    powerW: trainerStale ? undefined : m.powerW,
+    fresh: connected && !trainerStale,
+    weightKg: ride.weightKg,
+    myId: online.profile.id,
+    myName: online.profile.name,
+    myColor: online.profile.color,
+    rideState: ride.state,
+    rideStart: (name) => ride.start(name),
+    rideStop: rideControls.stop,
+    resetDistance: ride.resetDistance,
+    onlineRiders: online.riders,
+    onlineRace: online.race ?? scheduled,
+    onlineResults: online.results,
+    sendFinish: online.sendFinish,
+    onFinished: () => undefined,
+  });
+  useEffect(() => {
+    const last = race.last;
+    if (!last) return;
+    game.unlock('race');
+    const me = last.results.find((r) => r.isMe);
+    if (me && last.results.length >= 3 && me.position <= 3) game.unlock('podium');
+    if (me && last.results.length >= 2 && me.position === 1) game.unlock('win');
+  }, [race.last, game.unlock]);
+  const raceBots = race.session?.state === 'running' ? race.session.bots : [];
+  const draft = road.mode === 'route' && (online.session || raceBots.length)
+    ? draftFactor(ride.live.distanceM, [
+        ...online.riders.map((r) => ({ id: r.id, name: r.name, d: extrapolate(r, now) })),
+        ...raceBots.filter((b) => b.finishedAt === undefined).map((b) => ({ id: b.id, name: b.name, d: b.d })),
+      ], routeLength(ride.route))
     : { factor: 1 };
   useEffect(() => setCdaFactor(draft.factor), [draft.factor]);
   useDraftQuest(draft.factor < 0.99, () => game.unlock('draft'));
@@ -181,7 +228,10 @@ export default function App() {
               route={ride.route}
               state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm,
                 color: online.profile.color,
-                others: online.riders.map((r) => ({ id: r.id, name: r.name, color: r.color, d: r.d, v: r.v, at: r.at })) }}
+                others: [
+                  ...online.riders.map((r) => ({ id: r.id, name: r.name, color: r.color, d: r.d, v: r.v, at: r.at })),
+                  ...raceBots.filter((b) => b.finishedAt === undefined).map((b) => ({ id: b.id, name: b.name, color: b.color, d: b.d, v: b.v, at: Date.now() })),
+                ] }}
               hud={{
                 powerW: trainerStale ? undefined : m.powerW,
                 speedKmh: ride.live.speedMs * 3.6,
@@ -190,6 +240,11 @@ export default function App() {
                 gear,
                 heartRateBpm: hrStale ? undefined : m.heartRateBpm,
                 targetW: wo.player?.targetW,
+                race: race.session ? {
+                  countdown: race.session.state === 'countdown' ? Math.max(0, Math.ceil((race.session.startAt - Date.now()) / 1000)) : undefined,
+                  position: race.live.find((x) => x.isMe)?.position, of: race.live.length,
+                  remainingKm: Math.max(0, (race.session.distanceM - ride.live.distanceM) / 1000),
+                } : null,
                 draft: draft.leader ? { leader: draft.leader.name, pct: Math.round((1 - draft.factor) * 100) } : null,
                 segment: seg.live && { name: seg.live.segment.name, elapsedS: seg.live.elapsedS, remainingM: seg.live.remainingM, pbS: seg.live.pbS },
               }}
@@ -209,6 +264,13 @@ export default function App() {
             )}
           </section>
         )}
+        <RaceCard session={race.session} live={race.live} last={race.last} history={race.history}
+          routeName={routes.selected.name} routeLengthM={routeLength(routes.selected)} routeMode={road.mode === 'route'}
+          connected={connected} ftp={wo.ftp} weightKg={ride.weightKg}
+          online={online.session ? { kind: online.session.kind, status: online.status.status } : null}
+          onlineRace={online.race ?? scheduled} optOut={race.optOut} notice={online.notice} clockOffset={online.clockOffset()}
+          onSolo={race.startSolo} onAnnounce={(l, at, n) => online.announceRace(l, at, n)} onOptOut={race.setOptOut}
+          onAbandon={race.abandon} onClearLast={race.clearLast} />
         {road.mode === 'route' && (
           <RoutePicker routes={routes.all} selectedId={routes.selected.id} locked={ride.state !== 'idle'}
             onSelect={(id) => { routes.select(id); ride.resetDistance(); }}

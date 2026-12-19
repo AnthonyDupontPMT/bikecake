@@ -62,7 +62,7 @@ npm run dev        # http://localhost:5173 (Chrome ou Edge sur l'ordinateur)
 npm test           # tests unitaires + faux D100 en mémoire
 npm run e2e        # (avec npm run dev lancé) navigateur + faux D100, dont un faux Bluefy
 npm run dev:worker # Worker local (Strava, salles en ligne) ; npm run dev le relaie sur /api
-npm run e2e:online # (avec dev et dev:worker lancés) deux cyclistes en ligne
+npm run e2e:online # (avec dev et dev:worker:test lancés) en ligne et courses à plusieurs
 npm run build      # version statique dans dist/
 ```
 
@@ -109,6 +109,7 @@ src/ride/       Sortie : vitesses, parcours, GPX, segments, enregistreur, FIT, S
 src/hooks/      useSensors (appareils), useRide (moteur de ride + enregistrement)
 worker/         Worker Cloudflare : sert l'app, relaie Strava (secret côté serveur), salles en ligne
 src/online/     Client en ligne (WebSocket) et aspiration
+src/race/       Courses : cyclistes virtuels, classement, catégories
 src/components/ Interface (tuiles, graphique, consigne, diagnostic)
 src/test/       Faux trainer FTMS pour les tests
 e2e/            Test navigateur avec un faux D100 (Playwright)
@@ -165,7 +166,23 @@ e2e/            Test navigateur avec un faux D100 (Playwright)
 - Limite assumée (voir le plan) : chaque appareil calcule sa propre vitesse ; parfait entre amis, pas
   pour des courses ouvertes au public.
 
-## Suite (phase 7)
+## Phase 7 : courses
 
-Courses : événements programmés, départs, catégories par W/kg, ligne d'arrivée, écarts en direct, résultats,
-cyclistes virtuels pour courir seul.
+- **Contre les pâtissiers** (seul) : 7 cyclistes virtuels autour du niveau choisi (« à ma mesure » d'après
+  FTP et poids, ou catégorie A–D), 1 à 5 tours. Ils ont chacun leur puissance, leur poids, leur style
+  (grimpeur ou rouleur), profitent de l'aspiration et relancent pour garder la roue.
+- **Course de groupe** : dans une sortie de groupe, « Lancer » (départ dans 30 s à 5 min) ; tout le groupe
+  s'aligne automatiquement (« Je ne cours pas » pour se retirer). Départ synchronisé sur l'horloge du serveur.
+- **Course programmée** : sur chaque route ouverte, toutes les 30 min (h:00 et h:30), environ 20 km.
+- **Sas de départ** (on reste sur la ligne pendant le compte à rebours), **classement en direct** avec écarts
+  en secondes, position dans le tableau de bord 3D, **arrivée** sur la ligne (arche).
+- **Résultats** : temps, écarts, W moyens, W/kg et **catégorie** (A Pièce montée ≥ 4 W/kg, B Fraisier ≥ 3,2,
+  C Mille-feuille ≥ 2,5, D Génoise) ; gardés dans « Mes courses ». En ligne, le serveur classe les arrivées
+  (Durable Object) et refuse les temps impossibles (plus de 90 km/h de moyenne).
+- La course est enregistrée comme une sortie, prête pour Strava. Quêtes : Dossard, Sur le plateau, Cerise
+  sur le gâteau.
+
+## Suite (phase 8)
+
+Finitions : réglages, accueil des nouveaux, installation comme une app (PWA), performance sur appareils
+modestes, reprise après plantage en pleine sortie.

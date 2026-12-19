@@ -1,10 +1,14 @@
 // Durable Object « salle » : une sortie en ligne (une route ouverte, ou une sortie de groupe).
 // WebSockets en mode « hibernation » : la salle ne coûte rien quand personne ne parle.
 
-import { handle, parseIncoming, type Outgoing, type Rider } from './roomCore';
+import { RACE_OPEN_MS, announceRace, handle, parseIncoming, recordFinish, type Outgoing, type RaceInfo, type Rider, type ServerResult } from './roomCore';
 
 export class Room {
-  constructor(private readonly ctx: CfDurableObjectState, _env: unknown) {}
+  private readonly relaxed: boolean;
+
+  constructor(private readonly ctx: CfDurableObjectState, env: { DEV_RELAX_RACE_CHECKS?: string }) {
+    this.relaxed = env?.DEV_RELAX_RACE_CHECKS === '1';
+  }
 
   async fetch(req: Request): Promise<Response> {
     if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('WebSocket attendu', { status: 426 });
@@ -24,7 +28,12 @@ export class Room {
       .filter((r): r is Rider => !!r);
   }
 
-  private broadcast(msg: Outgoing, except: CfWebSocket): void {
+  private async currentRace(now: number): Promise<RaceInfo | undefined> {
+    const race = await this.ctx.storage.get<RaceInfo>('race');
+    return race && now - race.startAt < RACE_OPEN_MS ? race : undefined;
+  }
+
+  private broadcast(msg: Outgoing, except: CfWebSocket | null): void {
     const data = JSON.stringify(msg);
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === except || !ws.deserializeAttachment()) continue;
@@ -40,7 +49,33 @@ export class Room {
     const msg = parseIncoming(raw);
     if (!msg) return;
     const self = ws.deserializeAttachment() as Rider | null;
-    const res = handle(msg, self, this.riders(ws), Date.now());
+    const now = Date.now();
+    if (self && msg.t === 'race') {
+      const r = announceRace(msg, self, await this.currentRace(now), now);
+      if (r.error) return ws.send(JSON.stringify(r.error));
+      await this.ctx.storage.put('race', r.race);
+      await this.ctx.storage.put(`results:${r.race!.id}`, []);
+      this.broadcast({ t: 'race', race: r.race! }, null);
+      return;
+    }
+    if (self && msg.t === 'finish') {
+      const race = await this.currentRace(now);
+      const key = `results:${msg.raceId}`;
+      const list = (await this.ctx.storage.get<ServerResult[]>(key)) ?? [];
+      const r = recordFinish(msg, self, race, list, now, this.relaxed);
+      if (r.error) return ws.send(JSON.stringify(r.error));
+      await this.ctx.storage.put(key, r.results);
+      this.broadcast({ t: 'results', raceId: msg.raceId, results: r.results! }, null);
+      return;
+    }
+    const res = handle(msg, self, this.riders(ws), now);
+    if (res.reply?.t === 'welcome') {
+      const race = await this.currentRace(now);
+      if (race) {
+        res.reply.race = race;
+        res.reply.results = (await this.ctx.storage.get<ServerResult[]>(`results:${race.id}`)) ?? [];
+      }
+    }
     if (res.reply) ws.send(JSON.stringify(res.reply));
     if (res.reject) {
       ws.close(1008, res.reply && res.reply.t === 'error' ? res.reply.code : 'refus');

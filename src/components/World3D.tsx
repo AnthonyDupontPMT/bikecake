@@ -12,6 +12,7 @@ interface Hud {
   targetW?: number | null;
   segment?: { name: string; elapsedS: number; remainingM: number; pbS?: number } | null;
   draft?: { leader: string; pct: number } | null;
+  race?: { countdown?: number; position?: number; of: number; remainingKm: number } | null;
 }
 
 interface Props {
@@ -91,6 +92,13 @@ export function World3D({ route, state, hud }: Props) {
           {hud.heartRateBpm ? <span><b className="num">{hud.heartRateBpm}</b> bpm</span> : null}
           {hud.gear ? <span>vitesse <b className="num">{hud.gear}</b></span> : null}
         </div>
+        {hud.race && (
+          <div className="hud-row hud-race">
+            {hud.race.countdown !== undefined
+              ? <span>Départ dans <b className="num">{hud.race.countdown}</b> s</span>
+              : <><span><b className="num">{hud.race.position ?? '–'}</b>{hud.race.position === 1 ? 'er' : 'e'} / {hud.race.of}</span><span>reste <b className="num">{hud.race.remainingKm.toFixed(2)}</b> km</span></>}
+          </div>
+        )}
         {hud.draft && (
           <div className="hud-row hud-draft">
             <span>Dans la roue de <b>{hud.draft.leader}</b> · −{hud.draft.pct} % d’air</span>

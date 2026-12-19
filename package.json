@@ -11,7 +11,8 @@
     "typecheck": "tsc -b",
     "e2e": "node e2e/fake-d100.cjs && node e2e/bluefy-quirks.cjs && node e2e/ride.cjs && node e2e/workout.cjs && node e2e/world.cjs && node e2e/routes.cjs",
     "dev:worker": "wrangler dev --port 8787 --local",
-    "e2e:online": "node e2e/online.cjs"
+    "e2e:online": "node e2e/online.cjs && node e2e/race.cjs",
+    "dev:worker:test": "wrangler dev --port 8787 --local --var DEV_RELAX_RACE_CHECKS:1"
   },
   "dependencies": {
     "react": "^18.3.1",

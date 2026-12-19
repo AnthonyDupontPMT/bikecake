@@ -38,3 +38,52 @@ describe('Salle en ligne', () => {
     expect(handle(parseIncoming('{"t":"s","d":1,"v":1,"p":1}')!, null, [], 1).reply).toMatchObject({ t: 'error', code: 'bad' });
   });
 });
+
+import { announceRace, recordFinish } from './roomCore';
+
+describe('Courses (serveur)', () => {
+  const me: Rider = { id: 'abcdef1', name: 'Léa', color: '#4fd1a5', routeId: 'fraisier', d: 0, v: 0, p: 0, at: 0 };
+  const now = 1_000_000_000_000;
+
+  it('annonce une course de groupe, une seule à la fois, départ dans 10 s à 15 min', () => {
+    const r = announceRace({ t: 'race', laps: 2, startAt: now + 60_000, name: 'Gâteau Cup' }, me, undefined, now);
+    expect(r.race).toMatchObject({ routeId: 'fraisier', laps: 2, startAt: now + 60_000, by: 'Léa', name: 'Gâteau Cup' });
+    expect(announceRace({ t: 'race', laps: 2, startAt: now + 5_000, name: 'x' }, me, undefined, now).error).toBeTruthy();
+    expect(announceRace({ t: 'race', laps: 2, startAt: now + 60_000, name: 'x' }, me, r.race, now).error).toMatchObject({ message: 'une course est déjà prévue' });
+  });
+
+  it('classe les arrivées, une seule par cycliste', () => {
+    const race = announceRace({ t: 'race', laps: 1, startAt: now, name: 'x' }, me, undefined, now - 30_000).race!;
+    const later = now + 1_300_000;
+    let list = recordFinish({ t: 'finish', raceId: race.id, timeS: 1250, distanceM: 10_000, avgW: 230, wkg: 3.3 }, me, race, [], later).results!;
+    const other = { ...me, id: 'zzzzzz9', name: 'Max' };
+    list = recordFinish({ t: 'finish', raceId: race.id, timeS: 1200, distanceM: 10_000 }, other, race, list, later).results!;
+    expect(list.map((r) => r.name)).toEqual(['Max', 'Léa']);
+    expect(recordFinish({ t: 'finish', raceId: race.id, timeS: 1100, distanceM: 10_000 }, me, race, list, later).results).toHaveLength(2);
+  });
+
+  it('refuse un temps impossible, une course inconnue ou fermée', () => {
+    const race = announceRace({ t: 'race', laps: 1, startAt: now, name: 'x' }, me, undefined, now - 30_000).race!;
+    expect(recordFinish({ t: 'finish', raceId: race.id, timeS: 200, distanceM: 10_000 }, me, race, [], now + 300_000).error).toMatchObject({ message: 'temps impossible' });
+    expect(recordFinish({ t: 'finish', raceId: race.id, timeS: 1200, distanceM: 10_000 }, me, race, [], now + 600_000).error).toMatchObject({ message: 'temps impossible' });
+    expect(recordFinish({ t: 'finish', raceId: 'race-inconnue', timeS: 1200, distanceM: 10_000 }, me, race, [], now + 1_300_000).error).toMatchObject({ message: 'course inconnue' });
+    expect(recordFinish({ t: 'finish', raceId: race.id, timeS: 1200, distanceM: 10_000 }, me, race, [], now + 4 * 3600_000).error).toMatchObject({ message: 'course fermée' });
+  });
+
+  it('accepte les courses programmées d’une route ouverte', () => {
+    const start = now - 1_300_000;
+    const r = recordFinish({ t: 'finish', raceId: `sched-${start}`, timeS: 1250, distanceM: 10_000 }, me, undefined, [], now);
+    expect(r.results).toHaveLength(1);
+  });
+});
+
+describe('Interrupteur de test', () => {
+  it('n’assouplit le contrôle de vitesse que s’il est demandé', () => {
+    const me: Rider = { id: 'abcdef1', name: 'Léa', color: '#4fd1a5', routeId: 'fraisier', d: 0, v: 0, p: 0, at: 0 };
+    const now = 1_000_000_000_000;
+    const race = announceRace({ t: 'race', laps: 1, startAt: now, name: 'x' }, me, undefined, now - 30_000).race!;
+    const fast = { t: 'finish' as const, raceId: race.id, timeS: 40, distanceM: 10_000 };
+    expect(recordFinish(fast, me, race, [], now + 60_000).error).toBeTruthy();
+    expect(recordFinish(fast, me, race, [], now + 60_000, true).results).toHaveLength(1);
+  });
+});

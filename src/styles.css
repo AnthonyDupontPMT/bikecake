@@ -44,7 +44,7 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5p
   .grid { grid-template-columns: 1fr; }
   /* Une colonne : on intercale les blocs pour garder les commandes près du haut. */
   .grid > .col { display: contents; }
-  .metrics { order: 1; } .world-card { order: 2; } .route-card { order: 2; } .routes { order: 2; } .devices { order: 3; } .control { order: 4; } .ride { order: 5; }
+  .metrics { order: 1; } .world-card { order: 2; } .route-card { order: 2; } .routes { order: 2; } .race { order: 2; } .devices { order: 3; } .control { order: 4; } .ride { order: 5; }
   .online { order: 6; } .workout { order: 6; } .chart-card { order: 7; } .rides { order: 8; } .game { order: 9; } .diag { order: 10; }
   .devices { grid-template-columns: 1fr 1fr; }
   .metrics { grid-template-columns: 1fr 1fr; }
@@ -260,3 +260,25 @@ body:has(.world.immersive) { overflow: hidden; }
 .riders i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
 .riders .me { color: var(--cream); }
 .hud-draft { color: var(--mint); }
+
+/* ---------- Phase 7 : courses ---------- */
+.race-forms { display: grid; gap: 10px; }
+.race-form { display: flex; flex-direction: column; gap: 6px; background: var(--bg2); border-radius: 12px; padding: 10px 12px; }
+.race select { font: inherit; font-size: 16px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.countdown { text-align: center; padding: 10px 0; }
+.big-count { font-size: 4.5rem; color: var(--berry); line-height: 1; }
+.race-head { display: flex; align-items: baseline; gap: 14px; }
+.race-head .pos { font-size: 2.6rem; color: var(--sun); }
+.race-head small { font-size: 1rem; color: var(--muted); }
+.standings { list-style: none; margin: 8px 0; padding: 0; }
+.standings li, .results tr { font-size: 0.9rem; }
+.standings li { display: grid; grid-template-columns: 26px 14px 1fr auto; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid #ffffff10; }
+.standings li.me, .results tr.me { color: var(--cream); font-weight: 700; }
+.standings i, .results i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.results { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.results th { text-align: left; font-size: 0.75rem; color: var(--muted); font-weight: 500; padding: 4px 6px; }
+.results td { padding: 5px 6px; border-top: 1px solid #ffffff10; }
+.race-history { list-style: none; margin: 0; padding: 0; }
+.race-history li { display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 4px 0; }
+.hud-race { color: var(--cream); }
+h3.small { margin: 12px 0 4px; font-weight: 600; }
