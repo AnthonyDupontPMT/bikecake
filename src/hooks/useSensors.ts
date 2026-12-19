@@ -67,7 +67,7 @@ export function useSensors() {
         await attachTrainer(await BleTrainer.request({ acceptAll }));
       } catch (err) {
         if (isUserCancel(err)) return;
-        appLog('error', `Recherche du trainer : ${errMsg(err)}`);
+        appLog('error', `Recherche du trainer : ${errMsg(err)}${frameHint(err)}`);
       }
     },
     [attachTrainer, appLog],
@@ -99,7 +99,7 @@ export function useSensors() {
       await h.connect();
     } catch (err) {
       if (isUserCancel(err)) return;
-      appLog('error', `Cardio : ${errMsg(err)}`);
+      appLog('error', `Cardio : ${errMsg(err)}${frameHint(err)}`);
     }
   }, [hrm, addLog, appLog]);
 
@@ -150,4 +150,12 @@ function stripUndefined<T extends object>(o: T): Partial<T> {
 function isUserCancel(err: unknown): boolean {
   // Chrome : NotFoundError « User cancelled the requestDevice() chooser ».
   return err instanceof DOMException && err.name === 'NotFoundError' && /cancel/i.test(err.message);
+}
+
+/** Dans une page intégrée (iframe) sans permission « bluetooth », le navigateur refuse tout. */
+function frameHint(err: unknown): string {
+  const framed = window.self !== window.top;
+  return framed && err instanceof DOMException && err.name === 'SecurityError'
+    ? ' — la page est intégrée dans un cadre qui bloque le Bluetooth ; ouvrez-la directement (HTTPS ou localhost).'
+    : '';
 }
