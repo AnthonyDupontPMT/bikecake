@@ -17,6 +17,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'phoenix', title: 'Phénix', desc: 'Survivre à une coupure Bluetooth : reconnexion automatique.', xp: 80 },
   { id: 'mechanic', title: 'Mécano', desc: 'Copier le rapport de diagnostic.', xp: 30 },
   { id: 'ten-minutes', title: 'Échauffement', desc: 'Rouler 10 minutes sur le vrai trainer.', xp: 100 },
+  { id: 'first-ride', title: 'Première fournée', desc: 'Enregistrer une sortie complète.', xp: 100 },
+  { id: 'lap', title: 'Tour du Fraisier', desc: 'Boucler un tour complet du parcours pendant une sortie.', xp: 150 },
+  { id: 'strava', title: 'Vitrine', desc: 'Envoyer une sortie sur Strava.', xp: 100 },
   { id: 'first-slice', title: 'Première part', desc: 'Produire 350 kJ : une part de gâteau brûlée.', xp: 150 },
 ];
 

@@ -1,12 +1,17 @@
-// Déploiement Cloudflare (Worker avec fichiers statiques).
+// Déploiement Cloudflare : un Worker qui sert l'app (dist/) et relaie Strava (/api/*).
 // Cloudflare : commande de build « npm run build », commande de déploiement « npx wrangler deploy ».
-// Aucun secret ici : rien n'est nécessaire pour servir l'app.
+// Aucun secret ici. Les identifiants Strava sont des secrets du Worker, créés dans le tableau
+// de bord : STRAVA_CLIENT_ID et STRAVA_CLIENT_SECRET (voir README).
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "bikecake",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  "keep_vars": true,
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   }
 }

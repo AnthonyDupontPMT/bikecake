@@ -32,3 +32,20 @@ export function speedForPower(watts: number, gradePct: number, p: RiderParams = 
   }
   return (lo + hi) / 2;
 }
+
+/**
+ * Avance la vitesse d'un pas de temps (avec l'inertie) : le vélo accélère ou ralentit
+ * progressivement, comme sur la route, au lieu de sauter à la vitesse d'équilibre.
+ */
+export function stepSpeed(v: number, watts: number, gradePct: number, dt: number, p: RiderParams = DEFAULT_RIDER): number {
+  const theta = Math.atan(gradePct / 100);
+  const resist = p.massKg * G * Math.sin(theta) + p.massKg * G * Math.cos(theta) * p.crr + 0.5 * p.rho * p.cda * v * v;
+  // Force motrice : P / v, bornée à basse vitesse pour éviter l'infini au départ.
+  const drive = Math.max(0, watts) / Math.max(v, 1);
+  // Masse effective : + 1 kg pour l'inertie des roues.
+  const a = (drive - resist) / (p.massKg + 1);
+  let next = v + a * dt;
+  // À l'arrêt, sans pédaler et sans pente descendante, on reste arrêté.
+  if (next < 0) next = 0;
+  return Math.min(next, 30);
+}

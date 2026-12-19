@@ -42,7 +42,10 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5p
 .chart { height: 260px !important; }
 @media (max-width: 900px) {
   .grid { grid-template-columns: 1fr; }
-  .grid > .col:last-of-type { order: -1; }
+  /* Une colonne : on intercale les blocs pour garder les commandes près du haut. */
+  .grid > .col { display: contents; }
+  .metrics { order: 1; } .route-card { order: 2; } .devices { order: 3; } .control { order: 4; } .ride { order: 5; }
+  .chart-card { order: 6; } .rides { order: 7; } .game { order: 8; } .diag { order: 9; }
   .devices { grid-template-columns: 1fr 1fr; }
   .metrics { grid-template-columns: 1fr 1fr; }
   .chart { height: 180px !important; }
@@ -89,8 +92,8 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5p
 .sw-sun { background: var(--sun); }
 .sw-coral { background: var(--coral); }
 
-.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--bg2); padding: 4px; border-radius: 12px; }
-.tab { font: inherit; font-size: 0.88rem; border: none; background: transparent; color: var(--muted); padding: 9px 4px; border-radius: 9px; cursor: pointer; }
+.tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; background: var(--bg2); padding: 4px; border-radius: 12px; }
+.tab { font: inherit; font-size: 0.82rem; border: none; background: transparent; color: var(--muted); padding: 9px 4px; border-radius: 9px; cursor: pointer; }
 .tab.active { background: var(--panel); color: var(--text); box-shadow: 0 1px 0 #ffffff10, 0 2px 8px #0005; }
 .tab:disabled { opacity: 0.35; cursor: not-allowed; }
 .setpoint { display: flex; align-items: center; justify-content: center; gap: 20px; margin: 8px 0 6px; }
@@ -152,3 +155,33 @@ input[type='range'] { width: 100%; accent-color: var(--sun); height: 32px; }
 .gear-btn:active:not(:disabled) { background: var(--berry); color: #2a1020; border-color: var(--berry); }
 .gear-value { text-align: center; }
 .gear-value .num { font-size: 2.6rem; color: var(--cream); }
+
+/* ---------- Phase 2 : sortie, parcours, Strava ---------- */
+.btn.big { padding: 14px 20px; font-size: 1.05rem; border-radius: 12px; min-height: 52px; }
+.btn.stop { border-color: #7a2f3a; color: #ffd0d6; }
+.btn.strava { background: #fc5200; border-color: #fc5200; color: #fff; font-weight: 700; }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+.rec { margin-left: auto; font-size: 0.8rem; color: var(--muted); }
+.rec-recording { color: var(--coral); font-weight: 700; animation: pulse 1s infinite alternate; }
+.rec-paused { color: var(--sun); }
+.ride-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin: 6px 0 12px; }
+.ride-stats > div { display: flex; flex-direction: column; gap: 2px; background: var(--bg2); border-radius: 10px; padding: 8px 10px; }
+.ride-stats strong { font-size: 1.15rem; }
+.ride-actions { margin-bottom: 8px; }
+.weight { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.weight input, input.text { font: inherit; font-size: 16px; background: var(--bg2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.weight input { width: 90px; }
+input.text { width: 100%; margin: 4px 0 10px; }
+.route-card { padding: 12px 16px; }
+.route { position: relative; }
+.route-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 8px; }
+.route-svg { width: 100%; height: 110px; display: block; }
+.route-plot { position: relative; }
+.route-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--berry); border: 2px solid #fff; box-shadow: 0 0 10px var(--berry); pointer-events: none; }
+.grade-chip { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: var(--bg2); color: var(--cream); }
+.grade-chip.steep { background: #45201f; color: var(--coral); }
+.summary { background: #1d2a1f; border: 1px solid #2f5a3f; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.summary-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.ride-list { list-style: none; margin: 0; padding: 0; }
+.ride-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid #ffffff10; }
+@media (prefers-reduced-motion: reduce) { .rec-recording { animation: none; } }

@@ -9,13 +9,14 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b",
-    "e2e": "node e2e/fake-d100.cjs && node e2e/bluefy-quirks.cjs"
+    "e2e": "node e2e/fake-d100.cjs && node e2e/bluefy-quirks.cjs && node e2e/ride.cjs"
   },
   "dependencies": {
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@garmin/fitsdk": "^21.223.0",
     "@types/react": "^18.3.33",
     "@types/react-dom": "^18.3.7",
     "@types/web-bluetooth": "^0.0.22",
@@ -23,7 +24,8 @@
     "@vitejs/plugin-react": "^4.7.0",
     "typescript": "^5.9.3",
     "vite": "^5.4.21",
-    "vitest": "^2.1.9"
+    "vitest": "^2.1.9",
+    "wrangler": "^4.176.0"
   },
   "private": true,
   "type": "module"

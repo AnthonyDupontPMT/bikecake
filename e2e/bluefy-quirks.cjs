@@ -134,7 +134,11 @@ async function run(mode, dir) {
   await b.close();
 }
 
-(async () => {
-  await run('normal', process.argv[2]);
-  await run('no-adv', process.argv[2]);
-})();
+module.exports = { fake, IPAD_UA };
+
+if (require.main === module) {
+  (async () => {
+    await run('normal', process.argv[2]);
+    await run('no-adv', process.argv[2]);
+  })();
+}

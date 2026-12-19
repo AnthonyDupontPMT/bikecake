@@ -18,6 +18,31 @@ App de vélo d'intérieur dans le navigateur, avec son propre monde et son propr
   le bouton + à la touche `+` et le bouton − à la touche `-`.
 - Clavier : `↑`/`↓` ajustent la consigne (`Maj` = grand pas), `1`–`4` changent de mode.
 
+## Phase 2 : sorties, parcours et Strava
+
+- **Vitesse virtuelle** calculée à partir de la puissance (poids, pente, roulement, air, inertie),
+  comme sur la route. Le poids se règle dans « Sortie » (+ 9 kg de vélo).
+- **Mode Parcours** : la Boucle du Fraisier (10 km, +87 m par tour). La pente du profil est envoyée
+  au trainer (arrondie à 0,5 %), et les vitesses virtuelles s'y ajoutent.
+- **Enregistrement** : Démarrer / Pause / Reprendre / Terminer. Un point par seconde. Sauvegarde
+  toutes les 10 s : après un rechargement ou un plantage, la sortie peut être reprise.
+- **Fichier FIT** (activité « vélo virtuel ») : encodeur maison, vérifié par le SDK officiel de Garmin
+  dans les tests. Bouton « Fichier FIT » : partage (iPad) ou téléchargement.
+- **Strava** : connexion OAuth et envoi direct, via le Worker (`worker/index.ts`), qui garde le secret.
+- **Historique** des 30 dernières sorties, dans le navigateur.
+
+### Activer Strava (une fois)
+
+1. Sur https://www.strava.com/settings/api, créer une application. « Authorization Callback Domain » :
+   le domaine de l'app (ex. `bikecake.<compte>.workers.dev`, sans `https://`).
+2. Dans Cloudflare : Workers → bikecake → Settings → Variables and Secrets → ajouter deux **secrets** :
+   `STRAVA_CLIENT_ID` (le « Client ID » Strava) et `STRAVA_CLIENT_SECRET` (le « Client Secret »).
+3. Recharger l'app : « Connecter Strava » apparaît dans « Mes sorties ».
+
+Rien de secret n'est dans le dépôt. Tant que Strava n'est pas activé, « Fichier FIT » puis
+strava.com → Téléverser fait la même chose à la main. Une nouvelle application Strava est d'abord
+limitée à son propriétaire, ce qui suffit pour soi.
+
 ## Le côté jeu
 
 Même en développement, BikeCake se joue :
@@ -76,13 +101,14 @@ Chaque étape réussie coche une quête dans le panneau « Atelier ».
 
 ```
 src/ble/        Bluetooth : décodage FTMS, commandes, trainer, cardio, démo, physique
-src/hooks/      useSensors : état des appareils et des mesures pour React
+src/ride/       Sortie : vitesses, parcours, enregistreur, FIT, Strava (côté app)
+src/hooks/      useSensors (appareils), useRide (moteur de ride + enregistrement)
+worker/         Worker Cloudflare : sert l'app et relaie Strava (le secret reste côté serveur)
 src/components/ Interface (tuiles, graphique, consigne, diagnostic)
 src/test/       Faux trainer FTMS pour les tests
 e2e/            Test navigateur avec un faux D100 (Playwright)
 ```
 
-## Suite (phase 2)
+## Suite (phase 3)
 
-Moteur de ride (puissance → vitesse, déjà amorcé dans `src/ble/physics.ts`), vitesses virtuelles,
-enregistrement, export FIT et envoi vers Strava.
+Entraînements structurés : lecteur ERG, éditeur simple, import `.zwo`, test FTP, bibliothèque.

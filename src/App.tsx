@@ -1,5 +1,11 @@
-import { useEffect, useState } from 'react';
-import { ControlPanel } from './components/ControlPanel';
+import { useCallback, useEffect, useState } from 'react';
+import { ControlPanel, type Mode } from './components/ControlPanel';
+import { RidePanel } from './components/RidePanel';
+import { RidesCard } from './components/RidesCard';
+import { RoutePlot } from './components/RoutePlot';
+import { useRide } from './hooks/useRide';
+import { routeLength } from './ride/route';
+import { summarize } from './ride/recorder';
 import { DeviceCard } from './components/DeviceCard';
 import { GamePanel, Toast } from './components/GamePanel';
 import { Diagnostics } from './components/Diagnostics';
@@ -18,6 +24,7 @@ export default function App() {
   const s = useSensors();
   const now = useNow(500);
   const [target, setTarget] = useState<Target>({ kind: 'free' });
+  const [road, setRoad] = useState<{ grade: number; mode: Mode }>({ grade: 0, mode: 'free' });
   const hasBt = 'bluetooth' in navigator && window.isSecureContext;
   const m = s.metrics;
   const trainerStale = !m.trainerAt || now - m.trainerAt > STALE_MS;
@@ -25,6 +32,13 @@ export default function App() {
   const avg3 = average(s.history.current.filter((x) => now - x.t <= 3000).map((x) => x.powerW));
   const caps = s.trainer?.capabilities;
   const connected = s.trainerState === 'connected';
+  const ride = useRide({
+    metrics: s.metrics,
+    metricsAt: s.metrics.trainerAt,
+    hrAt: s.metrics.hrAt,
+    roadGradePct: road.grade,
+    routeActive: road.mode === 'route',
+  });
   const game = useGame({
     trainerState: s.trainerState,
     source: caps?.source,
@@ -33,6 +47,9 @@ export default function App() {
     metricsAt: m.trainerAt,
     target,
   });
+  const rideDistance = ride.current ? summarize(ride.current).distanceM : 0;
+  useLapQuest(ride.state !== 'idle' && road.mode === 'route' && ride.current?.routeId !== undefined, rideDistance,
+    useCallbackUnlock(game.unlock, 'lap'), routeLength(ride.route));
 
   return (
     <div className="app">
@@ -84,7 +101,13 @@ export default function App() {
             error={s.hrError}
           />
         </div>
-        <ControlPanel trainer={s.trainer} capabilities={caps} enabled={connected} onTargetChange={setTarget} onResult={game.onCommand} />
+        <ControlPanel trainer={s.trainer} capabilities={caps} enabled={connected} onTargetChange={setTarget} onResult={game.onCommand}
+          routeGradePct={ride.live.routeGradePct} onRoadChange={(grade, mode) => setRoad({ grade, mode })} />
+        <RidePanel state={ride.state} current={ride.current} interrupted={ride.interrupted} connected={connected}
+          weightKg={ride.weightKg} onWeight={ride.setWeight}
+          onStart={ride.start} onPause={ride.pause} onResume={ride.resume}
+          onStop={() => { if (ride.stop()) game.unlock('first-ride'); }}
+          onDiscard={ride.discard} onRestore={ride.restoreInterrupted} onFinishInterrupted={ride.finishInterrupted} />
         </div>
 
         <div className="col">
@@ -93,11 +116,16 @@ export default function App() {
             hint={avg3 !== undefined && !trainerStale ? `moy. 3 s : ${Math.round(avg3)} W` : undefined} />
           <MetricTile label="Cadence" value={m.cadenceRpm} unit="rpm" accent="var(--mint)" stale={trainerStale}
             hint={caps?.features && !caps.features.machine.cadence && m.cadenceRpm === undefined ? 'non fournie par ce trainer' : undefined} />
-          <MetricTile label="Vitesse" value={m.speedKmh} unit="km/h" decimals={1} accent="var(--sky)" stale={trainerStale}
-            hint={m.distanceM !== undefined && !trainerStale ? `${(m.distanceM / 1000).toFixed(2)} km` : undefined} />
+          <MetricTile label="Vitesse" value={ride.live.speedMs * 3.6} unit="km/h" decimals={1} accent="var(--sky)" stale={!connected}
+            hint={`virtuelle · ${((ride.current ? rideDistance : ride.live.distanceM) / 1000).toFixed(2)} km`} />
           <MetricTile label="Cardio" value={m.heartRateBpm} unit="bpm" accent="var(--coral)" stale={hrStale} />
         </section>
 
+        {road.mode === 'route' && (
+          <section className="card route-card">
+            <RoutePlot route={ride.route} distanceM={ride.live.distanceM} gradePct={ride.live.routeGradePct} />
+          </section>
+        )}
         <section className="card chart-card">
           <header>
             <h2>2 dernières minutes</h2>
@@ -105,6 +133,8 @@ export default function App() {
           </header>
           <LiveChart history={s.history} targetW={target.kind === 'erg' ? target.watts : undefined} />
         </section>
+        <RidesCard rides={ride.rides} finished={ride.finished} onUpdate={ride.updateRide} onDelete={ride.deleteRide}
+          onCloseSummary={ride.closeSummary} onUploaded={() => game.unlock('strava')} onLog={s.appLog} />
         <GamePanel xp={game.xp} slices={game.slices} unlocked={game.unlocked} onReset={game.reset} />
         </div>
 
@@ -113,6 +143,16 @@ export default function App() {
       <Toast item={game.toasts[0]} onDone={game.dismissToast} />
     </div>
   );
+}
+
+function useCallbackUnlock(unlock: (id: string) => void, id: string) {
+  return useCallback(() => unlock(id), [unlock, id]);
+}
+
+function useLapQuest(active: boolean, distanceM: number, unlock: () => void, length: number) {
+  useEffect(() => {
+    if (active && distanceM >= length) unlock();
+  }, [active, distanceM, unlock, length]);
 }
 
 function useNow(intervalMs: number) {
