@@ -24,6 +24,7 @@ import { routeLength } from './ride/route';
 import { summarize } from './ride/recorder';
 import { DeviceCard } from './components/DeviceCard';
 import { GamePanel, Toast } from './components/GamePanel';
+import { NavBar, type Screen } from './components/NavBar';
 import { Settings } from './components/Settings';
 import { Onboarding } from './components/Onboarding';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -47,20 +48,15 @@ export default function App() {
   const [target, setTarget] = useState<Target>({ kind: 'free' });
   const [gear, setGear] = useState<number | undefined>(undefined);
   const [quality, setQualityState] = useState<Quality>(loadQuality);
+  const [screen, setScreen] = useState<Screen>('ride');
+  const go = useCallback((sc: Screen) => {
+    setScreen(sc);
+    window.scrollTo({ top: 0 });
+  }, []);
   const [modeRequest, setModeRequest] = useState<{ mode: Mode; n: number } | undefined>(undefined);
   const [showSettings, setShowSettings] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(() => !isOnboarded());
   const [road, setRoad] = useState<{ grade: number; mode: Mode }>({ grade: 0, mode: 'free' });
-  // Sur une seule colonne (téléphone), la 3D s'ouvre au-dessus de la Consigne, hors de l'écran :
-  // on la fait venir à l'écran quand on passe en mode Parcours.
-  const wasRoute = useRef(false);
-  useEffect(() => {
-    const isRoute = road.mode === 'route';
-    if (isRoute && !wasRoute.current && window.matchMedia('(max-width: 900px)').matches) {
-      requestAnimationFrame(() => document.querySelector('.world-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    }
-    wasRoute.current = isRoute;
-  }, [road.mode]);
   const hasBt = 'bluetooth' in navigator && window.isSecureContext;
   const m = s.metrics;
   const trainerStale = !m.trainerAt || now - m.trainerAt > STALE_MS;
@@ -167,181 +163,261 @@ export default function App() {
   useLapQuest(ride.state !== 'idle' && road.mode === 'route' && ride.current?.routeId !== undefined, rideDistance,
     useCallbackUnlock(game.unlock, 'lap'), routeLength(ride.route));
 
+  // Navigation automatique : on va là où l'action se passe.
+  const woActive = !!wo.player;
+  const raceActive = !!race.session;
+  useEffect(() => { if (woActive || raceActive) go('ride'); }, [woActive, raceActive, go]);
+  useEffect(() => { if (race.last) go('race'); }, [race.last?.id, go]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (wo.result?.ftpEstimate !== undefined) go('workouts'); }, [wo.result, go]);
+  useEffect(() => { if (ride.finished && !race.last && wo.result?.ftpEstimate === undefined) go('me'); }, [ride.finished?.id, go]); // eslint-disable-line react-hooks/exhaustive-deps
+  const deviceCards = (
+    <div className="devices">
+      <DeviceCard
+        title="Home trainer"
+        state={s.trainerState}
+        info={s.trainer?.info}
+        detail={caps && (caps.source === 'ftms' ? 'Protocole FTMS' : caps.source === 'cps' ? 'Lecture seule (Cycling Power)' : 'Simulation')}
+        connectLabel="Rechercher le trainer"
+        onConnect={() => s.connectTrainer()}
+        onDisconnect={s.disconnectTrainer}
+        disabled={!hasBt}
+        error={s.trainerError}
+        hint={s.trainerHint && <>Le trainer n’apparaissait pas dans la liste ? Pédalez quelques tours pour le réveiller, puis essayez « Tous les appareils ».</>}
+        errorHint={<>Vérifiez que le Bluetooth de l’iPad est activé et que Bluefy y a accès (Réglages → Bluefy → Bluetooth). Fermez Zwift ou l’app Decathlon s’ils sont ouverts. Puis essayez « Tous les appareils » ci-dessous et choisissez le D100 dans la liste.</>}
+        extra={
+          <>
+            {s.knownTrainer && hasBt && (
+              <button className="btn" onClick={s.reconnectKnown}>Reconnecter « {s.knownTrainer} »</button>
+            )}
+            <button className="btn ghost" onClick={s.startDemo}>Mode démo</button>
+            {hasBt && (
+              <button className="link" onClick={() => s.connectTrainer(true)} title="Si le trainer n’apparaît pas dans la liste">
+                Tous les appareils
+              </button>
+            )}
+          </>
+        }
+      />
+      <DeviceCard
+        title="Cardio"
+        state={s.hrState}
+        info={s.hrInfo}
+        connectLabel="Rechercher une ceinture"
+        onConnect={s.connectHrm}
+        onDisconnect={s.disconnectHrm}
+        disabled={!hasBt}
+        error={s.hrError}
+      />
+    </div>
+  );
+
+  const workoutCard = (
+    <ErrorBoundary name="Entraînements">
+      <WorkoutCard ftp={wo.ftp} onFtp={wo.setFtp} library={wo.library} player={wo.player} result={wo.result} connected={connected}
+        onStart={wo.start} onPause={wo.pause} onResume={wo.resume} onSkip={wo.skip} onStop={wo.stop} onIntensity={wo.setIntensity}
+        onAdd={wo.addCustom} onRemove={wo.removeCustom} onClearResult={wo.clearResult}
+        interrupted={wo.interrupted && !wo.player ? { name: wo.interrupted.workout.name, elapsedS: wo.interrupted.elapsedS, totalS: totalDuration(wo.interrupted.workout) } : null}
+        onResumeInterrupted={() => { wo.resumeInterrupted(); if (ride.interrupted) ride.restoreInterrupted(); }}
+        onDropInterrupted={wo.dropInterrupted} />
+    </ErrorBoundary>
+  );
+
+  const raceCard = (
+    <ErrorBoundary name="Courses">
+      <RaceCard session={race.session} live={race.live} last={race.last} history={race.history}
+        routeName={routes.selected.name} routeLengthM={routeLength(routes.selected)} routeMode={road.mode === 'route'}
+        connected={connected} ftp={wo.ftp} weightKg={ride.weightKg}
+        online={online.session ? { kind: online.session.kind, status: online.status.status } : null}
+        onlineRace={online.race ?? scheduled} optOut={race.optOut} notice={online.notice} clockOffset={online.clockOffset()}
+        onSolo={race.startSolo} onAnnounce={(l, at, n) => online.announceRace(l, at, n)} onOptOut={race.setOptOut}
+        onAbandon={race.abandon} onClearLast={race.clearLast} />
+    </ErrorBoundary>
+  );
+
+  const trainerPill =
+    s.trainerState === 'connected' ? { cls: 'on', text: caps?.source === 'demo' ? 'Démo' : s.trainer?.info.name ?? 'Trainer' }
+      : s.trainerState === 'disconnected' ? { cls: 'off', text: 'Non connecté' }
+        : { cls: 'wait', text: s.trainerState === 'reconnecting' ? 'Reconnexion…' : 'Connexion…' };
+
   return (
-    <div className="app">
+    <div className={`app shell screen-${screen}${connected ? ' is-connected' : ''}`}>
       <header className="topbar">
         <Logo />
-        <div>
+        <div className="brand">
           <h1>BikeCake</h1>
           <p className="tagline">Pédale, gagne ta part.</p>
         </div>
+        <button className={`pill pill-${trainerPill.cls}`} onClick={() => go('ride')} title="Appareils">
+          <i aria-hidden="true" />{trainerPill.text}
+        </button>
         <span className="phase">Niv. {levelFor(game.xp).index} · {game.xp} XP</span>
-        <button className="btn small ghost settings" onClick={() => setShowSettings(true)}>Réglages</button>
+        <button className="icon-btn settings" onClick={() => setShowSettings(true)} aria-label="Réglages" title="Réglages">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /></svg>
+        </button>
       </header>
 
-      <SupportBanner />
+      <NavBar screen={screen} onChange={go} badges={{ ride: !!(wo.player || race.session || ride.state !== 'idle'), race: !!(online.race && online.race.startAt > Date.now()) }} />
 
-      <main className="grid">
-        <div className="col">
-        <div className="devices">
-          <DeviceCard
-            title="Home trainer"
-            state={s.trainerState}
-            info={s.trainer?.info}
-            detail={caps && (caps.source === 'ftms' ? 'Protocole FTMS' : caps.source === 'cps' ? 'Lecture seule (Cycling Power)' : 'Simulation')}
-            connectLabel="Rechercher le trainer"
-            onConnect={() => s.connectTrainer()}
-            onDisconnect={s.disconnectTrainer}
-            disabled={!hasBt}
-            error={s.trainerError}
-            hint={s.trainerHint && <>Le trainer n’apparaissait pas dans la liste ? Pédalez quelques tours pour le réveiller, puis essayez « Tous les appareils ».</>}
-            errorHint={<>Vérifiez que le Bluetooth de l’iPad est activé et que Bluefy y a accès (Réglages → Bluefy → Bluetooth). Fermez Zwift ou l’app Decathlon s’ils sont ouverts. Puis essayez « Tous les appareils » ci-dessous et choisissez le D100 dans la liste.</>}
-            extra={
-              <>
-                {s.knownTrainer && hasBt && (
-                  <button className="btn" onClick={s.reconnectKnown}>Reconnecter « {s.knownTrainer} »</button>
-                )}
-                <button className="btn ghost" onClick={s.startDemo}>Mode démo</button>
-                {hasBt && (
-                  <button className="link" onClick={() => s.connectTrainer(true)} title="Si le trainer n’apparaît pas dans la liste">
-                    Tous les appareils
-                  </button>
-                )}
-              </>
-            }
-          />
-          <DeviceCard
-            title="Cardio"
-            state={s.hrState}
-            info={s.hrInfo}
-            connectLabel="Rechercher une ceinture"
-            onConnect={s.connectHrm}
-            onDisconnect={s.disconnectHrm}
-            disabled={!hasBt}
-            error={s.hrError}
-          />
-        </div>
-        <ControlPanel trainer={s.trainer} capabilities={caps} enabled={connected} onTargetChange={setTarget} onResult={game.onCommand}
-          routeGradePct={ride.live.routeGradePct} onRoadChange={(grade, mode) => setRoad({ grade, mode })}
-          override={wo.player ? { label: wo.player.workout.name, watts: wo.player.targetW } : undefined} onGearChange={setGear} modeRequest={modeRequest} />
-        <RidePanel state={ride.state} current={ride.current} interrupted={ride.interrupted} connected={connected}
-          weightKg={ride.weightKg} onWeight={ride.setWeight}
-          onStart={() => ride.start()} onPause={ride.pause} onResume={ride.resume}
-          onStop={() => (wo.player ? wo.stop() : rideControls.stop())}
-          onDiscard={ride.discard} onRestore={ride.restoreInterrupted} onFinishInterrupted={ride.finishInterrupted} />
-        <ErrorBoundary name="En ligne">
-          <OnlineCard profile={online.profile} onProfile={online.setProfile} session={online.session} status={online.status} riders={online.riders}
-            routeId={routes.selected.id} routeName={routes.selected.name} routeShareable={routes.selected.source !== 'gpx'}
-            routeMode={road.mode === 'route'} myDistanceM={ride.live.distanceM} routeLengthM={routeLength(ride.route)}
-            onJoin={online.join} onLeave={online.leave} />
-        </ErrorBoundary>
-        </div>
-
-        <div className="col">
-        <section className="metrics" aria-live="off">
-          <MetricTile big label="Puissance" value={m.powerW} unit="W" accent="var(--sun)" stale={trainerStale}
-            hint={avg3 !== undefined && !trainerStale ? `moy. 3 s : ${Math.round(avg3)} W` : undefined} />
-          <MetricTile label="Cadence" value={m.cadenceRpm} unit="rpm" accent="var(--mint)" stale={trainerStale}
-            hint={caps?.features && !caps.features.machine.cadence && m.cadenceRpm === undefined ? 'non fournie par ce trainer' : undefined} />
-          <MetricTile label="Vitesse" value={ride.live.speedMs * 3.6} unit="km/h" decimals={1} accent="var(--sky)" stale={!connected}
-            hint={`virtuelle · ${((ride.current ? rideDistance : ride.live.distanceM) / 1000).toFixed(2)} km`} />
-          <MetricTile label="Cardio" value={m.heartRateBpm} unit="bpm" accent="var(--coral)" stale={hrStale} />
+      <main className="screens">
+        {/* ---------- Rouler ---------- */}
+        <section className="screen ride-screen" hidden={screen !== 'ride'} aria-label="Rouler">
+          <SupportBanner />
+          <div className="ride-layout">
+            <div className="ride-main">
+              {road.mode !== 'route' && (
+                <section className="card world-hint">
+                  <div>
+                    <strong>Vue 3D</strong>
+                    <div className="muted small">La route en 3D s’affiche en mode « Parcours » (la pente suit le profil).</div>
+                  </div>
+                  <button className="btn small primary" onClick={() => setModeRequest((r) => ({ mode: 'route', n: (r?.n ?? 0) + 1 }))}>Passer en Parcours</button>
+                </section>
+              )}
+              {road.mode === 'route' && (
+                <section className="card world-card">
+                  <ErrorBoundary name="Vue 3D">
+                    <World3D
+                      quality={quality}
+                      route={ride.route}
+                      state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm,
+                        color: online.profile.color,
+                        others: [
+                          ...online.riders.map((r) => ({ id: r.id, name: r.name, color: r.color, d: r.d, v: r.v, at: r.at })),
+                          ...raceBots.filter((b) => b.finishedAt === undefined).map((b) => ({ id: b.id, name: b.name, color: b.color, d: b.d, v: b.v, at: Date.now() })),
+                        ] }}
+                      hud={{
+                        powerW: trainerStale ? undefined : m.powerW,
+                        speedKmh: ride.live.speedMs * 3.6,
+                        gradePct: ride.live.routeGradePct,
+                        distanceKm: (ride.current ? rideDistance : ride.live.distanceM) / 1000,
+                        gear,
+                        heartRateBpm: hrStale ? undefined : m.heartRateBpm,
+                        targetW: wo.player?.targetW,
+                        race: race.session ? {
+                          countdown: race.session.state === 'countdown' ? Math.max(0, Math.ceil((race.session.startAt - Date.now()) / 1000)) : undefined,
+                          position: race.live.find((x) => x.isMe)?.position, of: race.live.length,
+                          remainingKm: Math.max(0, (race.session.distanceM - ride.live.distanceM) / 1000),
+                        } : null,
+                        draft: draft.leader ? { leader: draft.leader.name, pct: Math.round((1 - draft.factor) * 100) } : null,
+                        segment: seg.live && { name: seg.live.segment.name, elapsedS: seg.live.elapsedS, remainingM: seg.live.remainingM, pbS: seg.live.pbS },
+                      }}
+                    />
+                  </ErrorBoundary>
+                </section>
+              )}
+              <section className="metrics" aria-live="off">
+                <MetricTile big label="Puissance" value={m.powerW} unit="W" accent="var(--sun)" stale={trainerStale}
+                  hint={avg3 !== undefined && !trainerStale ? `moy. 3 s : ${Math.round(avg3)} W` : undefined} />
+                <MetricTile label="Cadence" value={m.cadenceRpm} unit="rpm" accent="var(--mint)" stale={trainerStale}
+                  hint={caps?.features && !caps.features.machine.cadence && m.cadenceRpm === undefined ? 'non fournie par ce trainer' : undefined} />
+                <MetricTile label="Vitesse" value={ride.live.speedMs * 3.6} unit="km/h" decimals={1} accent="var(--sky)" stale={!connected}
+                  hint={`virtuelle · ${((ride.current ? rideDistance : ride.live.distanceM) / 1000).toFixed(2)} km`} />
+                <MetricTile label="Cardio" value={m.heartRateBpm} unit="bpm" accent="var(--coral)" stale={hrStale} />
+              </section>
+              {road.mode === 'route' && (
+                <section className="card route-card">
+                  <RoutePlot route={ride.route} distanceM={ride.live.distanceM} gradePct={ride.live.routeGradePct} />
+                  {seg.result && (
+                    <div className={`seg-result${seg.result.isPb ? ' pb' : ''}`} role="status">
+                      ⏱ {seg.result.segment.name} : <b className="num">{fmtSeconds(seg.result.timeS)}</b>
+                      {seg.result.isPb
+                        ? seg.result.previousPbS !== undefined ? ` — nouveau record ! (ancien : ${fmtSeconds(seg.result.previousPbS)})` : ' — premier record !'
+                        : ` — record : ${fmtSeconds(seg.result.previousPbS!)}`}
+                    </div>
+                  )}
+                  <button className="link" onClick={() => go('routes')}>Changer de route</button>
+                </section>
+              )}
+              <section className="card chart-card">
+                <header>
+                  <h2>2 dernières minutes</h2>
+                  <span className="legend"><i className="sw sw-sun" /> puissance <i className="sw sw-coral" /> cardio</span>
+                </header>
+                <LiveChart history={s.history} targetW={target.kind === 'erg' ? target.watts : undefined} />
+              </section>
+            </div>
+            <div className="ride-side">
+              {deviceCards}
+              {wo.player && workoutCard}
+              {race.session && raceCard}
+              <ControlPanel trainer={s.trainer} capabilities={caps} enabled={connected} onTargetChange={setTarget} onResult={game.onCommand}
+                routeGradePct={ride.live.routeGradePct} onRoadChange={(grade, mode) => setRoad({ grade, mode })}
+                override={wo.player ? { label: wo.player.workout.name, watts: wo.player.targetW } : undefined} onGearChange={setGear} modeRequest={modeRequest} />
+              <RidePanel state={ride.state} current={ride.current} interrupted={ride.interrupted} connected={connected}
+                weightKg={ride.weightKg} onWeight={ride.setWeight}
+                onStart={() => ride.start()} onPause={ride.pause} onResume={ride.resume}
+                onStop={() => (wo.player ? wo.stop() : rideControls.stop())}
+                onDiscard={ride.discard} onRestore={ride.restoreInterrupted} onFinishInterrupted={ride.finishInterrupted} />
+            </div>
+          </div>
         </section>
 
-        {road.mode !== 'route' && (
-          <section className="card world-hint">
-            <div>
-              <strong>Vue 3D</strong>
-              <div className="muted small">La route en 3D s’affiche en mode « Parcours » (la pente suit le profil).</div>
-            </div>
-            <button className="btn small primary" onClick={() => setModeRequest((r) => ({ mode: 'route', n: (r?.n ?? 0) + 1 }))}>Passer en Parcours</button>
-          </section>
-        )}
-        {road.mode === 'route' && (
-          <section className="card world-card">
-            <ErrorBoundary name="Vue 3D">
-              <World3D
-                quality={quality}
-                route={ride.route}
-                state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm,
-                  color: online.profile.color,
-                  others: [
-                    ...online.riders.map((r) => ({ id: r.id, name: r.name, color: r.color, d: r.d, v: r.v, at: r.at })),
-                    ...raceBots.filter((b) => b.finishedAt === undefined).map((b) => ({ id: b.id, name: b.name, color: b.color, d: b.d, v: b.v, at: Date.now() })),
-                  ] }}
-                hud={{
-                  powerW: trainerStale ? undefined : m.powerW,
-                  speedKmh: ride.live.speedMs * 3.6,
-                  gradePct: ride.live.routeGradePct,
-                  distanceKm: (ride.current ? rideDistance : ride.live.distanceM) / 1000,
-                  gear,
-                  heartRateBpm: hrStale ? undefined : m.heartRateBpm,
-                  targetW: wo.player?.targetW,
-                  race: race.session ? {
-                    countdown: race.session.state === 'countdown' ? Math.max(0, Math.ceil((race.session.startAt - Date.now()) / 1000)) : undefined,
-                    position: race.live.find((x) => x.isMe)?.position, of: race.live.length,
-                    remainingKm: Math.max(0, (race.session.distanceM - ride.live.distanceM) / 1000),
-                  } : null,
-                  draft: draft.leader ? { leader: draft.leader.name, pct: Math.round((1 - draft.factor) * 100) } : null,
-                  segment: seg.live && { name: seg.live.segment.name, elapsedS: seg.live.elapsedS, remainingM: seg.live.remainingM, pbS: seg.live.pbS },
-                }}
-              />
-            </ErrorBoundary>
-          </section>
-        )}
-        {road.mode === 'route' && (
-          <section className="card route-card">
-            <RoutePlot route={ride.route} distanceM={ride.live.distanceM} gradePct={ride.live.routeGradePct} />
-            {seg.result && (
-              <div className={`seg-result${seg.result.isPb ? ' pb' : ''}`} role="status">
-                ⏱ {seg.result.segment.name} : <b className="num">{fmtSeconds(seg.result.timeS)}</b>
-                {seg.result.isPb
-                  ? seg.result.previousPbS !== undefined ? ` — nouveau record ! (ancien : ${fmtSeconds(seg.result.previousPbS)})` : ' — premier record !'
-                  : ` — record : ${fmtSeconds(seg.result.previousPbS!)}`}
-              </div>
-            )}
-          </section>
-        )}
-        <ErrorBoundary name="Courses">
-          <RaceCard session={race.session} live={race.live} last={race.last} history={race.history}
-            routeName={routes.selected.name} routeLengthM={routeLength(routes.selected)} routeMode={road.mode === 'route'}
-            connected={connected} ftp={wo.ftp} weightKg={ride.weightKg}
-            online={online.session ? { kind: online.session.kind, status: online.status.status } : null}
-            onlineRace={online.race ?? scheduled} optOut={race.optOut} notice={online.notice} clockOffset={online.clockOffset()}
-            onSolo={race.startSolo} onAnnounce={(l, at, n) => online.announceRace(l, at, n)} onOptOut={race.setOptOut}
-            onAbandon={race.abandon} onClearLast={race.clearLast} />
-        </ErrorBoundary>
-        {road.mode === 'route' && (
+        {/* ---------- Routes ---------- */}
+        <section className="screen" hidden={screen !== 'routes'} aria-label="Routes">
+          <h2 className="screen-title">Routes</h2>
           <ErrorBoundary name="Parcours">
             <RoutePicker routes={routes.all} selectedId={routes.selected.id} locked={ride.state !== 'idle'}
-              onSelect={(id) => { routes.select(id); ride.resetDistance(); }}
+              onSelect={(id) => {
+                routes.select(id);
+                ride.resetDistance();
+                setModeRequest((r) => ({ mode: 'route', n: (r?.n ?? 0) + 1 }));
+                go('ride');
+              }}
               onImport={routes.importGpx} onRemove={routes.remove} />
           </ErrorBoundary>
-        )}
-        <section className="card chart-card">
-          <header>
-            <h2>2 dernières minutes</h2>
-            <span className="legend"><i className="sw sw-sun" /> puissance <i className="sw sw-coral" /> cardio</span>
-          </header>
-          <LiveChart history={s.history} targetW={target.kind === 'erg' ? target.watts : undefined} />
         </section>
-        <ErrorBoundary name="Entraînements">
-          <WorkoutCard ftp={wo.ftp} onFtp={wo.setFtp} library={wo.library} player={wo.player} result={wo.result} connected={connected}
-            onStart={wo.start} onPause={wo.pause} onResume={wo.resume} onSkip={wo.skip} onStop={wo.stop} onIntensity={wo.setIntensity}
-            onAdd={wo.addCustom} onRemove={wo.removeCustom} onClearResult={wo.clearResult}
-            interrupted={wo.interrupted && !wo.player ? { name: wo.interrupted.workout.name, elapsedS: wo.interrupted.elapsedS, totalS: totalDuration(wo.interrupted.workout) } : null}
-            onResumeInterrupted={() => { wo.resumeInterrupted(); if (ride.interrupted) ride.restoreInterrupted(); }}
-            onDropInterrupted={wo.dropInterrupted} />
-        </ErrorBoundary>
-        <ErrorBoundary name="Mes sorties">
-          <RidesCard rides={ride.rides} finished={ride.finished} onUpdate={ride.updateRide} onDelete={ride.deleteRide}
-            onCloseSummary={ride.closeSummary} onUploaded={() => game.unlock('strava')} onLog={s.appLog} />
-        </ErrorBoundary>
-        <GamePanel xp={game.xp} slices={game.slices} unlocked={game.unlocked} onReset={game.reset} />
-        </div>
 
-        <Diagnostics logs={s.logs} trainer={s.trainer} onClear={s.clearLogs} onCopied={() => game.unlock('mechanic')} />
+        {/* ---------- Séances ---------- */}
+        <section className="screen" hidden={screen !== 'workouts'} aria-label="Séances">
+          <h2 className="screen-title">Séances</h2>
+          {wo.player ? (
+            <section className="card">
+              <p>Séance « {wo.player.workout.name} » en cours.</p>
+              <button className="btn primary" onClick={() => go('ride')}>Revenir à la séance</button>
+            </section>
+          ) : workoutCard}
+        </section>
+
+        {/* ---------- Courses ---------- */}
+        <section className="screen" hidden={screen !== 'race'} aria-label="Courses">
+          <h2 className="screen-title">Courses et sorties en ligne</h2>
+          <div className="two-col">
+            {race.session ? (
+              <section className="card">
+                <p>{race.session.name} : course en cours.</p>
+                <button className="btn primary" onClick={() => go('ride')}>Revenir à la course</button>
+              </section>
+            ) : raceCard}
+            <ErrorBoundary name="En ligne">
+              <OnlineCard profile={online.profile} onProfile={online.setProfile} session={online.session} status={online.status} riders={online.riders}
+                routeId={routes.selected.id} routeName={routes.selected.name} routeShareable={routes.selected.source !== 'gpx'}
+                routeMode={road.mode === 'route'} myDistanceM={ride.live.distanceM} routeLengthM={routeLength(ride.route)}
+                onJoin={online.join} onLeave={online.leave} />
+            </ErrorBoundary>
+          </div>
+        </section>
+
+        {/* ---------- Moi ---------- */}
+        <section className="screen" hidden={screen !== 'me'} aria-label="Moi">
+          <div className="me-head card">
+            <span className="avatar" style={{ background: online.profile.color }} aria-hidden="true">{online.profile.name.slice(0, 1).toUpperCase()}</span>
+            <div>
+              <h2>{online.profile.name}</h2>
+              <div className="muted small">{ride.weightKg} kg · FTP {wo.ftp} W · {(wo.ftp / ride.weightKg).toFixed(1)} W/kg</div>
+            </div>
+            <button className="btn small ghost" onClick={() => setShowSettings(true)}>Réglages</button>
+          </div>
+          <div className="two-col">
+            <ErrorBoundary name="Mes sorties">
+              <RidesCard rides={ride.rides} finished={ride.finished} onUpdate={ride.updateRide} onDelete={ride.deleteRide}
+                onCloseSummary={ride.closeSummary} onUploaded={() => game.unlock('strava')} onLog={s.appLog} />
+            </ErrorBoundary>
+            <GamePanel xp={game.xp} slices={game.slices} unlocked={game.unlocked} onReset={game.reset} />
+          </div>
+          <Diagnostics logs={s.logs} trainer={s.trainer} onClear={s.clearLogs} onCopied={() => game.unlock('mechanic')} />
+        </section>
       </main>
+
       <Toast item={game.toasts[0]} onDone={game.dismissToast} />
       {showSettings && (
         <Settings profile={online.profile} onProfile={online.setProfile} weightKg={ride.weightKg} onWeight={ride.setWeight}

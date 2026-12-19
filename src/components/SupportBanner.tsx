@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { isIOS as detectIOS, isIOSHomeScreenApp } from '../ble/platform';
 
 const isIOS = detectIOS();
@@ -5,9 +6,25 @@ const isIOS = detectIOS();
 /** Prévient quand le navigateur ne peut pas parler Bluetooth. */
 export function SupportBanner() {
   const hasBluetooth = 'bluetooth' in navigator;
-  if (hasBluetooth && window.isSecureContext) return null;
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return sessionStorage.getItem('bikecake.banner.hidden') === '1';
+    } catch {
+      return false;
+    }
+  });
+  if ((hasBluetooth && window.isSecureContext) || hidden) return null;
+  const hide = () => {
+    setHidden(true);
+    try {
+      sessionStorage.setItem('bikecake.banner.hidden', '1');
+    } catch {
+      /* rien */
+    }
+  };
   return (
     <div className="banner" role="alert">
+      <button className="link banner-close" onClick={hide}>Compris</button>
       {!window.isSecureContext ? (
         <p>
           <strong>Connexion non sécurisée.</strong> Web Bluetooth ne fonctionne qu’en HTTPS ou sur
@@ -21,7 +38,7 @@ export function SupportBanner() {
         </p>
       ) : isIOS ? (
         <p>
-          <strong>Safari et Chrome sur iPad n’ont pas Web Bluetooth.</strong> Ouvrez cette page dans
+          <strong>Safari et Chrome sur iPhone et iPad n’ont pas Web Bluetooth.</strong> Ouvrez cette page dans
           l’app <strong>Bluefy</strong> (gratuite sur l’App Store) pour vous connecter au trainer. Le mode
           démo marche partout.
         </p>

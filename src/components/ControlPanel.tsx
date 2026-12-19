@@ -34,7 +34,23 @@ const STEP = { erg: 5, sim: 0.5 };
 const BIG_STEP = { erg: 25, sim: 2 };
 
 export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, onResult, routeGradePct = 0, onRoadChange, override, onGearChange, modeRequest }: Props) {
-  const [mode, setMode] = useState<Mode>('free');
+  // Par défaut : Parcours (la route en 3D), puis le dernier mode choisi.
+  const [mode, setModeState] = useState<Mode>(() => {
+    try {
+      const m = localStorage.getItem('bikecake.mode.v1') as Mode | null;
+      return m && ['free', 'erg', 'route', 'sim', 'resistance'].includes(m) ? m : 'route';
+    } catch {
+      return 'route';
+    }
+  });
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    try {
+      localStorage.setItem('bikecake.mode.v1', m);
+    } catch {
+      /* indisponible */
+    }
+  };
   const [watts, setWatts] = useState(150);
   const [grade, setGrade] = useState(0);
   const [level, setLevel] = useState<number | null>(null);

@@ -2,6 +2,7 @@
 // puis course de groupe à deux via le vrai Worker local. Lancer `npm run dev:worker:test` et `npm run dev`.
 // (Le Worker de test assouplit la vérification « temps impossible » : ici on avance par sauts, bien
 // plus vite qu'un vrai cycliste. En production, cette vérification est toujours active.)
+const { nav } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 
@@ -18,6 +19,7 @@ async function rider(b, name, color, url = URL0) {
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
   await p.waitForTimeout(2000);
   await p.getByRole('tab', { name: 'Parcours' }).click();
+  await nav(p, 'Courses');
   await p.locator('#pseudo').fill(name);
   await p.locator('#pseudo').blur();
   await p.getByRole('radio', { name: `Maillot ${color}` }).click();
@@ -72,6 +74,7 @@ async function rideTo(p, from, to, step = 100, pause = 250) {
   // ---------- Course de groupe en ligne ----------
   await A.getByRole('button', { name: 'Rechercher le trainer' }).click();
   await A.waitForTimeout(2000);
+  await nav(A, 'Courses');
   await A.getByRole('button', { name: 'Créer une sortie de groupe' }).click();
   await A.waitForTimeout(1500);
   const code = (await A.locator('.online b.num').first().innerText()).trim();

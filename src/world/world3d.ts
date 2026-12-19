@@ -221,12 +221,12 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   const arch = new THREE.Group();
   const postMat = new THREE.MeshLambertMaterial({ color: COLORS.cream });
   for (const s of [-1, 1]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 7, 8), postMat);
-    post.position.set(0, 3.5, s * 5.2);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 10, 8), postMat);
+    post.position.set(0, 5, s * 5.2);
     arch.add(post);
   }
   const banner = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.6, 11), [bannerMaterial(), bannerMaterial(), postMat, postMat, postMat, postMat]);
-  banner.position.y = 7;
+  banner.position.y = 10;
   arch.add(banner);
   arch.position.set(start.x, start.y, start.z);
   arch.rotation.y = -start.heading;

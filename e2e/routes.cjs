@@ -1,5 +1,6 @@
 // Phase 5 de bout en bout : choix du parcours, import GPX d'une « montée locale », la rouler,
 // segment chronométré et record. Lancer `npm run dev` puis `node e2e/routes.cjs [dossier]`.
+const { nav } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 const { makeGpx } = require('./fixtures/make-gpx.cjs');
@@ -28,6 +29,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [route
   const lastSim = () => p.evaluate(() => { const w = window.__writes.filter((a) => a[0] === 0x11).pop(); return w && new DataView(Uint8Array.from(w).buffer).getInt16(3, true) / 100; });
   const routesCard = p.locator('.routes');
 
+  await nav(p, 'Routes');
   const names = await routesCard.locator('.route-info strong').allInnerTexts();
   check(names.join('|') === 'Boucle du Fraisier|Montée du Macaron|Le Plat Praliné', `3 routes au choix : ${names.join(', ')}`);
 
@@ -41,6 +43,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [route
   check(g > 5.5 && g < 6.5 && (await lastSim()) === Math.round(g * 2) / 2, `Macaron km 2,5 : ${g} % en 3D, ${await lastSim()} % au trainer`);
 
   // Import GPX invalide puis valide
+  await nav(p, 'Routes');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gpx-'));
   const bad = path.join(dir, 'vide.gpx');
   fs.writeFileSync(bad, '<gpx><trk><trkseg><trkpt lat="45" lon="-73"/><trkpt lat="45.1" lon="-73"/></trkseg></trk></gpx>');
@@ -55,12 +58,15 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [route
   check(/« Ma montée du dimanche » importée : 9\.0 km/.test(txt) && /Montée principale/.test(txt), 'montée locale importée (9 km), segment « Montée principale » détecté');
 
   // La choisir et la rouler
+  await nav(p, 'Routes');
   await routesCard.locator('li', { hasText: 'Ma montée du dimanche' }).getByRole('button', { name: 'Choisir' }).click();
   await ready();
   check(/aller simple/.test(await routesCard.locator('li.selected').innerText()), 'route GPX : aller simple reconnu');
   await p.getByRole('button', { name: 'Démarrer la sortie' }).click();
   await p.waitForTimeout(500);
+  await nav(p, 'Routes');
   check(await routesCard.locator('li', { hasText: 'Montée du Macaron' }).getByRole('button', { name: 'Choisir' }).isDisabled(), 'pendant la sortie, on ne change pas de route');
+  await nav(p, 'Rouler');
   // On « roule » par pas de 100 m (comme ~36 km/h accéléré) de 1,2 km à 5,8 km : tout le segment.
   for (let d = 1200; d <= 5800; d += 100) {
     await p.evaluate((x) => window.__bikecakeTeleport(x), d);
@@ -88,6 +94,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [route
   await p.waitForTimeout(800);
   check(/Ma montée du dimanche/.test(await p.locator('.routes li.selected').innerText().catch(() => '')), 'après rechargement : route importée toujours choisie');
   // Supprimer la route importée
+  await nav(p, 'Routes');
   const li = p.locator('.routes li', { hasText: 'Ma montée du dimanche' });
   await li.getByRole('button', { name: 'Supprimer' }).click();
   await li.getByRole('button', { name: /Toucher encore/ }).click();

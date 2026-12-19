@@ -1,5 +1,6 @@
 // Phase 2 de bout en bout : parcours, sortie enregistrée, fichier FIT, Strava (simulé), reprise après plantage.
 // Lancer `npm run dev` puis `node e2e/ride.cjs [dossier-captures]`.
+const { nav } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 
@@ -90,6 +91,7 @@ async function decodeFit(bytes) {
   stravaEnabled = true;
   await p.goto(URL0 + '?state=bikecake&code=abc&scope=read,activity:write');
   await p.waitForTimeout(1200);
+  await nav(p, 'Moi');
   check(/Strava connecté \(Anthony\)/.test(await p.locator('.rides').innerText()), 'retour de Strava : compte connecté');
   check(!p.url().includes('code='), 'le code OAuth est retiré de l’adresse');
   await p.getByRole('button', { name: 'Envoyer à Strava' }).first().click();

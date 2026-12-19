@@ -1,5 +1,6 @@
 // Bout en bout : faux D100 FTMS injecté à la place de navigator.bluetooth.
 // Lancer `npm run dev` puis `node e2e/fake-d100.cjs <dossier-captures>`.
+const { nav } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const fake = () => {
   try { if (!localStorage.getItem('bikecake.onboarded.v1')) localStorage.setItem('bikecake.onboarded.v1', '1'); } catch { /* rien */ }
@@ -63,6 +64,7 @@ const fake = () => {
   const during = await p.locator('.devices').innerText();
   await p.waitForTimeout(2500);
   const writes = await p.evaluate(() => window.__writes);
+  await nav(p, 'Moi');
   await p.locator('summary').click();
   if (dir) await p.screenshot({ path: dir + '/2-ftms-ipad.png', fullPage: true });
   console.log('writes after grade:', JSON.stringify(afterGrade));

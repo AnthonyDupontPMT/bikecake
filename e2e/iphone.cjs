@@ -36,8 +36,10 @@ const settingsText = async (p) => {
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
-  // iPhone avec WebGL 2
+  // iPhone avec WebGL 2 (l'app s'ouvre en Parcours ; on passe en Libre pour voir la carte « Vue 3D »)
   const p = await phone(b);
+  await p.getByRole('tab', { name: 'Libre' }).click();
+  await p.waitForTimeout(300);
   const hint = p.locator('.world-hint');
   const hb = await hint.boundingBox();
   check(await hint.isVisible() && hb.y < 900, 'hors Parcours : une carte « Vue 3D » explique où la trouver, près du haut');
@@ -54,7 +56,6 @@ const settingsText = async (p) => {
 
   // iPhone ancien : WebGL 1 seulement
   const q = await phone(b, 'webgl1');
-  await q.locator('.world-hint').getByRole('button', { name: 'Passer en Parcours' }).click();
   await q.waitForTimeout(800);
   const msg = await q.locator('.world-msg').innerText().catch(() => '');
   check(/demande WebGL 2.*iOS 15/.test(msg), `WebGL 1 seulement : message clair (« ${msg.slice(0, 60)}… »)`);
@@ -62,7 +63,6 @@ const settingsText = async (p) => {
 
   // Sans WebGL du tout
   const r = await phone(b, 'none');
-  await r.locator('.world-hint').getByRole('button', { name: 'Passer en Parcours' }).click();
   await r.waitForTimeout(800);
   check(/n’a pas WebGL/.test(await r.locator('.world-msg').innerText().catch(() => '')), 'sans WebGL : message clair');
   check(/Démarrer la sortie/.test(await r.locator('.ride').innerText()), 'le reste de l’app fonctionne');

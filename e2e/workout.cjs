@@ -1,5 +1,6 @@
 // Phase 3 de bout en bout : import .zwo, séance ERG complète, sortie enregistrée et envoyée (Strava simulé),
 // éditeur de séance, test FTP en rampe. Lancer `npm run dev` puis `node e2e/workout.cjs`.
+const { nav } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 const fs = require('fs');
@@ -40,6 +41,7 @@ const ZWO = `<workout_file><name>Mini-tarte</name><description>Test court</descr
   check((await p.locator('.device').first().innerText()).includes('Connecté'), 'trainer connecté');
 
   // FTP
+  await nav(p, 'Séances');
   await p.locator('#ftp').fill('250');
   await p.locator('#ftp').press('Enter');
   check((await p.evaluate(() => localStorage.getItem('bikecake.ftp.v1'))) === '250', 'FTP réglée à 250 W et gardée');
@@ -47,12 +49,12 @@ const ZWO = `<workout_file><name>Mini-tarte</name><description>Test court</descr
   // Import .zwo
   const file = path.join(os.tmpdir(), 'mini-tarte.zwo');
   fs.writeFileSync(file, ZWO);
-  await p.locator('input[type=file]').setInputFiles(file);
+  await p.locator('input[aria-label="Fichier .zwo"]').setInputFiles(file);
   await p.waitForTimeout(300);
   check(/« Mini-tarte » importé/.test(await p.locator('.workout').innerText()), '.zwo importé dans la bibliothèque');
   const bad = path.join(os.tmpdir(), 'pas-un-zwo.zwo');
   fs.writeFileSync(bad, '<gpx></gpx>');
-  await p.locator('input[type=file]').setInputFiles(bad);
+  await p.locator('input[aria-label="Fichier .zwo"]').setInputFiles(bad);
   await p.waitForTimeout(300);
   check(/Import impossible/.test(await p.locator('.workout').innerText()), 'fichier invalide : erreur claire');
 
@@ -79,9 +81,11 @@ const ZWO = `<workout_file><name>Mini-tarte</name><description>Test court</descr
   await p.locator('.summary').getByRole('button', { name: 'Envoyer à Strava' }).click();
   await p.waitForSelector('.summary >> text=Voir sur Strava', { timeout: 10_000 }).catch(() => {});
   check(await p.locator('.summary').getByRole('link', { name: 'Voir sur Strava' }).isVisible(), 'critère du plan : séance structurée terminée et envoyée (Strava simulé)');
+  await nav(p, 'Rouler');
   check(await p.locator('.control .tabs').isVisible(), 'après la séance, les onglets reviennent');
 
   // Éditeur
+  await nav(p, 'Séances');
   await p.getByRole('button', { name: 'Créer une séance' }).click();
   await p.locator('#wo-name').fill('Tarte maison');
   await p.getByRole('button', { name: '+ Ajouter un bloc' }).click();
@@ -90,6 +94,7 @@ const ZWO = `<workout_file><name>Mini-tarte</name><description>Test court</descr
   check(await p.locator('.wo-list li', { hasText: 'Tarte maison' }).isVisible(), 'séance créée avec l’éditeur et ajoutée');
 
   // Test FTP en rampe (raccourci : on saute l'échauffement, puis 62 s d'effort)
+  await nav(p, 'Séances');
   await p.locator('.wo-list li', { hasText: 'La pesée' }).getByRole('button', { name: 'Lancer' }).click();
   await p.waitForTimeout(600);
   await p.getByRole('button', { name: 'Passer le bloc' }).click();

@@ -1,5 +1,6 @@
 // Phase 6 de bout en bout : deux iPad (faux D100) roulent ensemble via le vrai Worker et sa salle
 // Durable Object en local. Lancer `npm run dev:worker` et `npm run dev`, puis `node e2e/online.cjs [dossier]`.
+const { nav } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 
@@ -16,6 +17,7 @@ async function rider(b, name, color, url = URL0) {
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
   await p.waitForTimeout(2000);
   await p.getByRole('tab', { name: 'Parcours' }).click();
+  await nav(p, 'Courses');
   await p.locator('#pseudo').fill(name);
   await p.locator('#pseudo').blur();
   await p.getByRole('radio', { name: `Maillot ${color}` }).click();
@@ -70,7 +72,9 @@ async function rider(b, name, color, url = URL0) {
 
   // Un troisième sur une autre route ne peut pas rejoindre ce groupe
   const C = await rider(b, 'Max', '#6cb8ff');
+  await nav(C, 'Routes');
   await C.locator('.routes li', { hasText: 'Montée du Macaron' }).getByRole('button', { name: 'Choisir' }).click();
+  await nav(C, 'Courses');
   await C.locator('input[aria-label="Code de groupe"]').fill(code);
   await C.getByRole('button', { name: 'Rejoindre' }).click();
   await C.waitForTimeout(2000);

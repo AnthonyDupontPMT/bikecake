@@ -25,6 +25,10 @@ fabricant (un trainer n'accepte souvent qu'une seule connexion), puis « Tous le
 Panneau **Diagnostic** → « Copier le rapport » donne tout ce qu'il faut pour comprendre un souci.
 
 ### Ce qu'on peut faire
+L'app a cinq écrans : **Rouler**, **Routes**, **Séances**, **Courses**, **Moi** (barre du bas sur téléphone et
+iPad en portrait, rail à gauche sur iPad en paysage et ordinateur). Elle s'ouvre sur Rouler, en mode Parcours,
+avec la route en 3D ; elle va d'elle-même au bon écran (séance lancée → Rouler, sortie finie → Moi…).
+
 | Où | Quoi |
 |---|---|
 | **Consigne** | Libre, ERG (watts), Pente, Résistance, ou **Parcours**. Vitesses virtuelles − / + (24, neutre = 12). |
