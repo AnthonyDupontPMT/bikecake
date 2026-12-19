@@ -41,7 +41,7 @@ const fake = () => {
 };
 
 (async () => {
-  const dir = process.argv[2] ?? '.';
+  const dir = process.argv[2];
   const url = process.env.URL ?? 'http://localhost:5173/';
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1180, height: 820 } });
@@ -63,7 +63,7 @@ const fake = () => {
   await p.waitForTimeout(2500);
   const writes = await p.evaluate(() => window.__writes);
   await p.locator('summary').click();
-  await p.screenshot({ path: dir + '/2-ftms-ipad.png', fullPage: true });
+  if (dir) await p.screenshot({ path: dir + '/2-ftms-ipad.png', fullPage: true });
   console.log('writes after grade:', JSON.stringify(afterGrade));
   console.log('all writes:', JSON.stringify(writes));
   console.log('during drop:', during.replace(/\n+/g, ' | '));
