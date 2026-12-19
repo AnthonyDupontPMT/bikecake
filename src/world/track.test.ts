@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FRAISIER_LOOP, elevationAt, gradeAt } from '../ride/route';
+import { FRAISIER_LOOP, elevationAt, gradeAt, routeLength } from '../ride/route';
 import { Track, terrainHeight } from './track';
 
 const track = new Track(FRAISIER_LOOP);
@@ -49,5 +49,36 @@ describe('Tracé 3D de la boucle', () => {
       expect(Math.abs(terrainHeight(track, p.x, p.z) - (p.y - 0.4))).toBeLessThan(0.5);
     }
     expect(track.nearest(track.at(1234).x, track.at(1234).z).d).toBeCloseTo(1234, -1);
+  });
+});
+
+describe('Autres routes', () => {
+  it('chaque route d’origine a sa propre boucle, à la bonne longueur, sans croisement', async () => {
+    const { ROUTES, routeLength } = await import('../ride/route');
+    for (const r of ROUTES) {
+      const t = new Track(r);
+      const pts = t.samples(400);
+      let len = 0;
+      for (let i = 0; i < pts.length; i++) len += Math.hypot(pts[(i + 1) % 400].x - pts[i].x, pts[(i + 1) % 400].z - pts[i].z);
+      expect(Math.abs(len - routeLength(r)) / routeLength(r)).toBeLessThan(0.01);
+      for (let i = 0; i < 400; i += 4)
+        for (let j = i + 20; j < 400 && j < 380 + i; j += 4)
+          expect(Math.hypot(pts[i].x - pts[j].x, pts[i].z - pts[j].z)).toBeGreaterThan(40);
+    }
+  });
+
+  it('une route GPX garde son tracé réel et n’est pas refermée', async () => {
+    const { parseGpx } = await import('../ride/gpx');
+    const { createRequire } = await import('node:module');
+    const { makeGpx } = createRequire(import.meta.url)('../../e2e/fixtures/make-gpx.cjs');
+    const r = parseGpx(makeGpx(), 'g');
+    const t = new Track(r);
+    expect(t.closed).toBe(false);
+    const a = t.at(0);
+    expect(Math.hypot(a.x - r.shape![0][0], a.z - r.shape![0][1])).toBeLessThan(1);
+    const end = t.at(routeLength(r) - 1);
+    const last = r.shape![r.shape!.length - 1];
+    expect(Math.hypot(end.x - last[0], end.z - last[1])).toBeLessThan(25);
+    expect(t.at(3500).y).toBeCloseTo(elevationAt(r, 3500), 6);
   });
 });

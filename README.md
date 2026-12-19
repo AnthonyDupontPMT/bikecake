@@ -103,7 +103,7 @@ Chaque étape réussie coche une quête dans le panneau « Atelier ».
 src/ble/        Bluetooth : décodage FTMS, commandes, trainer, cardio, démo, physique
 src/world/      Monde 3D : tracé, relief, scène three.js
 src/workout/    Entraînements : modèle, lecteur, import .zwo, test FTP
-src/ride/       Sortie : vitesses, parcours, enregistreur, FIT, Strava (côté app)
+src/ride/       Sortie : vitesses, parcours, GPX, segments, enregistreur, FIT, Strava (côté app)
 src/hooks/      useSensors (appareils), useRide (moteur de ride + enregistrement)
 worker/         Worker Cloudflare : sert l'app et relaie Strava (le secret reste côté serveur)
 src/components/ Interface (tuiles, graphique, consigne, diagnostic)
@@ -135,6 +135,17 @@ e2e/            Test navigateur avec un faux D100 (Playwright)
 - La route suit exactement le profil du parcours : la pente vue en 3D est celle envoyée au trainer
   (vérifié par les tests). Le rendu s'arrête quand la vue n'est pas à l'écran (batterie).
 
-## Suite (phase 5)
+## Phase 5 : routes
 
-Routes : choix du parcours, plusieurs routes, import GPX de vraies routes, segments et records personnels.
+- **Trois routes d'origine** : Boucle du Fraisier (10 km), Montée du Macaron (8 km, col de 3,5 km à 5–6 %),
+  Le Plat Praliné (15 km de faux plats). Carte « Parcours » : mini-plan, profil, dénivelé, segments, records.
+- **Import GPX** d'une vraie route (Strava, Komoot, RideWithGPS…) : vraie distance, altitude lissée (le bruit
+  GPS n'invente pas de dénivelé), pentes plafonnées à ±20 %, tracé réel en 3D, boucle ou aller simple
+  (une arche à l'arrivée ; on repart du départ une fois au bout).
+- **Segments chronométrés** : chaque route a le sien, et la plus grosse montée d'un GPX en devient un.
+  Chrono en direct dans le tableau de bord 3D, temps au dixième, **records personnels** gardés.
+- Quêtes : Record maison, Terroir.
+
+## Suite (phase 6)
+
+En ligne : comptes, serveur temps réel, autres cyclistes visibles sur le parcours, sorties de groupe, aspiration.

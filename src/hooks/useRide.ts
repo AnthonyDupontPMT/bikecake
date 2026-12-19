@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { DEFAULT_RIDER, stepSpeed } from '../ble/physics';
 import { Recorder, type Ride } from '../ride/recorder';
 import { loadCurrentRide, loadRides, saveCurrentRide, saveRide, deleteRide as removeRide } from '../ride/rides';
-import { FRAISIER_LOOP, elevationAt, gradeAt, type Route } from '../ride/route';
+import { elevationAt, gradeAt, type Route } from '../ride/route';
 import type { Metrics } from '../ble/types';
 
 const TICK_MS = 250;
@@ -26,6 +26,7 @@ interface Inputs {
   /** Pente de la route utilisée par la physique (Libre 0, Pente : réglée, Parcours : profil). */
   roadGradePct: number;
   routeActive: boolean;
+  route: Route;
 }
 
 function loadWeight(): number {
@@ -39,7 +40,7 @@ function loadWeight(): number {
 
 /** Moteur de ride (vitesse virtuelle depuis la puissance) + enregistrement de la sortie. */
 export function useRide(inp: Inputs) {
-  const route: Route = FRAISIER_LOOP;
+  const route: Route = inp.route;
   const [weightKg, setWeightState] = useState(loadWeight);
   const [live, setLive] = useState<RideLive>({ speedMs: 0, distanceM: 0, routeGradePct: gradeAt(route, 0), elevationM: elevationAt(route, 0) });
   const [state, setState] = useState<Recorder['state']>('idle');
@@ -107,6 +108,12 @@ export function useRide(inp: Inputs) {
     (window as unknown as { __bikecakeTeleport?: (d: number) => void }).__bikecakeTeleport = (d: number) => {
       eng.current.d = d;
     };
+  }, []);
+
+  /** Ramène le cycliste au départ (changement de route). */
+  const resetDistance = useCallback(() => {
+    eng.current.d = 0;
+    setLive((l) => ({ ...l, distanceM: 0, routeGradePct: gradeAt(inpRef.current.route, 0), elevationM: elevationAt(inpRef.current.route, 0) }));
   }, []);
 
   const sync = () => {
@@ -198,5 +205,6 @@ export function useRide(inp: Inputs) {
     updateRide,
     deleteRide,
     closeSummary: () => setFinished(null),
+    resetDistance,
   };
 }

@@ -10,7 +10,8 @@ export function RoutePlot({ route, distanceM, gradePct }: { route: Route; distan
   const hi = Math.max(...els) + 10;
   const x = (d: number) => (d / len) * W;
   const y = (e: number) => H - ((e - lo) / (hi - lo)) * H;
-  const line = route.points.map(([d, e]) => `${x(d).toFixed(1)},${y(e).toFixed(1)}`).join(' ');
+  const step = Math.max(1, Math.ceil(route.points.length / 600));
+  const line = route.points.filter((_, i, a) => i % step === 0 || i === a.length - 1).map(([d, e]) => `${x(d).toFixed(1)},${y(e).toFixed(1)}`).join(' ');
   const pos = positionOnLoop(route, distanceM);
   const px = x(pos);
   const py = y(elevationAt(route, distanceM));
@@ -31,6 +32,9 @@ export function RoutePlot({ route, distanceM, gradePct }: { route: Route; distan
             <stop offset="1" stopColor="var(--berry)" stopOpacity=".05" />
           </linearGradient>
         </defs>
+        {(route.segments ?? []).map((sg) => (
+          <rect key={sg.id} x={x(sg.startM)} y={0} width={x(sg.endM) - x(sg.startM)} height={H} fill="var(--sun)" opacity=".12" />
+        ))}
         <polygon points={`0,${H} ${line} ${W},${H}`} fill="url(#routeFill)" />
         <polyline points={line} fill="none" stroke="var(--cream)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         <line x1={px} x2={px} y1={0} y2={H} stroke="#fff6" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />

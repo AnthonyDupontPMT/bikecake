@@ -18,10 +18,12 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'mechanic', title: 'Mécano', desc: 'Copier le rapport de diagnostic.', xp: 30 },
   { id: 'ten-minutes', title: 'Échauffement', desc: 'Rouler 10 minutes sur le vrai trainer.', xp: 100 },
   { id: 'first-ride', title: 'Première fournée', desc: 'Enregistrer une sortie complète.', xp: 100 },
-  { id: 'lap', title: 'Tour du Fraisier', desc: 'Boucler un tour complet du parcours pendant une sortie.', xp: 150 },
+  { id: 'lap', title: 'Tour complet', desc: 'Boucler un tour complet d’un parcours pendant une sortie.', xp: 150 },
   { id: 'strava', title: 'Vitrine', desc: 'Envoyer une sortie sur Strava.', xp: 100 },
   { id: 'recipe', title: 'Recette suivie', desc: 'Terminer un entraînement structuré jusqu’au bout.', xp: 150 },
   { id: 'weigh-in', title: 'La pesée', desc: 'Faire un test FTP en rampe.', xp: 120 },
+  { id: 'pb', title: 'Record maison', desc: 'Signer un temps sur un segment chronométré.', xp: 120 },
+  { id: 'terroir', title: 'Terroir', desc: 'Importer une route GPX et y rouler 1 km pendant une sortie.', xp: 150 },
   { id: 'first-slice', title: 'Première part', desc: 'Produire 350 kJ : une part de gâteau brûlée.', xp: 150 },
 ];
 

@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b",
-    "e2e": "node e2e/fake-d100.cjs && node e2e/bluefy-quirks.cjs && node e2e/ride.cjs && node e2e/workout.cjs && node e2e/world.cjs"
+    "e2e": "node e2e/fake-d100.cjs && node e2e/bluefy-quirks.cjs && node e2e/ride.cjs && node e2e/workout.cjs && node e2e/world.cjs && node e2e/routes.cjs"
   },
   "dependencies": {
     "react": "^18.3.1",

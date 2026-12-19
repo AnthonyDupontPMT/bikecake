@@ -12,8 +12,15 @@ export interface TrackPoint {
   heading: number;
 }
 
-/** Forme de la boucle (polaire), lisse et fermée. */
-const shape = (t: number) => 1 + 0.22 * Math.sin(2 * t) + 0.1 * Math.cos(3 * t + 0.6) + 0.05 * Math.sin(5 * t);
+/** Forme d'une boucle générée (polaire), lisse et fermée, propre à chaque route. */
+function polarShape(id: string) {
+  if (id === 'fraisier') return (t: number) => 1 + 0.22 * Math.sin(2 * t) + 0.1 * Math.cos(3 * t + 0.6) + 0.05 * Math.sin(5 * t);
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const r = rng(h);
+  const a2 = 0.12 + r() * 0.15, p2 = r() * 6, a3 = 0.05 + r() * 0.08, p3 = r() * 6, a5 = r() * 0.04;
+  return (t: number) => 1 + a2 * Math.sin(2 * t + p2) + a3 * Math.cos(3 * t + p3) + a5 * Math.sin(5 * t);
+}
 
 export class Track {
   readonly length: number;
@@ -21,21 +28,35 @@ export class Track {
   private readonly zs: Float64Array;
   private readonly n: number;
 
+  /** Boucle fermée (sinon aller simple). */
+  readonly closed: boolean;
+
   constructor(readonly route: Route, n = 4000) {
     this.length = routeLength(route);
+    this.closed = route.loop !== false;
+    // Une boucle « réelle » (GPX) garde son tracé ; une boucle générée est fermée par construction.
     this.n = n;
-    // 1) Courbe brute, finement échantillonnée, et sa longueur cumulée.
-    const fine = n * 4;
-    const px = new Float64Array(fine + 1);
-    const pz = new Float64Array(fine + 1);
-    const cum = new Float64Array(fine + 1);
-    for (let i = 0; i <= fine; i++) {
-      const t = (i / fine) * Math.PI * 2;
-      const r = shape(t);
-      px[i] = Math.cos(t) * r;
-      pz[i] = Math.sin(t) * r;
-      if (i) cum[i] = cum[i - 1] + Math.hypot(px[i] - px[i - 1], pz[i] - pz[i - 1]);
+    // 1) Courbe brute (tracé GPX, ou forme générée), et sa longueur cumulée.
+    let px: Float64Array;
+    let pz: Float64Array;
+    if (route.shape && route.shape.length > 1) {
+      px = Float64Array.from(route.shape, (p) => p[0]);
+      pz = Float64Array.from(route.shape, (p) => p[1]);
+    } else {
+      const shape = polarShape(route.id);
+      const fine = n * 4;
+      px = new Float64Array(fine + 1);
+      pz = new Float64Array(fine + 1);
+      for (let i = 0; i <= fine; i++) {
+        const t = (i / fine) * Math.PI * 2;
+        const r = shape(t);
+        px[i] = Math.cos(t) * r;
+        pz[i] = Math.sin(t) * r;
+      }
     }
+    const fine = px.length - 1;
+    const cum = new Float64Array(fine + 1);
+    for (let i = 1; i <= fine; i++) cum[i] = cum[i - 1] + Math.hypot(px[i] - px[i - 1], pz[i] - pz[i - 1]);
     // 2) Mise à l'échelle : la boucle mesure exactement la longueur du parcours.
     const scale = this.length / cum[fine];
     // 3) Rééchantillonnage à pas constant le long de la route.
@@ -57,11 +78,14 @@ export class Track {
     const d = ((distanceM % L) + L) % L;
     const f = (d / L) * this.n;
     const i = Math.floor(f) % this.n;
-    const k = (i + 1) % this.n;
+    // Aller simple : pas de raccord entre l'arrivée et le départ.
+    const k = this.closed ? (i + 1) % this.n : Math.min(i + 1, this.n - 1);
+    const back = !this.closed && k === i ? i - 1 : i;
     const u = f - Math.floor(f);
     const x = this.xs[i] + (this.xs[k] - this.xs[i]) * u;
     const z = this.zs[i] + (this.zs[k] - this.zs[i]) * u;
-    return { x, z, y: elevationAt(this.route, d), heading: Math.atan2(this.zs[k] - this.zs[i], this.xs[k] - this.xs[i]) };
+    const h = k === i ? Math.atan2(this.zs[i] - this.zs[back], this.xs[i] - this.xs[back]) : Math.atan2(this.zs[k] - this.zs[i], this.xs[k] - this.xs[i]);
+    return { x, z, y: elevationAt(this.route, d), heading: h };
   }
 
   /** Points régulièrement espacés (pour construire la route en 3D). */

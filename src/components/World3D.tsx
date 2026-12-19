@@ -10,6 +10,7 @@ interface Hud {
   gear?: number;
   heartRateBpm?: number;
   targetW?: number | null;
+  segment?: { name: string; elapsedS: number; remainingM: number; pbS?: number } | null;
 }
 
 interface Props {
@@ -89,6 +90,14 @@ export function World3D({ route, state, hud }: Props) {
           {hud.heartRateBpm ? <span><b className="num">{hud.heartRateBpm}</b> bpm</span> : null}
           {hud.gear ? <span>vitesse <b className="num">{hud.gear}</b></span> : null}
         </div>
+        {hud.segment && (
+          <div className="hud-row hud-seg">
+            <span>⏱ {hud.segment.name}</span>
+            <span><b className="num">{fmtS(hud.segment.elapsedS)}</b></span>
+            <span>reste <b className="num">{Math.round(hud.segment.remainingM)}</b> m</span>
+            {hud.segment.pbS !== undefined && <span>record <b className="num">{fmtS(hud.segment.pbS)}</b></span>}
+          </div>
+        )}
       </div>
       {immersive && (
         <div className="world-gears">
@@ -107,4 +116,9 @@ export function World3D({ route, state, hud }: Props) {
 /** Même effet que les touches + / − (clavier, ou Zwift Click via BikeControl). */
 function shiftKey(key: '+' | '-') {
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+}
+
+function fmtS(s: number) {
+  const m = Math.floor(s / 60);
+  return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 }

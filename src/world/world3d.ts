@@ -97,11 +97,13 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   // Route : un ruban qui suit exactement l'altitude du parcours, et deux bordures crème
   onProgress?.('Pose de la route…');
   await nextFrame();
-  const S = 2000;
+  // Environ un point tous les 5 m (au plus 6000) ; un aller simple n'est pas refermé.
+  const S = Math.min(6000, Math.max(1000, Math.round(track.length / 5)));
   const samples = track.samples(S);
+  const lastI = track.closed ? S : S - 1;
   const ribbon = (half: number, offset: number, lift: number, color: string) => {
-    const vtx = new Float32Array((S + 1) * 2 * 3);
-    for (let i = 0; i <= S; i++) {
+    const vtx = new Float32Array((lastI + 1) * 2 * 3);
+    for (let i = 0; i <= lastI; i++) {
       const p = samples[i % S];
       const nx = -Math.sin(p.heading);
       const nz = Math.cos(p.heading);
@@ -109,7 +111,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
       vtx.set([p.x + nx * (c - half), p.y + lift, p.z + nz * (c - half), p.x + nx * (c + half), p.y + lift, p.z + nz * (c + half)], i * 6);
     }
     const idx: number[] = [];
-    for (let i = 0; i < S; i++) {
+    for (let i = 0; i < lastI; i++) {
       const a = i * 2;
       idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
     }
@@ -208,6 +210,15 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   arch.position.set(start.x, start.y, start.z);
   arch.rotation.y = -start.heading;
   scene.add(arch);
+
+  // Aller simple : une seconde arche à l'arrivée
+  if (!track.closed) {
+    const end = track.at(track.length - 0.5);
+    const arch2 = arch.clone();
+    arch2.position.set(end.x, end.y, end.z);
+    arch2.rotation.y = -end.heading;
+    scene.add(arch2);
+  }
 
   // Cycliste
   const rider = makeRider();

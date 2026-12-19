@@ -44,7 +44,7 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5p
   .grid { grid-template-columns: 1fr; }
   /* Une colonne : on intercale les blocs pour garder les commandes près du haut. */
   .grid > .col { display: contents; }
-  .metrics { order: 1; } .world-card { order: 2; } .route-card { order: 2; } .devices { order: 3; } .control { order: 4; } .ride { order: 5; }
+  .metrics { order: 1; } .world-card { order: 2; } .route-card { order: 2; } .routes { order: 2; } .devices { order: 3; } .control { order: 4; } .ride { order: 5; }
   .workout { order: 6; } .chart-card { order: 7; } .rides { order: 8; } .game { order: 9; } .diag { order: 10; }
   .devices { grid-template-columns: 1fr 1fr; }
   .metrics { grid-template-columns: 1fr 1fr; }
@@ -232,3 +232,16 @@ input.text { width: 100%; margin: 4px 0 10px; }
 /* backdrop-filter ferait de la carte le repère d'un élément fixe : on le retire en immersion. */
 .world-card:has(.immersive) { backdrop-filter: none; -webkit-backdrop-filter: none; overflow: visible; }
 body:has(.world.immersive) { overflow: hidden; }
+
+/* ---------- Phase 5 : routes ---------- */
+.route-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.route-list li { display: flex; gap: 12px; background: var(--bg2); border: 1px solid transparent; border-radius: 12px; padding: 10px; }
+.route-list li.selected { border-color: var(--berry); }
+.route-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mini { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.mini-map { width: 80px; height: 80px; background: #0e182188; border-radius: 10px; }
+.mini-prof { width: 80px; height: 26px; }
+.seg { color: var(--sun); }
+.hud-seg { color: var(--sun); }
+.seg-result { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--bg2); }
+.seg-result.pb { background: #3a2a14; color: var(--cream); border: 1px solid #6b4a1c; }

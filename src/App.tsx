@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ControlPanel, type Mode } from './components/ControlPanel';
 import { RidePanel } from './components/RidePanel';
 import { RidesCard } from './components/RidesCard';
 import { RoutePlot } from './components/RoutePlot';
 import { World3D } from './components/World3D';
 import { useRide } from './hooks/useRide';
+import { useRoutes } from './hooks/useRoutes';
+import { RoutePicker } from './components/RoutePicker';
+import { SegmentTracker, type SegmentResult } from './ride/segments';
+import type { Route } from './ride/route';
 import { useWorkout } from './hooks/useWorkout';
 import { WorkoutCard } from './components/WorkoutCard';
 import { routeLength } from './ride/route';
@@ -36,7 +40,9 @@ export default function App() {
   const avg3 = average(s.history.current.filter((x) => now - x.t <= 3000).map((x) => x.powerW));
   const caps = s.trainer?.capabilities;
   const connected = s.trainerState === 'connected';
+  const routes = useRoutes();
   const ride = useRide({
+    route: routes.selected,
     metrics: s.metrics,
     metricsAt: s.metrics.trainerAt,
     hrAt: s.metrics.hrAt,
@@ -71,7 +77,11 @@ export default function App() {
       else if (r.completed) game.unlock('recipe');
     },
   });
+  const seg = useSegments(routes.selected, ride.live.distanceM, ride.state === 'recording', () => game.unlock('pb'));
   const rideDistance = ride.current ? summarize(ride.current).distanceM : 0;
+  useEffect(() => {
+    if (ride.state !== 'idle' && routes.selected.source === 'gpx' && road.mode === 'route' && rideDistance >= 1000) game.unlock('terroir');
+  }, [ride.state, routes.selected.source, road.mode, rideDistance, game.unlock]);
   useLapQuest(ride.state !== 'idle' && road.mode === 'route' && ride.current?.routeId !== undefined, rideDistance,
     useCallbackUnlock(game.unlock, 'lap'), routeLength(ride.route));
 
@@ -159,6 +169,7 @@ export default function App() {
                 gear,
                 heartRateBpm: hrStale ? undefined : m.heartRateBpm,
                 targetW: wo.player?.targetW,
+                segment: seg.live && { name: seg.live.segment.name, elapsedS: seg.live.elapsedS, remainingM: seg.live.remainingM, pbS: seg.live.pbS },
               }}
             />
           </section>
@@ -166,7 +177,20 @@ export default function App() {
         {road.mode === 'route' && (
           <section className="card route-card">
             <RoutePlot route={ride.route} distanceM={ride.live.distanceM} gradePct={ride.live.routeGradePct} />
+            {seg.result && (
+              <div className={`seg-result${seg.result.isPb ? ' pb' : ''}`} role="status">
+                ⏱ {seg.result.segment.name} : <b className="num">{fmtSeconds(seg.result.timeS)}</b>
+                {seg.result.isPb
+                  ? seg.result.previousPbS !== undefined ? ` — nouveau record ! (ancien : ${fmtSeconds(seg.result.previousPbS)})` : ' — premier record !'
+                  : ` — record : ${fmtSeconds(seg.result.previousPbS!)}`}
+              </div>
+            )}
           </section>
+        )}
+        {road.mode === 'route' && (
+          <RoutePicker routes={routes.all} selectedId={routes.selected.id} locked={ride.state !== 'idle'}
+            onSelect={(id) => { routes.select(id); ride.resetDistance(); }}
+            onImport={routes.importGpx} onRemove={routes.remove} />
         )}
         <section className="card chart-card">
           <header>
@@ -198,6 +222,33 @@ function useLapQuest(active: boolean, distanceM: number, unlock: () => void, len
   useEffect(() => {
     if (active && distanceM >= length) unlock();
   }, [active, distanceM, unlock, length]);
+}
+
+function fmtSeconds(s: number) {
+  const m = Math.floor(s / 60);
+  return `${m}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+}
+
+/** Suit les segments de la route : chrono en cours et dernier résultat (affiché 10 s). */
+function useSegments(route: Route, distanceM: number, recording: boolean, onResult: (r: SegmentResult) => void) {
+  const tracker = useRef<SegmentTracker | null>(null);
+  if (!tracker.current || tracker.current.route !== route) tracker.current = new SegmentTracker(route);
+  const [result, setResult] = useState<SegmentResult | null>(null);
+  const cb = useRef(onResult);
+  cb.current = onResult;
+  useEffect(() => {
+    const r = tracker.current!.update(distanceM, Date.now(), recording);
+    if (r) {
+      setResult(r);
+      cb.current(r);
+    }
+  }, [distanceM, recording]);
+  useEffect(() => {
+    if (!result) return;
+    const t = setTimeout(() => setResult(null), 10_000);
+    return () => clearTimeout(t);
+  }, [result]);
+  return { live: tracker.current.live(Date.now()), result };
 }
 
 function useNow(intervalMs: number) {
