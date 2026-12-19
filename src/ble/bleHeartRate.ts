@@ -4,7 +4,10 @@ import { CHAR, SERVICE } from './uuids';
 
 /** Ceinture ou bracelet cardio (profil Heart Rate standard). */
 export class BleHeartRate extends BleSensor {
-  static async request(bluetooth: Bluetooth = navigator.bluetooth): Promise<BleHeartRate> {
+  static async request(bluetooth: Bluetooth | undefined = (navigator as Navigator & { bluetooth?: Bluetooth }).bluetooth): Promise<BleHeartRate> {
+    if (!bluetooth || typeof bluetooth.requestDevice !== 'function') {
+      throw new Error("ce navigateur n'a pas Web Bluetooth (sur iPad, utilisez Bluefy)");
+    }
     const device = await bluetooth.requestDevice({
       filters: [{ services: [SERVICE.heartRate] }],
       optionalServices: [SERVICE.deviceInformation, SERVICE.battery],

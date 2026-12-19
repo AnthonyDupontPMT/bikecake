@@ -31,6 +31,13 @@ export interface RequestOptions {
   /** Montre tous les appareils à proximité (diagnostic si le trainer n'apparaît pas). */
   acceptAll?: boolean;
   bluetooth?: Bluetooth;
+  /** Appelé si le premier essai échoue et qu'on retente avec des filtres simplifiés. */
+  onRetry?: (err: unknown) => void;
+}
+
+/** L'utilisateur a fermé le sélecteur sans choisir (Chrome : NotFoundError « … cancelled … »). */
+export function isCancel(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'NotFoundError' && /cancel/i.test(err.message);
 }
 
 /**
@@ -50,7 +57,10 @@ export class BleTrainer extends BleSensor implements Trainer {
   private lastWheel?: { revs: number; time: number; at: number };
 
   static async request(opts: RequestOptions = {}): Promise<BleTrainer> {
-    const bt = opts.bluetooth ?? navigator.bluetooth;
+    const bt = opts.bluetooth ?? (navigator as Navigator & { bluetooth?: Bluetooth }).bluetooth;
+    if (!bt || typeof bt.requestDevice !== 'function') {
+      throw new Error("ce navigateur n'a pas Web Bluetooth (sur iPad, utilisez Bluefy)");
+    }
     const optionalServices = [
       SERVICE.fitnessMachine,
       SERVICE.cyclingPower,
@@ -58,23 +68,35 @@ export class BleTrainer extends BleSensor implements Trainer {
       SERVICE.deviceInformation,
       SERVICE.battery,
     ];
-    const device = opts.acceptAll
-      ? await bt.requestDevice({ acceptAllDevices: true, optionalServices })
-      : await bt.requestDevice({
-          // Filtres en « OU » : le service FTMS annoncé, ou un nom Van Rysel
-          // au cas où le trainer n'annonce pas ses services dans la publicité.
-          filters: [
-            { services: [SERVICE.fitnessMachine] },
-            { services: [SERVICE.cyclingPower] },
-            { namePrefix: 'Van Rysel' },
-            { namePrefix: 'VAN RYSEL' },
-            { namePrefix: 'VanRysel' },
-            { namePrefix: 'D100' },
-            { namePrefix: 'D500' },
-          ],
-          optionalServices,
-        });
-    return new BleTrainer(device, 'trainer');
+    if (opts.acceptAll) {
+      return new BleTrainer(await bt.requestDevice({ acceptAllDevices: true, optionalServices }), 'trainer');
+    }
+    // Filtres en « OU » : le service FTMS annoncé, ou un nom Van Rysel au cas où
+    // le trainer n'annonce pas ses services dans sa publicité Bluetooth.
+    const full: RequestDeviceOptions = {
+      filters: [
+        { services: [SERVICE.fitnessMachine] },
+        { services: [SERVICE.cyclingPower] },
+        { namePrefix: 'Van Rysel' },
+        { namePrefix: 'VAN RYSEL' },
+        { namePrefix: 'VanRysel' },
+        { namePrefix: 'D100' },
+        { namePrefix: 'D500' },
+      ],
+      optionalServices,
+    };
+    try {
+      return new BleTrainer(await bt.requestDevice(full), 'trainer');
+    } catch (err) {
+      if (isCancel(err)) throw err;
+      opts.onRetry?.(err);
+      // Second essai, minimal : seulement les services, sans filtres de nom.
+      const simple: RequestDeviceOptions = {
+        filters: [{ services: [SERVICE.fitnessMachine] }, { services: [SERVICE.cyclingPower] }],
+        optionalServices,
+      };
+      return new BleTrainer(await bt.requestDevice(simple), 'trainer');
+    }
   }
 
   protected async setup(server: BluetoothRemoteGATTServer): Promise<void> {

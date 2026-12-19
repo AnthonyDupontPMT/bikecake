@@ -142,3 +142,6 @@ input[type='range'] { width: 100%; accent-color: var(--sun); height: 32px; }
 .toast { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 12px; align-items: center; background: #2a1d27; border: 1px solid var(--berry); border-radius: 14px; padding: 10px 18px 10px 12px; box-shadow: 0 10px 40px #0008, 0 0 24px #ff5d8f44; animation: pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); z-index: 10; }
 @keyframes pop { from { transform: translate(-50%, 30px) scale(0.9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .toast, .dot-connecting, .dot-reconnecting, .chip { animation: none; } .xpbar span { transition: none; } }
+
+.error { background: #3b1b20; border: 1px solid #7a2f3a; color: #ffd0d6; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 0.85rem; overflow-wrap: anywhere; }
+.error .small { margin-top: 6px; color: #ffb3bd; }

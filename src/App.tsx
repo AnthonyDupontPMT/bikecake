@@ -59,6 +59,8 @@ export default function App() {
             onConnect={() => s.connectTrainer()}
             onDisconnect={s.disconnectTrainer}
             disabled={!hasBt}
+            error={s.trainerError}
+            errorHint={<>Vérifiez que le Bluetooth de l’iPad est activé et que Bluefy y a accès (Réglages → Bluefy → Bluetooth). Fermez Zwift ou l’app Decathlon s’ils sont ouverts. Puis essayez « Tous les appareils » ci-dessous et choisissez le D100 dans la liste.</>}
             extra={
               <>
                 <button className="btn ghost" onClick={s.startDemo}>Mode démo</button>
@@ -78,6 +80,7 @@ export default function App() {
             onConnect={s.connectHrm}
             onDisconnect={s.disconnectHrm}
             disabled={!hasBt}
+            error={s.hrError}
           />
         </div>
         <ControlPanel trainer={s.trainer} capabilities={caps} enabled={connected} onTargetChange={setTarget} onResult={game.onCommand} />

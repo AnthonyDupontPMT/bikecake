@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BleHeartRate } from '../ble/bleHeartRate';
-import { BleTrainer } from '../ble/bleTrainer';
+import { BleTrainer, isCancel } from '../ble/bleTrainer';
 import { errMsg } from '../ble/bleSensor';
 import { DemoTrainer } from '../ble/demoTrainer';
 import type { ConnState, DeviceInfo, LogEntry, Metrics, Trainer } from '../ble/types';
@@ -19,6 +19,8 @@ export function useSensors() {
   const [hrInfo, setHrInfo] = useState<DeviceInfo | null>(null);
   const [metrics, setMetrics] = useState<LiveMetrics>({});
   const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [trainerError, setTrainerError] = useState<string | null>(null);
+  const [hrError, setHrError] = useState<string | null>(null);
   const history = useRef<Sample[]>([]);
   const hrmConnected = useRef(false);
 
@@ -63,12 +65,24 @@ export function useSensors() {
 
   const connectTrainer = useCallback(
     async (acceptAll = false) => {
+      setTrainerError(null);
+      // Pas d'await avant requestDevice : le navigateur exige qu'il parte directement du toucher.
+      const search = BleTrainer.request({
+        acceptAll,
+        onRetry: (err) => appLog('warn', `Recherche refusée (${errMsg(err)}) ; nouvel essai avec des filtres simplifiés.`),
+      });
+      appLog('info', acceptAll ? 'Recherche de tous les appareils Bluetooth…' : 'Recherche du trainer…');
+      let found: BleTrainer;
       try {
-        await attachTrainer(await BleTrainer.request({ acceptAll }));
+        found = await search;
       } catch (err) {
-        if (isUserCancel(err)) return;
-        appLog('error', `Recherche du trainer : ${errMsg(err)}${frameHint(err)}`);
+        if (isCancel(err)) return appLog('info', 'Recherche annulée.');
+        const msg = `${errMsg(err)}${frameHint(err)}`;
+        appLog('error', `Recherche du trainer : ${msg}`);
+        setTrainerError(msg);
+        return;
       }
+      await attachTrainer(found);
     },
     [attachTrainer, appLog],
   );
@@ -82,6 +96,7 @@ export function useSensors() {
   }, [trainer]);
 
   const connectHrm = useCallback(async () => {
+    setHrError(null);
     try {
       const h = await BleHeartRate.request();
       await hrm?.disconnect();
@@ -98,8 +113,10 @@ export function useSensors() {
       });
       await h.connect();
     } catch (err) {
-      if (isUserCancel(err)) return;
-      appLog('error', `Cardio : ${errMsg(err)}${frameHint(err)}`);
+      if (isCancel(err)) return;
+      const msg = `${errMsg(err)}${frameHint(err)}`;
+      appLog('error', `Cardio : ${msg}`);
+      setHrError(msg);
     }
   }, [hrm, addLog, appLog]);
 
@@ -130,6 +147,8 @@ export function useSensors() {
     trainerState,
     hrState,
     hrInfo,
+    trainerError,
+    hrError,
     metrics,
     logs,
     history,
@@ -147,10 +166,6 @@ function stripUndefined<T extends object>(o: T): Partial<T> {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Partial<T>;
 }
 
-function isUserCancel(err: unknown): boolean {
-  // Chrome : NotFoundError « User cancelled the requestDevice() chooser ».
-  return err instanceof DOMException && err.name === 'NotFoundError' && /cancel/i.test(err.message);
-}
 
 /** Dans une page intégrée (iframe) sans permission « bluetooth », le navigateur refuse tout. */
 function frameHint(err: unknown): string {

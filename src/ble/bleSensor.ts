@@ -82,7 +82,7 @@ export abstract class BleSensor extends Emitter<SensorEvents> {
   private async readDeviceInfo(server: BluetoothRemoteGATTServer): Promise<void> {
     const dis = await server.getPrimaryService(SERVICE.deviceInformation).catch(() => undefined);
     if (dis) {
-      const read = async (uuid: number) => {
+      const read = async (uuid: string) => {
         try {
           const v = await (await dis.getCharacteristic(uuid)).readValue();
           return new TextDecoder().decode(v.buffer).replace(/\0+$/, '').trim() || undefined;
@@ -108,7 +108,7 @@ export abstract class BleSensor extends Emitter<SensorEvents> {
 
   protected async subscribe(
     service: BluetoothRemoteGATTService,
-    uuid: number,
+    uuid: string,
     onValue: (v: DataView) => void,
   ): Promise<BluetoothRemoteGATTCharacteristic> {
     const ch = await service.getCharacteristic(uuid);
@@ -142,6 +142,21 @@ const listened = new WeakSet<BluetoothRemoteGATTCharacteristic>();
 
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/**
+ * Décrit une erreur de façon lisible. Certains navigateurs (Bluefy) rejettent avec
+ * une simple valeur (ex. « 2 ») au lieu d'une Error : on le signale tel quel.
+ */
 export function errMsg(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
+  if (err instanceof Error || err instanceof DOMException) {
+    const name = err.name && err.name !== 'Error' ? `${err.name} : ` : '';
+    return `${name}${err.message || 'erreur sans message'}`;
+  }
+  if (err && typeof err === 'object') {
+    try {
+      return `erreur non standard ${JSON.stringify(err)}`;
+    } catch {
+      return 'erreur non standard (objet)';
+    }
+  }
+  return `erreur non standard « ${String(err)} » (${typeof err})`;
 }

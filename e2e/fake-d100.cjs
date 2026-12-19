@@ -20,10 +20,11 @@ const fake = () => {
   const enc = (s) => [...new TextEncoder().encode(s)];
   const ftms = new Map([[0x2acc, new Ch([0x02,0x40,0,0,0x0c,0x20,0,0])],[0x2ad8, new Ch([0,0,0xd0,0x07,1,0])],[0x2ad2, bike],[0x2ad9, cp],[0x2ada, new Ch()]]);
   const dis = new Map([[0x2a29, new Ch(enc('Decathlon'))],[0x2a24, new Ch(enc('D100'))],[0x2a26, new Ch(enc('1.2.3'))]]);
-  const svc = (m) => ({ async getCharacteristic(u) { const c = m.get(u); if (!c) throw new Error('nc'); return c; } });
+  const sh = (u) => (typeof u === 'string' ? parseInt(u.slice(4, 8), 16) : u);
+  const svc = (m) => ({ async getCharacteristic(u) { const c = m.get(sh(u)); if (!c) throw new Error('nc'); return c; } });
   const services = new Map([[0x1826, svc(ftms)], [0x180a, svc(dis)]]);
   const device = new EventTarget(); device.name = 'Van Rysel D100';
-  const server = { connected: false, async connect() { server.connected = true; return server; }, disconnect() { server.connected = false; device.dispatchEvent(new Event('gattserverdisconnected')); }, async getPrimaryService(u) { const s = services.get(u); if (!s) throw new Error('ns'); return s; } };
+  const server = { connected: false, async connect() { server.connected = true; return server; }, disconnect() { server.connected = false; device.dispatchEvent(new Event('gattserverdisconnected')); }, async getPrimaryService(u) { const s = services.get(sh(u)); if (!s) throw new Error('ns'); return s; } };
   device.gatt = server;
   window.__drop = () => server.disconnect();
   let t = 0;

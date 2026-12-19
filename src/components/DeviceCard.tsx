@@ -17,9 +17,11 @@ interface Props {
   connectLabel: string;
   extra?: React.ReactNode;
   disabled?: boolean;
+  error?: string | null;
+  errorHint?: React.ReactNode;
 }
 
-export function DeviceCard({ title, state, info, detail, onConnect, onDisconnect, connectLabel, extra, disabled }: Props) {
+export function DeviceCard({ title, state, info, detail, onConnect, onDisconnect, connectLabel, extra, disabled, error, errorHint }: Props) {
   const active = state !== 'disconnected';
   return (
     <section className="card device">
@@ -39,6 +41,12 @@ export function DeviceCard({ title, state, info, detail, onConnect, onDisconnect
         </div>
       ) : (
         <p className="muted small">Aucun appareil.</p>
+      )}
+      {error && !active && (
+        <div className="error" role="alert">
+          <strong>La recherche a échoué.</strong> {error}
+          {errorHint && <div className="small">{errorHint}</div>}
+        </div>
       )}
       <div className="row">
         {active ? (

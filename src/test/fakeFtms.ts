@@ -2,6 +2,9 @@
 
 type Handler = (bytes: Uint8Array) => void;
 
+/** « 00001826-0000-… » ou 0x1826 -> 0x1826 */
+const short = (u: number | string) => (typeof u === 'string' ? parseInt(u.slice(4, 8), 16) : u);
+
 export class FakeCharacteristic extends EventTarget {
   value?: DataView;
   notifying = false;
@@ -62,8 +65,8 @@ export function createFakeTrainer(opts: FakeOptions = {}) {
     [0x2a24, new FakeCharacteristic(0x2a24, [...new TextEncoder().encode('D100')])],
   ]);
   const service = (chars: Map<number, FakeCharacteristic>) => ({
-    async getCharacteristic(uuid: number) {
-      const c = chars.get(uuid);
+    async getCharacteristic(uuid: number | string) {
+      const c = chars.get(short(uuid));
       if (!c) throw new Error(`no characteristic ${uuid.toString(16)}`);
       return c;
     },
@@ -86,8 +89,8 @@ export function createFakeTrainer(opts: FakeOptions = {}) {
       server.connected = false;
       device.dispatchEvent(new Event('gattserverdisconnected'));
     },
-    async getPrimaryService(uuid: number) {
-      const s = services.get(uuid);
+    async getPrimaryService(uuid: number | string) {
+      const s = services.get(short(uuid));
       if (!s) throw new Error(`no service ${uuid.toString(16)}`);
       return s;
     },
