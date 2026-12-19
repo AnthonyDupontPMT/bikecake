@@ -31,7 +31,8 @@ export class Recorder {
   ride: Ride | null = null;
   private distanceOffset = 0;
 
-  start(now: number, engineDistanceM: number, routeId?: string, name = defaultName(now)): Ride {
+  start(now: number, engineDistanceM: number, routeId?: string, name?: string): Ride {
+    if (typeof name !== 'string' || !name.trim()) name = defaultName(now);
     this.ride = { id: `ride-${now}`, name, startedAt: now, routeId, samples: [] };
     this.distanceOffset = engineDistanceM;
     this.state = 'recording';

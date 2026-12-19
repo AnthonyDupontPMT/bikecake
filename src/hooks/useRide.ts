@@ -106,8 +106,8 @@ export function useRide(inp: Inputs) {
     setCurrent(rec.current.ride ? { ...rec.current.ride } : null);
   };
 
-  const start = useCallback(() => {
-    rec.current.start(Date.now(), eng.current.d, inpRef.current.routeActive ? route.id : undefined);
+  const start = useCallback((name?: string) => {
+    rec.current.start(Date.now(), eng.current.d, inpRef.current.routeActive ? route.id : undefined, name);
     lastSave.current = Date.now();
     saveCurrentRide(rec.current.ride);
     setFinished(null);

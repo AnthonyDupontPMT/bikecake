@@ -14,6 +14,8 @@ interface Props {
   routeGradePct?: number;
   /** Pente de la route en vigueur (pour la physique) et mode actif. */
   onRoadChange?: (roadGradePct: number, mode: Mode) => void;
+  /** Séance en cours : elle pilote le trainer (watts en ERG, ou null pour la roue libre). */
+  override?: { label: string; watts: number | null };
 }
 
 const MODES: { id: Mode; label: string; help: string; full?: string }[] = [
@@ -27,7 +29,7 @@ const MODES: { id: Mode; label: string; help: string; full?: string }[] = [
 const STEP = { erg: 5, sim: 0.5 };
 const BIG_STEP = { erg: 25, sim: 2 };
 
-export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, onResult, routeGradePct = 0, onRoadChange }: Props) {
+export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, onResult, routeGradePct = 0, onRoadChange, override }: Props) {
   const [mode, setMode] = useState<Mode>('free');
   const [watts, setWatts] = useState(150);
   const [grade, setGrade] = useState(0);
@@ -60,8 +62,12 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
     onRoadChange?.(roadGrade, mode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roadGrade, mode]);
-  const target: Target =
-    mode === 'erg'
+  const freeTarget: Target = usesGears && gear !== NEUTRAL_GEAR ? { kind: 'sim', gradePct: effectiveGrade(0, gear) } : { kind: 'free' };
+  const target: Target = override
+    ? override.watts !== null && capabilities?.erg
+      ? { kind: 'erg', watts: override.watts }
+      : freeTarget
+    : mode === 'erg'
       ? { kind: 'erg', watts }
       : mode === 'resistance'
         ? { kind: 'resistance', level: roundTo(lvl, resStep) }
@@ -101,12 +107,14 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+      if (override && override.watts !== null) return;
       const dir = shiftFromKey(e.key);
       if (dir && usesGears) {
         e.preventDefault();
         shift(dir);
         return;
       }
+      if (override) return;
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
         nudge(e.key === 'ArrowUp' ? 1 : -1, e.shiftKey);
@@ -130,7 +138,13 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
           </span>
         )}
       </header>
-      <div className="tabs" role="tablist">
+      {override && (
+        <div className="override">
+          <span className="muted small">Pilotée par la séance « {override.label} »</span>
+          <strong className="num">{override.watts !== null ? `${override.watts} W (ERG)` : 'Roue libre'}</strong>
+        </div>
+      )}
+      {!override && <div className="tabs" role="tablist">
         {MODES.map((m, i) => (
           <button
             key={m.id}
@@ -145,10 +159,10 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
             {m.label}
           </button>
         ))}
-      </div>
-      <p className="muted small">{current.help}</p>
+      </div>}
+      {!override && <p className="muted small">{current.help}</p>}
 
-      {mode !== 'free' && mode !== 'route' && (
+      {!override && mode !== 'free' && mode !== 'route' && (
         <div className="setpoint">
           <button className="btn round" onClick={() => nudge(-1)} aria-label="Diminuer">−</button>
           <div className="setpoint-value">
@@ -159,16 +173,16 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
           <button className="btn round" onClick={() => nudge(1)} aria-label="Augmenter">+</button>
         </div>
       )}
-      {mode === 'erg' && (
+      {!override && mode === 'erg' && (
         <input type="range" min={ergMin} max={ergMax} step={5} value={watts} onChange={(e) => setWatts(+e.target.value)} aria-label="Puissance cible" />
       )}
-      {mode === 'sim' && (
+      {!override && mode === 'sim' && (
         <input type="range" min={-10} max={20} step={0.5} value={grade} onChange={(e) => setGrade(+e.target.value)} aria-label="Pente" />
       )}
-      {mode === 'resistance' && (
+      {!override && mode === 'resistance' && (
         <input type="range" min={resMin} max={resMax} step={resStep} value={lvl} onChange={(e) => setLevel(+e.target.value)} aria-label="Résistance" />
       )}
-      {usesGears && (
+      {usesGears && !(override && override.watts !== null) && (
         <div className="gears" aria-label="Vitesses virtuelles">
           <button className="btn gear-btn" onClick={() => shift(-1)} disabled={gear <= 1} aria-label="Vitesse plus facile">−</button>
           <div className="gear-value">
@@ -180,9 +194,11 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
         </div>
       )}
       {!enabled && <p className="muted small">Connectez le trainer pour envoyer une consigne.</p>}
-      <p className="muted small kbd-help">
-        Clavier : <kbd>+</kbd> <kbd>−</kbd> vitesses, <kbd>↑</kbd> <kbd>↓</kbd> consigne (<kbd>Maj</kbd> grand pas), <kbd>1</kbd>–<kbd>5</kbd> mode.
-      </p>
+      {!override && (
+        <p className="muted small kbd-help">
+          Clavier : <kbd>+</kbd> <kbd>−</kbd> vitesses, <kbd>↑</kbd> <kbd>↓</kbd> consigne (<kbd>Maj</kbd> grand pas), <kbd>1</kbd>–<kbd>5</kbd> mode.
+        </p>
+      )}
     </section>
   );
 }

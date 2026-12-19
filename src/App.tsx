@@ -4,6 +4,8 @@ import { RidePanel } from './components/RidePanel';
 import { RidesCard } from './components/RidesCard';
 import { RoutePlot } from './components/RoutePlot';
 import { useRide } from './hooks/useRide';
+import { useWorkout } from './hooks/useWorkout';
+import { WorkoutCard } from './components/WorkoutCard';
 import { routeLength } from './ride/route';
 import { summarize } from './ride/recorder';
 import { DeviceCard } from './components/DeviceCard';
@@ -46,6 +48,26 @@ export default function App() {
     metrics: m,
     metricsAt: m.trainerAt,
     target,
+  });
+  const rideControls = {
+    state: ride.state,
+    start: ride.start,
+    pause: ride.pause,
+    resume: ride.resume,
+    stop: () => {
+      const r = ride.stop();
+      if (r) game.unlock('first-ride');
+      return r;
+    },
+  };
+  const wo = useWorkout({
+    powerW: m.powerW,
+    fresh: connected && !trainerStale,
+    ride: rideControls,
+    onComplete: (r) => {
+      if (r.workout.ftpTest && r.ftpEstimate !== undefined) game.unlock('weigh-in');
+      else if (r.completed) game.unlock('recipe');
+    },
   });
   const rideDistance = ride.current ? summarize(ride.current).distanceM : 0;
   useLapQuest(ride.state !== 'idle' && road.mode === 'route' && ride.current?.routeId !== undefined, rideDistance,
@@ -102,11 +124,12 @@ export default function App() {
           />
         </div>
         <ControlPanel trainer={s.trainer} capabilities={caps} enabled={connected} onTargetChange={setTarget} onResult={game.onCommand}
-          routeGradePct={ride.live.routeGradePct} onRoadChange={(grade, mode) => setRoad({ grade, mode })} />
+          routeGradePct={ride.live.routeGradePct} onRoadChange={(grade, mode) => setRoad({ grade, mode })}
+          override={wo.player ? { label: wo.player.workout.name, watts: wo.player.targetW } : undefined} />
         <RidePanel state={ride.state} current={ride.current} interrupted={ride.interrupted} connected={connected}
           weightKg={ride.weightKg} onWeight={ride.setWeight}
-          onStart={ride.start} onPause={ride.pause} onResume={ride.resume}
-          onStop={() => { if (ride.stop()) game.unlock('first-ride'); }}
+          onStart={() => ride.start()} onPause={ride.pause} onResume={ride.resume}
+          onStop={() => (wo.player ? wo.stop() : rideControls.stop())}
           onDiscard={ride.discard} onRestore={ride.restoreInterrupted} onFinishInterrupted={ride.finishInterrupted} />
         </div>
 
@@ -133,6 +156,9 @@ export default function App() {
           </header>
           <LiveChart history={s.history} targetW={target.kind === 'erg' ? target.watts : undefined} />
         </section>
+        <WorkoutCard ftp={wo.ftp} onFtp={wo.setFtp} library={wo.library} player={wo.player} result={wo.result} connected={connected}
+          onStart={wo.start} onPause={wo.pause} onResume={wo.resume} onSkip={wo.skip} onStop={wo.stop} onIntensity={wo.setIntensity}
+          onAdd={wo.addCustom} onRemove={wo.removeCustom} onClearResult={wo.clearResult} />
         <RidesCard rides={ride.rides} finished={ride.finished} onUpdate={ride.updateRide} onDelete={ride.deleteRide}
           onCloseSummary={ride.closeSummary} onUploaded={() => game.unlock('strava')} onLog={s.appLog} />
         <GamePanel xp={game.xp} slices={game.slices} unlocked={game.unlocked} onReset={game.reset} />

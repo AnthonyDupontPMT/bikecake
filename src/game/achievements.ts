@@ -20,6 +20,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'first-ride', title: 'Première fournée', desc: 'Enregistrer une sortie complète.', xp: 100 },
   { id: 'lap', title: 'Tour du Fraisier', desc: 'Boucler un tour complet du parcours pendant une sortie.', xp: 150 },
   { id: 'strava', title: 'Vitrine', desc: 'Envoyer une sortie sur Strava.', xp: 100 },
+  { id: 'recipe', title: 'Recette suivie', desc: 'Terminer un entraînement structuré jusqu’au bout.', xp: 150 },
+  { id: 'weigh-in', title: 'La pesée', desc: 'Faire un test FTP en rampe.', xp: 120 },
   { id: 'first-slice', title: 'Première part', desc: 'Produire 350 kJ : une part de gâteau brûlée.', xp: 150 },
 ];
 

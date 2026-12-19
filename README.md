@@ -101,6 +101,7 @@ Chaque étape réussie coche une quête dans le panneau « Atelier ».
 
 ```
 src/ble/        Bluetooth : décodage FTMS, commandes, trainer, cardio, démo, physique
+src/workout/    Entraînements : modèle, lecteur, import .zwo, test FTP
 src/ride/       Sortie : vitesses, parcours, enregistreur, FIT, Strava (côté app)
 src/hooks/      useSensors (appareils), useRide (moteur de ride + enregistrement)
 worker/         Worker Cloudflare : sert l'app et relaie Strava (le secret reste côté serveur)
@@ -109,6 +110,18 @@ src/test/       Faux trainer FTMS pour les tests
 e2e/            Test navigateur avec un faux D100 (Playwright)
 ```
 
-## Suite (phase 3)
+## Phase 3 : entraînements structurés
 
-Entraînements structurés : lecteur ERG, éditeur simple, import `.zwo`, test FTP, bibliothèque.
+- **Bibliothèque** BikeCake : Génoise (endurance), Mille-feuille (5 × 5 min au seuil), Éclairs (30/30 VO2max),
+  Pain perdu (récupération) et **La pesée** (test FTP en rampe : +20 W par minute, FTP = 75 % de la meilleure minute).
+- **Lecteur ERG** : la séance pilote le trainer (cible arrondie à 5 W), profil coloré par zones avec progression,
+  bloc en cours et suivant, intensité ±5 %, pause, « Passer le bloc ». Les blocs « roue libre » rendent la main
+  aux vitesses virtuelles. Si le trainer décroche, la séance attend.
+- **Import `.zwo`** (Warmup, Cooldown, Ramp, SteadyState, IntervalsT, FreeRide, MaxEffort) et **éditeur simple**
+  (blocs, rampes, intervalles, roue libre).
+- Chaque séance démarre l'enregistrement et devient une sortie à son nom, prête pour Strava.
+- FTP réglable dans la carte « Entraînements » (les séances sont en % de FTP).
+
+## Suite (phase 4)
+
+Monde 3D v1 : une boucle en 3D (terrain, route, arbres, ciel, avatar, caméra de poursuite, tableau de bord).

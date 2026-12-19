@@ -86,6 +86,12 @@ describe('Enregistreur', () => {
     expect(s.climbM).toBe(30);
     expect(s.avgHr).toBe(140);
   });
+  it('ignore un nom qui n’est pas du texte (ex. un événement de clic)', () => {
+    const r = new Recorder();
+    const ride = r.start(Date.UTC(2026, 0, 1, 20), 0, undefined, { type: 'click' } as unknown as string);
+    expect(ride.name).toMatch(/^Sortie BikeCake/);
+    expect(() => JSON.stringify(ride)).not.toThrow();
+  });
   it('reprend une sortie sauvegardée là où elle s’était arrêtée', () => {
     const r = new Recorder();
     r.start(0, 0);
