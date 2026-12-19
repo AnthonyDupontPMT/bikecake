@@ -1,0 +1,12 @@
+// Déploiement Cloudflare (Worker avec fichiers statiques).
+// Cloudflare : commande de build « npm run build », commande de déploiement « npx wrangler deploy ».
+// Aucun secret ici : rien n'est nécessaire pour servir l'app.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bikecake",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}

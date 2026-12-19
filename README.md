@@ -50,6 +50,13 @@ Web Bluetooth exige aussi HTTPS. Deux options :
    affichée. Le certificat est auto-signé : il faut l'accepter (si Bluefy refuse, passer à l'option 2).
 2. **En ligne** : `npm run build` puis déployer `dist/` sur Cloudflare Pages (gratuit), qui donne une vraie URL HTTPS.
 
+### Déploiement automatique (Cloudflare)
+
+Le dépôt GitHub est relié à un Worker Cloudflare : chaque push sur `main` redéploie l'app.
+Dans Cloudflare (Workers → bikecake → Settings → Build) : commande de build `npm run build`,
+commande de déploiement `npx wrangler deploy`. La config est dans `wrangler.jsonc` (sert `dist/`).
+Aucun secret n'est stocké dans le dépôt.
+
 ## Premier test avec le D100 (à faire en premier)
 
 1. Trainer branché, roue/vélo en place, pédaler quelques tours pour le réveiller.
