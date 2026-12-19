@@ -6,6 +6,7 @@ import { DemoTrainer } from '../ble/demoTrainer';
 import type { ConnState, DeviceInfo, LogEntry, Metrics, Trainer } from '../ble/types';
 
 const MAX_LOGS = 300;
+const LAST_TRAINER = 'bikecake.lastTrainer.v1';
 export const HISTORY_SECONDS = 120;
 
 export interface Sample { t: number; powerW?: number; heartRateBpm?: number }
@@ -23,6 +24,7 @@ export function useSensors() {
   const [hrError, setHrError] = useState<string | null>(null);
   const [trainerHint, setTrainerHint] = useState(false);
   const history = useRef<Sample[]>([]);
+  const [known, setKnown] = useState<BluetoothDevice | null>(null);
   const hrmConnected = useRef(false);
 
   const addLog = useCallback((l: LogEntry) => {
@@ -92,6 +94,32 @@ export function useSensors() {
     },
     [attachTrainer, appLog],
   );
+
+  // Trainer déjà autorisé : reconnexion sans repasser par la liste (si le navigateur le permet).
+  useEffect(() => {
+    const bt = (navigator as Navigator & { bluetooth?: Bluetooth & { getDevices?: () => Promise<BluetoothDevice[]> } }).bluetooth;
+    let last: string | null = null;
+    try {
+      last = localStorage.getItem(LAST_TRAINER);
+    } catch {
+      /* indisponible */
+    }
+    if (!bt?.getDevices || !last) return;
+    bt.getDevices().then((list) => setKnown(list.find((d) => d.name === last) ?? null)).catch(() => undefined);
+  }, []);
+
+  const reconnectKnown = useCallback(async () => {
+    if (known) await attachTrainer(new BleTrainer(known, 'trainer'));
+  }, [known, attachTrainer]);
+
+  useEffect(() => {
+    if (trainerState !== 'connected' || !trainer || trainer.capabilities.source === 'demo') return;
+    try {
+      localStorage.setItem(LAST_TRAINER, trainer.info.name);
+    } catch {
+      /* indisponible */
+    }
+  }, [trainerState, trainer]);
 
   const startDemo = useCallback(() => attachTrainer(new DemoTrainer()), [attachTrainer]);
 
@@ -166,6 +194,8 @@ export function useSensors() {
     connectHrm,
     disconnectHrm,
     clearLogs: () => setLogs([]),
+    knownTrainer: known?.name ?? null,
+    reconnectKnown,
   };
 }
 

@@ -18,11 +18,17 @@ import { RoutePicker } from './components/RoutePicker';
 import { SegmentTracker, type SegmentResult } from './ride/segments';
 import type { Route } from './ride/route';
 import { useWorkout } from './hooks/useWorkout';
+import { totalDuration } from './workout/model';
 import { WorkoutCard } from './components/WorkoutCard';
 import { routeLength } from './ride/route';
 import { summarize } from './ride/recorder';
 import { DeviceCard } from './components/DeviceCard';
 import { GamePanel, Toast } from './components/GamePanel';
+import { Settings } from './components/Settings';
+import { Onboarding } from './components/Onboarding';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { isOnboarded, loadQuality, saveQuality, setOnboarded, type Quality } from './settings';
+import { isIOS } from './ble/platform';
 import { Diagnostics } from './components/Diagnostics';
 import { LiveChart } from './components/LiveChart';
 import { Logo } from './components/Logo';
@@ -40,6 +46,9 @@ export default function App() {
   const now = useNow(500);
   const [target, setTarget] = useState<Target>({ kind: 'free' });
   const [gear, setGear] = useState<number | undefined>(undefined);
+  const [quality, setQualityState] = useState<Quality>(loadQuality);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(() => !isOnboarded());
   const [road, setRoad] = useState<{ grade: number; mode: Mode }>({ grade: 0, mode: 'free' });
   const hasBt = 'bluetooth' in navigator && window.isSecureContext;
   const m = s.metrics;
@@ -156,6 +165,7 @@ export default function App() {
           <p className="tagline">Pédale, gagne ta part.</p>
         </div>
         <span className="phase">Niv. {levelFor(game.xp).index} · {game.xp} XP</span>
+        <button className="btn small ghost settings" onClick={() => setShowSettings(true)}>Réglages</button>
       </header>
 
       <SupportBanner />
@@ -177,6 +187,9 @@ export default function App() {
             errorHint={<>Vérifiez que le Bluetooth de l’iPad est activé et que Bluefy y a accès (Réglages → Bluefy → Bluetooth). Fermez Zwift ou l’app Decathlon s’ils sont ouverts. Puis essayez « Tous les appareils » ci-dessous et choisissez le D100 dans la liste.</>}
             extra={
               <>
+                {s.knownTrainer && hasBt && (
+                  <button className="btn" onClick={s.reconnectKnown}>Reconnecter « {s.knownTrainer} »</button>
+                )}
                 <button className="btn ghost" onClick={s.startDemo}>Mode démo</button>
                 {hasBt && (
                   <button className="link" onClick={() => s.connectTrainer(true)} title="Si le trainer n’apparaît pas dans la liste">
@@ -205,10 +218,12 @@ export default function App() {
           onStart={() => ride.start()} onPause={ride.pause} onResume={ride.resume}
           onStop={() => (wo.player ? wo.stop() : rideControls.stop())}
           onDiscard={ride.discard} onRestore={ride.restoreInterrupted} onFinishInterrupted={ride.finishInterrupted} />
-        <OnlineCard profile={online.profile} onProfile={online.setProfile} session={online.session} status={online.status} riders={online.riders}
-          routeId={routes.selected.id} routeName={routes.selected.name} routeShareable={routes.selected.source !== 'gpx'}
-          routeMode={road.mode === 'route'} myDistanceM={ride.live.distanceM} routeLengthM={routeLength(ride.route)}
-          onJoin={online.join} onLeave={online.leave} />
+        <ErrorBoundary name="En ligne">
+          <OnlineCard profile={online.profile} onProfile={online.setProfile} session={online.session} status={online.status} riders={online.riders}
+            routeId={routes.selected.id} routeName={routes.selected.name} routeShareable={routes.selected.source !== 'gpx'}
+            routeMode={road.mode === 'route'} myDistanceM={ride.live.distanceM} routeLengthM={routeLength(ride.route)}
+            onJoin={online.join} onLeave={online.leave} />
+        </ErrorBoundary>
         </div>
 
         <div className="col">
@@ -224,31 +239,34 @@ export default function App() {
 
         {road.mode === 'route' && (
           <section className="card world-card">
-            <World3D
-              route={ride.route}
-              state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm,
-                color: online.profile.color,
-                others: [
-                  ...online.riders.map((r) => ({ id: r.id, name: r.name, color: r.color, d: r.d, v: r.v, at: r.at })),
-                  ...raceBots.filter((b) => b.finishedAt === undefined).map((b) => ({ id: b.id, name: b.name, color: b.color, d: b.d, v: b.v, at: Date.now() })),
-                ] }}
-              hud={{
-                powerW: trainerStale ? undefined : m.powerW,
-                speedKmh: ride.live.speedMs * 3.6,
-                gradePct: ride.live.routeGradePct,
-                distanceKm: (ride.current ? rideDistance : ride.live.distanceM) / 1000,
-                gear,
-                heartRateBpm: hrStale ? undefined : m.heartRateBpm,
-                targetW: wo.player?.targetW,
-                race: race.session ? {
-                  countdown: race.session.state === 'countdown' ? Math.max(0, Math.ceil((race.session.startAt - Date.now()) / 1000)) : undefined,
-                  position: race.live.find((x) => x.isMe)?.position, of: race.live.length,
-                  remainingKm: Math.max(0, (race.session.distanceM - ride.live.distanceM) / 1000),
-                } : null,
-                draft: draft.leader ? { leader: draft.leader.name, pct: Math.round((1 - draft.factor) * 100) } : null,
-                segment: seg.live && { name: seg.live.segment.name, elapsedS: seg.live.elapsedS, remainingM: seg.live.remainingM, pbS: seg.live.pbS },
-              }}
-            />
+            <ErrorBoundary name="Vue 3D">
+              <World3D
+                quality={quality}
+                route={ride.route}
+                state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm,
+                  color: online.profile.color,
+                  others: [
+                    ...online.riders.map((r) => ({ id: r.id, name: r.name, color: r.color, d: r.d, v: r.v, at: r.at })),
+                    ...raceBots.filter((b) => b.finishedAt === undefined).map((b) => ({ id: b.id, name: b.name, color: b.color, d: b.d, v: b.v, at: Date.now() })),
+                  ] }}
+                hud={{
+                  powerW: trainerStale ? undefined : m.powerW,
+                  speedKmh: ride.live.speedMs * 3.6,
+                  gradePct: ride.live.routeGradePct,
+                  distanceKm: (ride.current ? rideDistance : ride.live.distanceM) / 1000,
+                  gear,
+                  heartRateBpm: hrStale ? undefined : m.heartRateBpm,
+                  targetW: wo.player?.targetW,
+                  race: race.session ? {
+                    countdown: race.session.state === 'countdown' ? Math.max(0, Math.ceil((race.session.startAt - Date.now()) / 1000)) : undefined,
+                    position: race.live.find((x) => x.isMe)?.position, of: race.live.length,
+                    remainingKm: Math.max(0, (race.session.distanceM - ride.live.distanceM) / 1000),
+                  } : null,
+                  draft: draft.leader ? { leader: draft.leader.name, pct: Math.round((1 - draft.factor) * 100) } : null,
+                  segment: seg.live && { name: seg.live.segment.name, elapsedS: seg.live.elapsedS, remainingM: seg.live.remainingM, pbS: seg.live.pbS },
+                }}
+              />
+            </ErrorBoundary>
           </section>
         )}
         {road.mode === 'route' && (
@@ -264,17 +282,21 @@ export default function App() {
             )}
           </section>
         )}
-        <RaceCard session={race.session} live={race.live} last={race.last} history={race.history}
-          routeName={routes.selected.name} routeLengthM={routeLength(routes.selected)} routeMode={road.mode === 'route'}
-          connected={connected} ftp={wo.ftp} weightKg={ride.weightKg}
-          online={online.session ? { kind: online.session.kind, status: online.status.status } : null}
-          onlineRace={online.race ?? scheduled} optOut={race.optOut} notice={online.notice} clockOffset={online.clockOffset()}
-          onSolo={race.startSolo} onAnnounce={(l, at, n) => online.announceRace(l, at, n)} onOptOut={race.setOptOut}
-          onAbandon={race.abandon} onClearLast={race.clearLast} />
+        <ErrorBoundary name="Courses">
+          <RaceCard session={race.session} live={race.live} last={race.last} history={race.history}
+            routeName={routes.selected.name} routeLengthM={routeLength(routes.selected)} routeMode={road.mode === 'route'}
+            connected={connected} ftp={wo.ftp} weightKg={ride.weightKg}
+            online={online.session ? { kind: online.session.kind, status: online.status.status } : null}
+            onlineRace={online.race ?? scheduled} optOut={race.optOut} notice={online.notice} clockOffset={online.clockOffset()}
+            onSolo={race.startSolo} onAnnounce={(l, at, n) => online.announceRace(l, at, n)} onOptOut={race.setOptOut}
+            onAbandon={race.abandon} onClearLast={race.clearLast} />
+        </ErrorBoundary>
         {road.mode === 'route' && (
-          <RoutePicker routes={routes.all} selectedId={routes.selected.id} locked={ride.state !== 'idle'}
-            onSelect={(id) => { routes.select(id); ride.resetDistance(); }}
-            onImport={routes.importGpx} onRemove={routes.remove} />
+          <ErrorBoundary name="Parcours">
+            <RoutePicker routes={routes.all} selectedId={routes.selected.id} locked={ride.state !== 'idle'}
+              onSelect={(id) => { routes.select(id); ride.resetDistance(); }}
+              onImport={routes.importGpx} onRemove={routes.remove} />
+          </ErrorBoundary>
         )}
         <section className="card chart-card">
           <header>
@@ -283,17 +305,35 @@ export default function App() {
           </header>
           <LiveChart history={s.history} targetW={target.kind === 'erg' ? target.watts : undefined} />
         </section>
-        <WorkoutCard ftp={wo.ftp} onFtp={wo.setFtp} library={wo.library} player={wo.player} result={wo.result} connected={connected}
-          onStart={wo.start} onPause={wo.pause} onResume={wo.resume} onSkip={wo.skip} onStop={wo.stop} onIntensity={wo.setIntensity}
-          onAdd={wo.addCustom} onRemove={wo.removeCustom} onClearResult={wo.clearResult} />
-        <RidesCard rides={ride.rides} finished={ride.finished} onUpdate={ride.updateRide} onDelete={ride.deleteRide}
-          onCloseSummary={ride.closeSummary} onUploaded={() => game.unlock('strava')} onLog={s.appLog} />
+        <ErrorBoundary name="Entraînements">
+          <WorkoutCard ftp={wo.ftp} onFtp={wo.setFtp} library={wo.library} player={wo.player} result={wo.result} connected={connected}
+            onStart={wo.start} onPause={wo.pause} onResume={wo.resume} onSkip={wo.skip} onStop={wo.stop} onIntensity={wo.setIntensity}
+            onAdd={wo.addCustom} onRemove={wo.removeCustom} onClearResult={wo.clearResult}
+            interrupted={wo.interrupted && !wo.player ? { name: wo.interrupted.workout.name, elapsedS: wo.interrupted.elapsedS, totalS: totalDuration(wo.interrupted.workout) } : null}
+            onResumeInterrupted={() => { wo.resumeInterrupted(); if (ride.interrupted) ride.restoreInterrupted(); }}
+            onDropInterrupted={wo.dropInterrupted} />
+        </ErrorBoundary>
+        <ErrorBoundary name="Mes sorties">
+          <RidesCard rides={ride.rides} finished={ride.finished} onUpdate={ride.updateRide} onDelete={ride.deleteRide}
+            onCloseSummary={ride.closeSummary} onUploaded={() => game.unlock('strava')} onLog={s.appLog} />
+        </ErrorBoundary>
         <GamePanel xp={game.xp} slices={game.slices} unlocked={game.unlocked} onReset={game.reset} />
         </div>
 
         <Diagnostics logs={s.logs} trainer={s.trainer} onClear={s.clearLogs} onCopied={() => game.unlock('mechanic')} />
       </main>
       <Toast item={game.toasts[0]} onDone={game.dismissToast} />
+      {showSettings && (
+        <Settings profile={online.profile} onProfile={online.setProfile} weightKg={ride.weightKg} onWeight={ride.setWeight}
+          ftp={wo.ftp} onFtp={wo.setFtp} quality={quality} onQuality={(q) => { setQualityState(q); saveQuality(q); }}
+          onOnboarding={() => { setShowSettings(false); setShowOnboarding(true); }} onClose={() => setShowSettings(false)} />
+      )}
+      {showOnboarding && (
+        <Onboarding name={online.profile.name} weightKg={ride.weightKg} ftp={wo.ftp} hasBluetooth={hasBt} isIOS={isIOS()}
+          onProfile={(n, w, f) => { online.setProfile({ name: n }); ride.setWeight(w); wo.setFtp(f); }}
+          onConnect={() => s.connectTrainer()} onDemo={s.startDemo}
+          onDone={() => { setOnboarded(true); setShowOnboarding(false); }} />
+      )}
     </div>
   );
 }

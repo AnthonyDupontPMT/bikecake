@@ -3,6 +3,8 @@
 const { chromium } = require('playwright');
 
 const fake = (mode) => {
+  // Les tests sautent l'accueil du premier lancement (testé à part dans e2e/polish.cjs).
+  try { if (mode !== 'onboarding' && !localStorage.getItem('bikecake.onboarded.v1')) localStorage.setItem('bikecake.onboarded.v1', '1'); } catch { /* rien */ }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   let busy = false;
   // iOS refuse une opération GATT pendant qu'une autre est en cours.

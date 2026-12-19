@@ -2,6 +2,7 @@
 // Lancer `npm run dev` puis `node e2e/fake-d100.cjs <dossier-captures>`.
 const { chromium } = require('playwright');
 const fake = () => {
+  try { if (!localStorage.getItem('bikecake.onboarded.v1')) localStorage.setItem('bikecake.onboarded.v1', '1'); } catch { /* rien */ }
   class Ch extends EventTarget {
     constructor(read, onWrite) { super(); this.read = read; this.onWrite = onWrite; }
     async readValue() { if (!this.read) throw new Error('nr'); return new DataView(Uint8Array.from(this.read).buffer); }

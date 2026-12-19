@@ -19,10 +19,15 @@ interface Props {
   route: Route;
   state: WorldState;
   hud: Hud;
+  /** Qualité réglée ; « auto » passe en légère si la 3D rame. */
+  quality: 'auto' | 'high' | 'low';
 }
 
 /** Vue 3D de la boucle, avec tableau de bord par-dessus et mode immersif (plein écran de l'app). */
-export function World3D({ route, state, hud }: Props) {
+export function World3D({ route, state, hud, quality }: Props) {
+  const [autoLow, setAutoLow] = useState(false);
+  const effective = quality === 'low' || (quality === 'auto' && autoLow) ? 'low' : 'high';
+  const slow = useRef(0);
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const stateRef = useRef(state);
@@ -38,7 +43,7 @@ export function World3D({ route, state, hud }: Props) {
     const c = canvas.current;
     if (!c) return;
     import('../world/world3d')
-      .then(({ createWorld }) => createWorld(c, route, () => stateRef.current, (m) => !cancelled && setProgress(m)))
+      .then(({ createWorld }) => createWorld(c, route, () => stateRef.current, (m) => !cancelled && setProgress(m), { quality: effective }))
       .then((w) => {
         if (cancelled) return w.dispose();
         world.current = w;
@@ -49,7 +54,7 @@ export function World3D({ route, state, hud }: Props) {
       world.current?.dispose();
       world.current = null;
     };
-  }, [route]);
+  }, [route, effective]);
 
   // N'anime que lorsque la vue est à l'écran (économise la batterie de l'iPad).
   useEffect(() => {
@@ -59,7 +64,16 @@ export function World3D({ route, state, hud }: Props) {
     io.observe(el);
     const vis = () => world.current?.setActive(!document.hidden);
     document.addEventListener('visibilitychange', vis);
-    const t = setInterval(() => setFps(world.current?.fps() ?? 0), 1000);
+    const t = setInterval(() => {
+      const f = world.current?.fps() ?? 0;
+      setFps(f);
+      // « Auto » : 8 secondes sous 24 i/s, et on allège la scène.
+      slow.current = f > 0 && f < 24 ? slow.current + 1 : 0;
+      if (slow.current >= 8) {
+        slow.current = 0;
+        setAutoLow(true);
+      }
+    }, 1000);
     return () => {
       io.disconnect();
       document.removeEventListener('visibilitychange', vis);
@@ -119,6 +133,7 @@ export function World3D({ route, state, hud }: Props) {
           <button className="btn gear-btn" aria-label="Vitesse plus dure" onClick={() => shiftKey('+')}>+</button>
         </div>
       )}
+      {quality === 'auto' && autoLow && !progress && <div className="world-note">Qualité légère activée pour garder la 3D fluide (Réglages).</div>}
       <div className="world-tools">
         {fps > 0 && <span className="fps">{fps} i/s</span>}
         <button className="btn small" onClick={() => setImmersive((v) => !v)}>{immersive ? 'Quitter l’immersion' : 'Immersion'}</button>

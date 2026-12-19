@@ -1,0 +1,99 @@
+import { useState } from 'react';
+import { Logo } from './Logo';
+
+interface Props {
+  name: string;
+  weightKg: number;
+  ftp: number;
+  hasBluetooth: boolean;
+  isIOS: boolean;
+  onProfile: (name: string, weightKg: number, ftp: number) => void;
+  onConnect: () => void;
+  onDemo: () => void;
+  onDone: () => void;
+}
+
+/** Accueil en quatre étapes, au premier lancement (et depuis les Réglages). */
+export function Onboarding(p: Props) {
+  const [step, setStep] = useState(0);
+  const [name, setName] = useState(p.name === 'Cycliste' ? '' : p.name);
+  const [weight, setWeight] = useState(String(p.weightKg));
+  const [ftp, setFtp] = useState(String(p.ftp));
+  const [unknownFtp, setUnknownFtp] = useState(false);
+
+  const saveProfile = () => {
+    const w = Number(weight);
+    const f = Number(ftp);
+    p.onProfile(name.trim() || 'Cycliste', w >= 30 && w <= 200 ? w : p.weightKg, unknownFtp ? 200 : f >= 50 && f <= 600 ? f : p.ftp);
+    setStep(2);
+  };
+
+  return (
+    <div className="modal-back" role="dialog" aria-modal="true" aria-label="Bienvenue dans BikeCake">
+      <div className="modal onboarding">
+        <div className="steps" aria-hidden="true">{[0, 1, 2, 3].map((i) => <span key={i} className={i <= step ? 'on' : ''} />)}</div>
+        {step === 0 && (
+          <>
+            <div className="ob-hero"><Logo size={72} /><h2>Bienvenue dans BikeCake</h2></div>
+            <p>BikeCake transforme ton home trainer en jeu : des parcours en 3D, des séances, des courses contre des pâtissiers ou entre amis. Chaque sortie fait gagner de l’XP et des parts de gâteau.</p>
+            <p className="muted small">Tout se règle en 1 minute. Rien à installer.</p>
+            {!p.hasBluetooth && (
+              <p className="hint">
+                {p.isIOS ? <>Sur iPad/iPhone, ouvre cette page dans l’app <b>Bluefy</b> pour te connecter au trainer. </> : <>Ce navigateur n’a pas le Bluetooth : utilise Chrome ou Edge. </>}
+                Le mode démo marche partout.
+              </p>
+            )}
+            <button className="btn primary big" onClick={() => setStep(1)}>Commencer</button>
+          </>
+        )}
+        {step === 1 && (
+          <>
+            <h2>Ton profil</h2>
+            <p className="muted small">Pour la vitesse virtuelle (poids) et les séances (FTP). Modifiable plus tard dans les Réglages.</p>
+            <div className="form-grid">
+              <label htmlFor="ob-name">Ton nom</label>
+              <input id="ob-name" className="text" value={name} maxLength={20} placeholder="Cycliste" onChange={(e) => setName(e.target.value)} />
+              <label htmlFor="ob-weight">Poids (kg)</label>
+              <input id="ob-weight" className="text" type="number" inputMode="numeric" value={weight} onChange={(e) => setWeight(e.target.value)} />
+              <label htmlFor="ob-ftp">FTP (W)</label>
+              <input id="ob-ftp" className="text" type="number" inputMode="numeric" value={ftp} disabled={unknownFtp} onChange={(e) => setFtp(e.target.value)} />
+            </div>
+            <label className="check"><input type="checkbox" checked={unknownFtp} onChange={(e) => setUnknownFtp(e.target.checked)} /> Je ne connais pas ma FTP (200 W pour commencer ; « La pesée » la mesure)</label>
+            <div className="row">
+              <button className="btn ghost" onClick={() => setStep(0)}>Retour</button>
+              <button className="btn primary" onClick={saveProfile}>Continuer</button>
+            </div>
+          </>
+        )}
+        {step === 2 && (
+          <>
+            <h2>Ton home trainer</h2>
+            <ol className="help">
+              <li>Branche le trainer et pédale quelques tours pour le réveiller.</li>
+              <li>Ferme Zwift ou l’app du fabricant : un trainer n’accepte souvent qu’une connexion.</li>
+              <li>Touche « Connecter » et choisis-le dans la liste.</li>
+            </ol>
+            <div className="row">
+              <button className="btn primary" disabled={!p.hasBluetooth} onClick={() => { p.onConnect(); setStep(3); }}>Connecter le trainer</button>
+              <button className="btn ghost" onClick={() => { p.onDemo(); setStep(3); }}>Essayer en mode démo</button>
+              <button className="link" onClick={() => setStep(3)}>Plus tard</button>
+            </div>
+          </>
+        )}
+        {step === 3 && (
+          <>
+            <h2>C’est parti !</h2>
+            <ul className="help">
+              <li><b>Parcours</b> : choisis une route (ou importe ta montée en GPX), puis « Démarrer la sortie ». La 3D suit la pente.</li>
+              <li><b>Entraînements</b> : « Génoise » pour commencer, ou « La pesée » pour mesurer ta FTP.</li>
+              <li><b>Courses</b> : « Contre les pâtissiers », ou entre amis avec une sortie de groupe.</li>
+              <li><b>Vitesses</b> : boutons − / + (ou touches + / -, ou Zwift Click via BikeControl).</li>
+            </ul>
+            <p className="muted small">Installe BikeCake comme une app : menu du navigateur → « Installer » ou « Sur l’écran d’accueil » (sur iPad, reste dans Bluefy pour le Bluetooth).</p>
+            <button className="btn primary big" onClick={p.onDone}>À vos pédales</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

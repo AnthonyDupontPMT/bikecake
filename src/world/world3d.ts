@@ -48,13 +48,19 @@ const COLORS = {
   skin: '#f1c7a5',
 };
 
-export async function createWorld(canvas: HTMLCanvasElement, route: Route, getState: () => WorldState, onProgress?: (msg: string) => void): Promise<World> {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+export interface WorldOptions {
+  /** « low » pour les appareils modestes : moins de pixels, de relief et d'arbres. */
+  quality?: 'high' | 'low';
+}
+
+export async function createWorld(canvas: HTMLCanvasElement, route: Route, getState: () => WorldState, onProgress?: (msg: string) => void, opts: WorldOptions = {}): Promise<World> {
+  const low = opts.quality === 'low';
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !low, powerPreference: low ? 'low-power' : 'high-performance' });
+  renderer.setPixelRatio(low ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(COLORS.fog, 250, 2600);
+  scene.fog = new THREE.Fog(COLORS.fog, 250, low ? 1600 : 2600);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.5, 6000);
 
   scene.add(new THREE.HemisphereLight('#fff6ec', '#7fae7a', 1.6));
@@ -85,7 +91,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   // Terrain
   onProgress?.('Modelage du relief…');
   await nextFrame();
-  const N = 128;
+  const N = low ? 72 : 128;
   const W = b.maxX - b.minX + margin * 2;
   const D = b.maxZ - b.minZ + margin * 2;
   const tg = new THREE.PlaneGeometry(W, D, N, N);
@@ -111,7 +117,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   onProgress?.('Pose de la route…');
   await nextFrame();
   // Environ un point tous les 5 m (au plus 6000) ; un aller simple n'est pas refermé.
-  const S = Math.min(6000, Math.max(1000, Math.round(track.length / 5)));
+  const S = Math.min(low ? 3000 : 6000, Math.max(1000, Math.round(track.length / (low ? 10 : 5))));
   const samples = track.samples(S);
   const lastI = track.closed ? S : S - 1;
   const ribbon = (half: number, offset: number, lift: number, color: string) => {
@@ -143,14 +149,16 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   onProgress?.('Plantation des arbres…');
   await nextFrame();
   const rand = rng(42);
-  const pine = new THREE.InstancedMesh(new THREE.ConeGeometry(3.2, 11, 6), new THREE.MeshLambertMaterial({ flatShading: true }), 700);
-  const meringue = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.6, 0), new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#5a4048' }), 500);
+  const maxPine = low ? 300 : 700;
+  const maxMer = low ? 200 : 500;
+  const pine = new THREE.InstancedMesh(new THREE.ConeGeometry(3.2, 11, 6), new THREE.MeshLambertMaterial({ flatShading: true }), maxPine);
+  const meringue = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.6, 0), new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#5a4048' }), maxMer);
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.6, 4, 5), new THREE.MeshLambertMaterial({ color: '#a7774e' }), 1200);
   const pineColors = ['#5fae7c', '#7cc48d', '#4f9a6e'].map((c) => new THREE.Color(c));
   const meringueColors = ['#fff1e6', '#ffd1dc', '#ffe9b8', '#f7c6d9'].map((c) => new THREE.Color(c));
   const mtx = new THREE.Matrix4();
   let nPine = 0, nMer = 0, nTrunk = 0;
-  for (let tries = 0; tries < 6000 && (nPine < 700 || nMer < 500); tries++) {
+  for (let tries = 0; tries < 6000 && (nPine < maxPine || nMer < maxMer); tries++) {
     const x = b.minX - margin * 0.8 + rand() * (W - margin * 0.4);
     const z = b.minZ - margin * 0.8 + rand() * (D - margin * 0.4);
     const near = track.nearest(x, z).dist;
@@ -159,11 +167,11 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     const y = terrainHeight(track, x, z);
     const s = 0.7 + rand() * 0.8;
     const isPine = rand() < 0.58;
-    if (isPine && nPine < 700) {
+    if (isPine && nPine < maxPine) {
       mtx.compose(new THREE.Vector3(x, y + 7 * s, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s));
       pine.setMatrixAt(nPine, mtx);
       pine.setColorAt(nPine++, pineColors[Math.floor(rand() * pineColors.length)]);
-    } else if (!isPine && nMer < 500) {
+    } else if (!isPine && nMer < maxMer) {
       mtx.compose(new THREE.Vector3(x, y + 5.5 * s, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rand() * 6, 0)), new THREE.Vector3(s, s * 1.15, s));
       meringue.setMatrixAt(nMer, mtx);
       meringue.setColorAt(nMer++, meringueColors[Math.floor(rand() * meringueColors.length)]);

@@ -22,6 +22,9 @@ interface Props {
   onAdd: (w: Workout) => void;
   onRemove: (id: string) => void;
   onClearResult: () => void;
+  interrupted?: { name: string; elapsedS: number; totalS: number } | null;
+  onResumeInterrupted?: () => void;
+  onDropInterrupted?: () => void;
 }
 
 const fmtMin = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(Math.round((s % 3600) / 60)).padStart(2, '0')}` : `${Math.round(s / 60)} min`);
@@ -104,6 +107,15 @@ export function WorkoutCard(p: Props) {
         </label>
       </header>
 
+      {p.interrupted && (
+        <div className="hint">
+          La séance « {p.interrupted.name} » a été interrompue à {fmtDuration(p.interrupted.elapsedS)} / {fmtDuration(p.interrupted.totalS)}.
+          <div className="row" style={{ marginTop: 8 }}>
+            <button className="btn small primary" disabled={!p.connected} onClick={p.onResumeInterrupted}>Reprendre la séance</button>
+            <button className="link" onClick={p.onDropInterrupted}>L’abandonner</button>
+          </div>
+        </div>
+      )}
       {p.result && (
         <div className="summary">
           <div className="summary-head">
