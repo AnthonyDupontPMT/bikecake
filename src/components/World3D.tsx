@@ -103,8 +103,8 @@ export function World3D({ route, state, hud, quality }: Props) {
           <span><b className="num">{hud.speedKmh.toFixed(1)}</b> km/h</span>
           <span className={hud.gradePct >= 4 ? 'steep' : ''}><b className="num">{hud.gradePct > 0 ? '+' : ''}{hud.gradePct.toFixed(1)}</b> %</span>
           <span><b className="num">{hud.distanceKm.toFixed(2)}</b> km</span>
-          {hud.heartRateBpm ? <span><b className="num">{hud.heartRateBpm}</b> bpm</span> : null}
-          {hud.gear ? <span>vitesse <b className="num">{hud.gear}</b></span> : null}
+          {hud.heartRateBpm ? <span className="hud-opt"><b className="num">{hud.heartRateBpm}</b> bpm</span> : null}
+          {hud.gear ? <span className="hud-opt">vitesse <b className="num">{hud.gear}</b></span> : null}
         </div>
         {hud.race && (
           <div className="hud-row hud-race">

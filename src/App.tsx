@@ -50,6 +50,16 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(() => !isOnboarded());
   const [road, setRoad] = useState<{ grade: number; mode: Mode }>({ grade: 0, mode: 'free' });
+  // Sur une seule colonne (téléphone), la 3D s'ouvre au-dessus de la Consigne, hors de l'écran :
+  // on la fait venir à l'écran quand on passe en mode Parcours.
+  const wasRoute = useRef(false);
+  useEffect(() => {
+    const isRoute = road.mode === 'route';
+    if (isRoute && !wasRoute.current && window.matchMedia('(max-width: 900px)').matches) {
+      requestAnimationFrame(() => document.querySelector('.world-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+    wasRoute.current = isRoute;
+  }, [road.mode]);
   const hasBt = 'bluetooth' in navigator && window.isSecureContext;
   const m = s.metrics;
   const trainerStale = !m.trainerAt || now - m.trainerAt > STALE_MS;
