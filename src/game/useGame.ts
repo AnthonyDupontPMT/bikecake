@@ -78,9 +78,10 @@ export function useGame(inp: GameInputs) {
     if (!at || at === lastAt.current) return;
     const dt = lastAt.current ? Math.min(2, (at - lastAt.current) / 1000) : 0;
     lastAt.current = at;
-    const { powerW = 0, cadenceRpm = 0 } = inp.metrics;
+    const { powerW = 0, cadenceRpm = 0, speedKmh = 0 } = inp.metrics;
     if (real) {
-      if (cadenceRpm > 0) unlock('first-turns');
+      // Le D100 ne fournit pas la cadence : la puissance ou la vitesse suffisent.
+      if (cadenceRpm > 0 || powerW > 0 || speedKmh > 0) unlock('first-turns');
       if (powerW > 0 && dt > 0) {
         setSaved((s) => ({ ...s, workKj: s.workKj + (powerW * dt) / 1000, rideS: s.rideS + dt }));
       }

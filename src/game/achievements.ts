@@ -10,7 +10,7 @@ export interface Achievement {
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'rehearsal', title: 'Répétition générale', desc: 'Lancer le mode démo.', xp: 20 },
   { id: 'first-contact', title: 'Premier contact', desc: 'Connecter un vrai home trainer.', xp: 100 },
-  { id: 'first-turns', title: 'Premiers tours', desc: 'Pédaler : le trainer renvoie une cadence.', xp: 50 },
+  { id: 'first-turns', title: 'Premiers tours', desc: 'Pédaler : le trainer renvoie puissance, vitesse ou cadence.', xp: 50 },
   { id: 'heart', title: 'Cœur branché', desc: 'Connecter une ceinture cardio.', xp: 40 },
   { id: 'climb', title: 'Ça grimpe', desc: 'Faire accepter une pente de 5 % ou plus au trainer.', xp: 80 },
   { id: 'metronome', title: 'Métronome', desc: 'En ERG, tenir la cible à ±5 % pendant 30 s.', xp: 120 },

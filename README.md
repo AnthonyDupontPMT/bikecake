@@ -12,6 +12,10 @@ App de vélo d'intérieur dans le navigateur, avec son propre monde et son propr
 - Repli en **lecture seule** (Cycling Power) si un trainer n'expose pas FTMS.
 - **Mode démo** sans matériel, et panneau **Diagnostic** (capacités FTMS, firmware, paquets bruts, accusés de commande) avec « Copier le rapport ».
 - Écran maintenu allumé pendant la sortie (Wake Lock, si le navigateur le permet).
+- **Vitesses virtuelles** (24, neutre = 12) en Libre et en Pente : chaque vitesse ajoute 1 point de pente
+  ressentie. Boutons − / + à l'écran, ou touches `+` / `-` (aussi `=`, `PageUp`/`PageDown`, `←`/`→`).
+  Le **Zwift Click** passe par l'app **BikeControl** en mode « clavier Bluetooth » : y associer
+  le bouton + à la touche `+` et le bouton − à la touche `-`.
 - Clavier : `↑`/`↓` ajustent la consigne (`Maj` = grand pas), `1`–`4` changent de mode.
 
 ## Le côté jeu

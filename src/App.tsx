@@ -91,7 +91,8 @@ export default function App() {
         <section className="metrics" aria-live="off">
           <MetricTile big label="Puissance" value={m.powerW} unit="W" accent="var(--sun)" stale={trainerStale}
             hint={avg3 !== undefined && !trainerStale ? `moy. 3 s : ${Math.round(avg3)} W` : undefined} />
-          <MetricTile label="Cadence" value={m.cadenceRpm} unit="rpm" accent="var(--mint)" stale={trainerStale} />
+          <MetricTile label="Cadence" value={m.cadenceRpm} unit="rpm" accent="var(--mint)" stale={trainerStale}
+            hint={caps?.features && !caps.features.machine.cadence && m.cadenceRpm === undefined ? 'non fournie par ce trainer' : undefined} />
           <MetricTile label="Vitesse" value={m.speedKmh} unit="km/h" decimals={1} accent="var(--sky)" stale={trainerStale}
             hint={m.distanceM !== undefined && !trainerStale ? `${(m.distanceM / 1000).toFixed(2)} km` : undefined} />
           <MetricTile label="Cardio" value={m.heartRateBpm} unit="bpm" accent="var(--coral)" stale={hrStale} />

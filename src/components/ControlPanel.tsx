@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CommandResult, Target, Trainer, TrainerCapabilities } from '../ble/types';
+import { GEAR_COUNT, NEUTRAL_GEAR, clampGear, effectiveGrade, shiftFromKey } from '../ride/gears';
 
 type Mode = Target['kind'];
 
@@ -12,20 +13,21 @@ interface Props {
 }
 
 const MODES: { id: Mode; label: string; help: string }[] = [
-  { id: 'free', label: 'Libre', help: 'Route plate, résistance douce.' },
+  { id: 'free', label: 'Libre', help: 'Route plate. Changez de vitesse avec − et +.' },
   { id: 'erg', label: 'ERG', help: 'Le trainer tient la puissance, quelle que soit la cadence.' },
-  { id: 'sim', label: 'Pente', help: 'Le trainer simule une route en montée ou en descente.' },
-  { id: 'resistance', label: 'Résistance', help: 'Frein fixe, en pourcentage.' },
+  { id: 'sim', label: 'Pente', help: 'Le trainer simule une route en montée ou en descente. Les vitesses s’y ajoutent.' },
+  { id: 'resistance', label: 'Résistance', help: 'Frein fixe, sur l’échelle du trainer.' },
 ];
 
-const STEP = { erg: 5, sim: 0.5, resistance: 5 };
-const BIG_STEP = { erg: 25, sim: 2, resistance: 10 };
+const STEP = { erg: 5, sim: 0.5 };
+const BIG_STEP = { erg: 25, sim: 2 };
 
 export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, onResult }: Props) {
   const [mode, setMode] = useState<Mode>('free');
   const [watts, setWatts] = useState(150);
   const [grade, setGrade] = useState(0);
-  const [level, setLevel] = useState(20);
+  const [level, setLevel] = useState<number | null>(null);
+  const [gear, setGear] = useState(NEUTRAL_GEAR);
   const [result, setResult] = useState<CommandResult & { at: number } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const lastSent = useRef<{ trainer: Trainer; key: string } | null>(null);
@@ -33,12 +35,31 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
   const range = capabilities?.powerRange;
   const ergMax = Math.min(range?.max ?? 1000, 1000);
   const ergMin = Math.max(range?.min ?? 0, 0);
+  // Échelle de résistance du trainer (D100 : 0–10), sinon 0–100.
+  const rr = capabilities?.resistanceRange;
+  const resMin = rr ? rr.min : 0;
+  const resMax = rr && rr.max > rr.min ? rr.max : 100;
+  const resStep = rr && rr.step > 0 ? rr.step : resMax <= 20 ? 0.5 : 5;
+  // Boutons : environ 20 crans sur toute l'échelle (D100 : 0,5), même si le trainer accepte plus fin.
+  const resNudge = Math.max(resStep, roundTo((resMax - resMin) / 20, resStep));
+  const lvl = clamp(level ?? resMin + (resMax - resMin) * 0.3, resMin, resMax);
+  const usesGears = (mode === 'free' || mode === 'sim') && !!capabilities?.sim;
 
   const supported = (m: Mode) =>
     m === 'free' ? true : m === 'erg' ? !!capabilities?.erg : m === 'sim' ? !!capabilities?.sim : !!capabilities?.resistance;
 
+  // En Libre et en Pente, la vitesse virtuelle s'ajoute à la pente de la route.
+  const roadGrade = mode === 'sim' ? grade : 0;
   const target: Target =
-    mode === 'erg' ? { kind: 'erg', watts } : mode === 'sim' ? { kind: 'sim', gradePct: grade } : mode === 'resistance' ? { kind: 'resistance', level } : { kind: 'free' };
+    mode === 'erg'
+      ? { kind: 'erg', watts }
+      : mode === 'resistance'
+        ? { kind: 'resistance', level: roundTo(lvl, resStep) }
+        : usesGears && (mode === 'sim' || gear !== NEUTRAL_GEAR)
+          ? { kind: 'sim', gradePct: effectiveGrade(roadGrade, gear) }
+          : mode === 'sim'
+            ? { kind: 'sim', gradePct: grade }
+            : { kind: 'free' };
 
   // Envoie la consigne au trainer, avec un léger délai pour ne pas inonder le lien pendant un glissement de curseur.
   const key = JSON.stringify(target);
@@ -61,13 +82,21 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
   const nudge = (dir: 1 | -1, big = false) => {
     if (mode === 'erg') setWatts((w) => clamp(w + dir * (big ? BIG_STEP.erg : STEP.erg), ergMin, ergMax));
     if (mode === 'sim') setGrade((g) => round1(clamp(g + dir * (big ? BIG_STEP.sim : STEP.sim), -10, 20)));
-    if (mode === 'resistance') setLevel((l) => clamp(l + dir * (big ? BIG_STEP.resistance : STEP.resistance), 0, 100));
+    if (mode === 'resistance') setLevel(roundTo(clamp(lvl + dir * resNudge * (big ? 2 : 1), resMin, resMax), resStep));
   };
+
+  const shift = (dir: 1 | -1) => setGear((g) => clampGear(g + dir));
 
   // Raccourcis clavier : ↑/↓ ajustent, Maj pour un grand pas ; 1–4 choisissent le mode.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input, textarea, select')) return;
+      const dir = shiftFromKey(e.key);
+      if (dir && usesGears) {
+        e.preventDefault();
+        shift(dir);
+        return;
+      }
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
         nudge(e.key === 'ArrowUp' ? 1 : -1, e.shiftKey);
@@ -114,7 +143,7 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
           <div className="setpoint-value">
             {mode === 'erg' && <><span className="num">{watts}</span><span className="unit">W</span></>}
             {mode === 'sim' && <><span className="num">{grade > 0 ? '+' : ''}{grade.toFixed(1)}</span><span className="unit">%</span></>}
-            {mode === 'resistance' && <><span className="num">{level}</span><span className="unit">%</span></>}
+            {mode === 'resistance' && <><span className="num">{fmt(lvl, resStep)}</span><span className="unit">/ {fmt(resMax, resStep)}</span></>}
           </div>
           <button className="btn round" onClick={() => nudge(1)} aria-label="Augmenter">+</button>
         </div>
@@ -126,11 +155,22 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
         <input type="range" min={-10} max={20} step={0.5} value={grade} onChange={(e) => setGrade(+e.target.value)} aria-label="Pente" />
       )}
       {mode === 'resistance' && (
-        <input type="range" min={0} max={100} step={1} value={level} onChange={(e) => setLevel(+e.target.value)} aria-label="Résistance" />
+        <input type="range" min={resMin} max={resMax} step={resStep} value={lvl} onChange={(e) => setLevel(+e.target.value)} aria-label="Résistance" />
+      )}
+      {usesGears && (
+        <div className="gears" aria-label="Vitesses virtuelles">
+          <button className="btn gear-btn" onClick={() => shift(-1)} disabled={gear <= 1} aria-label="Vitesse plus facile">−</button>
+          <div className="gear-value">
+            <div className="small muted">Vitesse</div>
+            <div><span className="num">{gear}</span><span className="unit">/ {GEAR_COUNT}</span></div>
+            <div className="small muted">pente ressentie {signed(effectiveGrade(roadGrade, gear))}{'\u00a0'}%</div>
+          </div>
+          <button className="btn gear-btn" onClick={() => shift(1)} disabled={gear >= GEAR_COUNT} aria-label="Vitesse plus dure">+</button>
+        </div>
       )}
       {!enabled && <p className="muted small">Connectez le trainer pour envoyer une consigne.</p>}
       <p className="muted small kbd-help">
-        Clavier : <kbd>↑</kbd> <kbd>↓</kbd> ajuster (<kbd>Maj</kbd> grand pas), <kbd>1</kbd>–<kbd>4</kbd> mode.
+        Clavier : <kbd>+</kbd> <kbd>−</kbd> vitesses, <kbd>↑</kbd> <kbd>↓</kbd> consigne (<kbd>Maj</kbd> grand pas), <kbd>1</kbd>–<kbd>4</kbd> mode.
       </p>
     </section>
   );
@@ -138,3 +178,6 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const round1 = (v: number) => Math.round(v * 10) / 10;
+const roundTo = (v: number, step: number) => Math.round(Math.round(v / step) * step * 10) / 10;
+const fmt = (v: number, step: number) => (step < 1 ? v.toFixed(1) : String(Math.round(v)));
+const signed = (v: number) => `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
