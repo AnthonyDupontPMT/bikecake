@@ -1,1 +1,57 @@
-# bikecake
+# Roulevent
+
+App de vélo d'intérieur dans le navigateur, avec son propre monde et son propre style.
+**Phase 1 : le lien avec le home trainer** (Van Rysel D100, protocole FTMS, par Web Bluetooth).
+
+## Ce que fait la phase 1
+
+- Connexion au home trainer en **FTMS** : puissance, cadence, vitesse, distance en direct.
+- Contrôle du trainer : **ERG** (watts cibles), **pente** simulée (−10 % à +20 %), **résistance**, mode **libre**.
+- Ceinture **cardio** Bluetooth (profil Heart Rate standard).
+- **Reconnexion automatique** si le Bluetooth décroche en pleine sortie, avec réapplication de la consigne.
+- Repli en **lecture seule** (Cycling Power) si un trainer n'expose pas FTMS.
+- **Mode démo** sans matériel, et panneau **Diagnostic** (capacités FTMS, firmware, paquets bruts, accusés de commande) avec « Copier le rapport ».
+- Écran maintenu allumé pendant la sortie (Wake Lock, si le navigateur le permet).
+- Clavier : `↑`/`↓` ajustent la consigne (`Maj` = grand pas), `1`–`4` changent de mode.
+
+## Lancer
+
+```bash
+npm install
+npm run dev        # http://localhost:5173 (Chrome ou Edge sur l'ordinateur)
+npm test           # tests unitaires + faux D100 en mémoire
+npm run build      # version statique dans dist/
+```
+
+### Sur l'iPad (Bluefy)
+
+Safari et Chrome sur iPad n'ont pas Web Bluetooth : il faut l'app **Bluefy** (App Store).
+Web Bluetooth exige aussi HTTPS. Deux options :
+
+1. **Réseau local** : `npm run dev:lan`, puis ouvrir dans Bluefy l'adresse `https://<ip-de-l-ordi>:5173`
+   affichée. Le certificat est auto-signé : il faut l'accepter (si Bluefy refuse, passer à l'option 2).
+2. **En ligne** : `npm run build` puis déployer `dist/` sur Cloudflare Pages (gratuit), qui donne une vraie URL HTTPS.
+
+## Premier test avec le D100 (à faire en premier)
+
+1. Trainer branché, roue/vélo en place, pédaler quelques tours pour le réveiller.
+2. Fermer Zwift / l'app Decathlon : un trainer n'accepte souvent **qu'une seule** connexion Bluetooth.
+3. « Rechercher le trainer ». S'il n'apparaît pas, essayer « Tous les appareils » et noter son nom.
+4. Vérifier dans **Diagnostic** : profil FTMS, ERG oui/non, pente oui/non, plage ERG.
+5. Pédaler : les chiffres bougent ? Onglet **Pente**, monter à +5 % : ça doit durcir. Onglet **ERG** à 150 W puis 250 W.
+6. En cas de souci, « Copier le rapport » et le coller dans la conversation avec Claude.
+
+## Structure
+
+```
+src/ble/        Bluetooth : décodage FTMS, commandes, trainer, cardio, démo, physique
+src/hooks/      useSensors : état des appareils et des mesures pour React
+src/components/ Interface (tuiles, graphique, consigne, diagnostic)
+src/test/       Faux trainer FTMS pour les tests
+e2e/            Test navigateur avec un faux D100 (Playwright)
+```
+
+## Suite (phase 2)
+
+Moteur de ride (puissance → vitesse, déjà amorcé dans `src/ble/physics.ts`), vitesses virtuelles,
+enregistrement, export FIT et envoi vers Strava.
