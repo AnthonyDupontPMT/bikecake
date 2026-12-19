@@ -101,6 +101,7 @@ Chaque étape réussie coche une quête dans le panneau « Atelier ».
 
 ```
 src/ble/        Bluetooth : décodage FTMS, commandes, trainer, cardio, démo, physique
+src/world/      Monde 3D : tracé, relief, scène three.js
 src/workout/    Entraînements : modèle, lecteur, import .zwo, test FTP
 src/ride/       Sortie : vitesses, parcours, enregistreur, FIT, Strava (côté app)
 src/hooks/      useSensors (appareils), useRide (moteur de ride + enregistrement)
@@ -122,6 +123,18 @@ e2e/            Test navigateur avec un faux D100 (Playwright)
 - Chaque séance démarre l'enregistrement et devient une sortie à son nom, prête pour Strava.
 - FTP réglable dans la carte « Entraînements » (les séances sont en % de FTP).
 
-## Suite (phase 4)
+## Phase 4 : monde 3D v1
 
-Monde 3D v1 : une boucle en 3D (terrain, route, arbres, ciel, avatar, caméra de poursuite, tableau de bord).
+- En mode **Parcours**, la Boucle du Fraisier en **3D** (three.js, chargé à la demande) : relief pastel,
+  route à bords crème, sapins et arbres-meringues, ciel en dégradé, arche de départ, et un **fraisier géant**
+  au sommet. Tout est généré par le code, sans modèle externe.
+- Le **cycliste** pédale au rythme de la cadence (ou de la vitesse si le trainer ne donne pas la cadence),
+  suivi par une **caméra de poursuite**.
+- **Tableau de bord** par-dessus la 3D : puissance (et cible de séance), vitesse, pente, distance, FC, vitesse
+  virtuelle. Bouton **Immersion** : la 3D en plein écran, avec de gros boutons − / + pour les vitesses.
+- La route suit exactement le profil du parcours : la pente vue en 3D est celle envoyée au trainer
+  (vérifié par les tests). Le rendu s'arrête quand la vue n'est pas à l'écran (batterie).
+
+## Suite (phase 5)
+
+Routes : choix du parcours, plusieurs routes, import GPX de vraies routes, segments et records personnels.

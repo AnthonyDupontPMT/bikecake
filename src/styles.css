@@ -44,7 +44,7 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5p
   .grid { grid-template-columns: 1fr; }
   /* Une colonne : on intercale les blocs pour garder les commandes près du haut. */
   .grid > .col { display: contents; }
-  .metrics { order: 1; } .route-card { order: 2; } .devices { order: 3; } .control { order: 4; } .ride { order: 5; }
+  .metrics { order: 1; } .world-card { order: 2; } .route-card { order: 2; } .devices { order: 3; } .control { order: 4; } .ride { order: 5; }
   .workout { order: 6; } .chart-card { order: 7; } .rides { order: 8; } .game { order: 9; } .diag { order: 10; }
   .devices { grid-template-columns: 1fr 1fr; }
   .metrics { grid-template-columns: 1fr 1fr; }
@@ -208,3 +208,27 @@ input.text { width: 100%; margin: 4px 0 10px; }
 .builder { margin-top: 12px; background: var(--bg2); border-radius: 12px; padding: 12px; }
 .block-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 0.85rem; }
 .block-row input { width: 68px; }
+
+/* ---------- Phase 4 : monde 3D ---------- */
+.world-card { padding: 0; overflow: hidden; }
+.world { position: relative; height: 380px; background: linear-gradient(#5b8fd6, #ffd9c2); }
+.world-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.world-msg { position: absolute; inset: 0; display: grid; place-items: center; color: #2a1020; font-weight: 600; text-align: center; padding: 20px; background: #ffffff55; }
+.hud { position: absolute; left: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.hud-main, .hud-row { background: #0e1821cc; border-radius: 12px; padding: 6px 12px; backdrop-filter: blur(4px); width: fit-content; }
+.hud-main .num { font-size: 2.4rem; color: var(--sun); }
+.hud-main .unit { margin-left: 4px; }
+.hud-target { margin-left: 10px; color: var(--cream); font-size: 0.85rem; }
+.hud-row { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.85rem; color: var(--muted); }
+.hud-row b { color: var(--text); font-size: 1.05rem; }
+.hud-row .steep b { color: var(--coral); }
+.world-tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 8px; align-items: center; }
+.world-tools .btn { background: #0e1821cc; }
+.fps { font-size: 0.7rem; color: #0e1821; background: #ffffffaa; border-radius: 99px; padding: 2px 8px; }
+.world.immersive { position: fixed; inset: 0; height: auto; z-index: 50; border-radius: 0; }
+.world-gears { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; gap: 12px; }
+.world-gears .gear-btn { width: 84px; height: 84px; font-size: 2.4rem; background: #0e1821cc; }
+@media (max-width: 600px) { .world { height: 260px; } .hud-main .num { font-size: 1.8rem; } }
+/* backdrop-filter ferait de la carte le repère d'un élément fixe : on le retire en immersion. */
+.world-card:has(.immersive) { backdrop-filter: none; -webkit-backdrop-filter: none; overflow: visible; }
+body:has(.world.immersive) { overflow: hidden; }

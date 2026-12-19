@@ -16,6 +16,8 @@ interface Props {
   onRoadChange?: (roadGradePct: number, mode: Mode) => void;
   /** Séance en cours : elle pilote le trainer (watts en ERG, ou null pour la roue libre). */
   override?: { label: string; watts: number | null };
+  /** Vitesse virtuelle en vigueur (pour le tableau de bord 3D), ou undefined si sans objet. */
+  onGearChange?: (gear: number | undefined) => void;
 }
 
 const MODES: { id: Mode; label: string; help: string; full?: string }[] = [
@@ -29,7 +31,7 @@ const MODES: { id: Mode; label: string; help: string; full?: string }[] = [
 const STEP = { erg: 5, sim: 0.5 };
 const BIG_STEP = { erg: 25, sim: 2 };
 
-export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, onResult, routeGradePct = 0, onRoadChange, override }: Props) {
+export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, onResult, routeGradePct = 0, onRoadChange, override, onGearChange }: Props) {
   const [mode, setMode] = useState<Mode>('free');
   const [watts, setWatts] = useState(150);
   const [grade, setGrade] = useState(0);
@@ -102,6 +104,11 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
   };
 
   const shift = (dir: 1 | -1) => setGear((g) => clampGear(g + dir));
+  const gearShown = usesGears && !(override && override.watts !== null) ? gear : undefined;
+  useEffect(() => {
+    onGearChange?.(gearShown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gearShown]);
 
   // Raccourcis clavier : ↑/↓ ajustent, Maj pour un grand pas ; 1–4 choisissent le mode.
   useEffect(() => {

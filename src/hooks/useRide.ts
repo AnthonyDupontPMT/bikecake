@@ -101,6 +101,14 @@ export function useRide(inp: Inputs) {
     return () => clearInterval(id);
   }, [route]);
 
+  // Développement seulement (absent de la version en ligne) : place le cycliste à une distance donnée.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __bikecakeTeleport?: (d: number) => void }).__bikecakeTeleport = (d: number) => {
+      eng.current.d = d;
+    };
+  }, []);
+
   const sync = () => {
     setState(rec.current.state);
     setCurrent(rec.current.ride ? { ...rec.current.ride } : null);

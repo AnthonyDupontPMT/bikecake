@@ -1,0 +1,73 @@
+// Phase 4 de bout en bout : la 3D se construit, le cycliste avance, les montées en 3D sont celles
+// envoyées au trainer, immersion et vitesses. Lancer `npm run dev` puis `node e2e/world.cjs [dossier]`.
+const { chromium } = require('playwright');
+const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
+
+const URL0 = process.env.URL ?? 'http://localhost:5173/';
+const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [3D] ${label}`); if (!cond) process.exitCode = 1; };
+
+(async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const ctx = await b.newContext({ viewport: { width: 1180, height: 820 }, userAgent: IPAD_UA, hasTouch: true });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.addInitScript(fake, 'normal');
+  await p.goto(URL0);
+  await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
+  await p.waitForTimeout(2500);
+  await p.getByRole('tab', { name: 'Parcours' }).click();
+  const t0 = Date.now();
+  await p.waitForFunction(() => !document.querySelector('.world-msg'), null, { timeout: 60_000 }).catch(() => {});
+  const built = Date.now() - t0;
+  check((await p.locator('.world-msg').count()) === 0, `monde 3D construit (${built} ms en rendu logiciel)`);
+
+  const shot1 = await p.locator('.world-canvas').screenshot();
+  await p.waitForTimeout(3000);
+  const shot2 = await p.locator('.world-canvas').screenshot();
+  check(shot1.length > 20_000, 'la vue 3D n’est pas vide');
+  check(!shot1.equals(shot2), 'le cycliste avance (l’image change)');
+  const fps = parseInt(await p.locator('.fps').innerText(), 10);
+  check(fps >= 10, `fluidité : ${fps} images/s (rendu logiciel, sans carte graphique)`);
+
+  const hudGrade = async () => parseFloat((await p.locator('.hud-row').innerText()).match(/([+-]?[\d.]+)\s*%/)[1]);
+  const lastSim = () => p.evaluate(() => { const w = window.__writes.filter((a) => a[0] === 0x11).pop(); return w && new DataView(Uint8Array.from(w).buffer).getInt16(3, true) / 100; });
+
+  // Téléportation dans la montée (km 2,8 : +5,25 %), comme après 2,8 km de route
+  await p.evaluate(() => window.__bikecakeTeleport(2800));
+  await p.waitForTimeout(1500);
+  const g = await hudGrade();
+  const sent = await lastSim();
+  check(Math.abs(g - 5.25) < 0.2, `3D : pente affichée dans la montée ${g} %`);
+  check(sent === Math.round(g * 2) / 2, `critère du plan : la pente 3D (${g} %) est celle envoyée au trainer (${sent} %)`);
+  const prof = await p.locator('.route-card').innerText();
+  check(/2\.8\d km/.test(prof), 'le profil 2D suit la même position');
+  const climb = await p.locator('.world-canvas').screenshot();
+  check(!climb.equals(shot2), 'la vue change dans la montée');
+
+  // Descente (km 4,5 : −3,25 %)
+  await p.evaluate(() => window.__bikecakeTeleport(4500));
+  await p.waitForTimeout(1500);
+  check((await lastSim()) === -3, `descente : ${await hudGrade()} % affichés, ${await lastSim()} % envoyés`);
+
+  // Immersion + vitesses à l'écran
+  await p.getByRole('button', { name: 'Immersion' }).click();
+  await p.waitForTimeout(500);
+  const box = await p.locator('.world').boundingBox();
+  check(box.width >= 1170 && box.height >= 810, 'immersion : la 3D occupe tout l’écran');
+  await p.locator('.world-gears').getByRole('button', { name: 'Vitesse plus dure' }).tap();
+  await p.locator('.world-gears').getByRole('button', { name: 'Vitesse plus dure' }).tap();
+  await p.waitForTimeout(800);
+  check((await lastSim()) === -1 && /vitesse 14/.test(await p.locator('.hud-row').innerText()), 'immersion : 2 × « + » → vitesse 14, pente envoyée −3 + 2 = −1 %');
+  await p.getByRole('button', { name: 'Quitter l’immersion' }).click();
+  await p.waitForTimeout(300);
+  check(((await p.locator('.world').boundingBox()).height) < 500, 'sortie de l’immersion');
+
+  // Libre : la 3D disparaît (elle ne sert qu'au Parcours), sans fuite d'erreur
+  await p.getByRole('tab', { name: 'Libre' }).click();
+  await p.waitForTimeout(500);
+  check((await p.locator('.world').count()) === 0, 'hors Parcours, la 3D est libérée');
+  check(errors.length === 0, `aucune erreur JavaScript ${errors.join(' ')}`);
+  if (process.argv[2]) await p.screenshot({ path: `${process.argv[2]}/world-e2e.png` });
+  await b.close();
+})();

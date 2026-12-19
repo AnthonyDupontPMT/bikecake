@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Route } from '../ride/route';
+import type { World, WorldState } from '../world/world3d';
+
+interface Hud {
+  powerW?: number;
+  speedKmh: number;
+  gradePct: number;
+  distanceKm: number;
+  gear?: number;
+  heartRateBpm?: number;
+  targetW?: number | null;
+}
+
+interface Props {
+  route: Route;
+  state: WorldState;
+  hud: Hud;
+}
+
+/** Vue 3D de la boucle, avec tableau de bord par-dessus et mode immersif (plein écran de l'app). */
+export function World3D({ route, state, hud }: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const world = useRef<World | null>(null);
+  const [progress, setProgress] = useState('Chargement de la 3D…');
+  const [failed, setFailed] = useState<string | null>(null);
+  const [immersive, setImmersive] = useState(false);
+  const [fps, setFps] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    const c = canvas.current;
+    if (!c) return;
+    import('../world/world3d')
+      .then(({ createWorld }) => createWorld(c, route, () => stateRef.current, (m) => !cancelled && setProgress(m)))
+      .then((w) => {
+        if (cancelled) return w.dispose();
+        world.current = w;
+      })
+      .catch((err) => !cancelled && setFailed(err instanceof Error ? err.message : String(err)));
+    return () => {
+      cancelled = true;
+      world.current?.dispose();
+      world.current = null;
+    };
+  }, [route]);
+
+  // N'anime que lorsque la vue est à l'écran (économise la batterie de l'iPad).
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => world.current?.setActive(e.isIntersecting && !document.hidden));
+    io.observe(el);
+    const vis = () => world.current?.setActive(!document.hidden);
+    document.addEventListener('visibilitychange', vis);
+    const t = setInterval(() => setFps(world.current?.fps() ?? 0), 1000);
+    return () => {
+      io.disconnect();
+      document.removeEventListener('visibilitychange', vis);
+      clearInterval(t);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!immersive) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setImmersive(false);
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [immersive]);
+
+  return (
+    <div ref={box} className={`world${immersive ? ' immersive' : ''}`}>
+      <canvas ref={canvas} className="world-canvas" aria-label="Vue 3D de la Boucle du Fraisier" />
+      {(progress || failed) && (
+        <div className="world-msg">{failed ? `3D indisponible sur cet appareil (${failed}). Le reste de l’app fonctionne.` : progress}</div>
+      )}
+      <div className="hud">
+        <div className="hud-main">
+          <span className="num">{hud.powerW !== undefined ? Math.round(hud.powerW) : '—'}</span><span className="unit">W</span>
+          {hud.targetW ? <span className="hud-target">cible {hud.targetW} W</span> : null}
+        </div>
+        <div className="hud-row">
+          <span><b className="num">{hud.speedKmh.toFixed(1)}</b> km/h</span>
+          <span className={hud.gradePct >= 4 ? 'steep' : ''}><b className="num">{hud.gradePct > 0 ? '+' : ''}{hud.gradePct.toFixed(1)}</b> %</span>
+          <span><b className="num">{hud.distanceKm.toFixed(2)}</b> km</span>
+          {hud.heartRateBpm ? <span><b className="num">{hud.heartRateBpm}</b> bpm</span> : null}
+          {hud.gear ? <span>vitesse <b className="num">{hud.gear}</b></span> : null}
+        </div>
+      </div>
+      {immersive && (
+        <div className="world-gears">
+          <button className="btn gear-btn" aria-label="Vitesse plus facile" onClick={() => shiftKey('-')}>−</button>
+          <button className="btn gear-btn" aria-label="Vitesse plus dure" onClick={() => shiftKey('+')}>+</button>
+        </div>
+      )}
+      <div className="world-tools">
+        {fps > 0 && <span className="fps">{fps} i/s</span>}
+        <button className="btn small" onClick={() => setImmersive((v) => !v)}>{immersive ? 'Quitter l’immersion' : 'Immersion'}</button>
+      </div>
+    </div>
+  );
+}
+
+/** Même effet que les touches + / − (clavier, ou Zwift Click via BikeControl). */
+function shiftKey(key: '+' | '-') {
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+}

@@ -3,6 +3,7 @@ import { ControlPanel, type Mode } from './components/ControlPanel';
 import { RidePanel } from './components/RidePanel';
 import { RidesCard } from './components/RidesCard';
 import { RoutePlot } from './components/RoutePlot';
+import { World3D } from './components/World3D';
 import { useRide } from './hooks/useRide';
 import { useWorkout } from './hooks/useWorkout';
 import { WorkoutCard } from './components/WorkoutCard';
@@ -26,6 +27,7 @@ export default function App() {
   const s = useSensors();
   const now = useNow(500);
   const [target, setTarget] = useState<Target>({ kind: 'free' });
+  const [gear, setGear] = useState<number | undefined>(undefined);
   const [road, setRoad] = useState<{ grade: number; mode: Mode }>({ grade: 0, mode: 'free' });
   const hasBt = 'bluetooth' in navigator && window.isSecureContext;
   const m = s.metrics;
@@ -125,7 +127,7 @@ export default function App() {
         </div>
         <ControlPanel trainer={s.trainer} capabilities={caps} enabled={connected} onTargetChange={setTarget} onResult={game.onCommand}
           routeGradePct={ride.live.routeGradePct} onRoadChange={(grade, mode) => setRoad({ grade, mode })}
-          override={wo.player ? { label: wo.player.workout.name, watts: wo.player.targetW } : undefined} />
+          override={wo.player ? { label: wo.player.workout.name, watts: wo.player.targetW } : undefined} onGearChange={setGear} />
         <RidePanel state={ride.state} current={ride.current} interrupted={ride.interrupted} connected={connected}
           weightKg={ride.weightKg} onWeight={ride.setWeight}
           onStart={() => ride.start()} onPause={ride.pause} onResume={ride.resume}
@@ -144,6 +146,23 @@ export default function App() {
           <MetricTile label="Cardio" value={m.heartRateBpm} unit="bpm" accent="var(--coral)" stale={hrStale} />
         </section>
 
+        {road.mode === 'route' && (
+          <section className="card world-card">
+            <World3D
+              route={ride.route}
+              state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm }}
+              hud={{
+                powerW: trainerStale ? undefined : m.powerW,
+                speedKmh: ride.live.speedMs * 3.6,
+                gradePct: ride.live.routeGradePct,
+                distanceKm: (ride.current ? rideDistance : ride.live.distanceM) / 1000,
+                gear,
+                heartRateBpm: hrStale ? undefined : m.heartRateBpm,
+                targetW: wo.player?.targetW,
+              }}
+            />
+          </section>
+        )}
         {road.mode === 'route' && (
           <section className="card route-card">
             <RoutePlot route={ride.route} distanceM={ride.live.distanceM} gradePct={ride.live.routeGradePct} />
