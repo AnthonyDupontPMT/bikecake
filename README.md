@@ -31,10 +31,17 @@ Même en développement, BikeCake se joue :
 npm install
 npm run dev        # http://localhost:5173 (Chrome ou Edge sur l'ordinateur)
 npm test           # tests unitaires + faux D100 en mémoire
+npm run e2e        # (avec npm run dev lancé) navigateur + faux D100, dont un faux Bluefy
 npm run build      # version statique dans dist/
 ```
 
 ### Sur l'iPad (Bluefy)
+
+Bluefy diffère de Chrome. L'app en tient compte, et `e2e/bluefy-quirks.cjs` reproduit ces différences :
+identifiants Bluetooth en forme longue uniquement (sinon la recherche est refusée avec un simple « 2 »),
+pas de filtre par nom (sinon la liste reste vide), pas de `writeValueWithResponse` sur les anciennes
+versions, une seule opération Bluetooth à la fois, erreurs parfois vides. Ouvrir l'adresse dans Bluefy
+lui-même : une icône d'écran d'accueil lance Safari, qui n'a pas le Bluetooth.
 
 Safari et Chrome sur iPad n'ont pas Web Bluetooth : il faut l'app **Bluefy** (App Store).
 Web Bluetooth exige aussi HTTPS. Deux options :

@@ -60,6 +60,7 @@ export default function App() {
             onDisconnect={s.disconnectTrainer}
             disabled={!hasBt}
             error={s.trainerError}
+            hint={s.trainerHint && <>Le trainer n’apparaissait pas dans la liste ? Pédalez quelques tours pour le réveiller, puis essayez « Tous les appareils ».</>}
             errorHint={<>Vérifiez que le Bluetooth de l’iPad est activé et que Bluefy y a accès (Réglages → Bluefy → Bluetooth). Fermez Zwift ou l’app Decathlon s’ils sont ouverts. Puis essayez « Tous les appareils » ci-dessous et choisissez le D100 dans la liste.</>}
             extra={
               <>

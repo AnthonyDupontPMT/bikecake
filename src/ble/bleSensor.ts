@@ -152,6 +152,10 @@ export function errMsg(err: unknown): string {
     return `${name}${err.message || 'erreur sans message'}`;
   }
   if (err && typeof err === 'object') {
+    const o = err as { message?: unknown; name?: unknown };
+    if (typeof o.message === 'string' && o.message) return o.message;
+    if (typeof o.name === 'string' && o.name) return o.name;
+    if (Object.keys(err).length === 0) return 'erreur vide renvoyée par le navigateur';
     try {
       return `erreur non standard ${JSON.stringify(err)}`;
     } catch {

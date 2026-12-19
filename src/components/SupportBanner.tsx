@@ -1,6 +1,6 @@
-const isIOS =
-  /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-  (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
+import { isIOS as detectIOS, isIOSHomeScreenApp } from '../ble/platform';
+
+const isIOS = detectIOS();
 
 /** Prévient quand le navigateur ne peut pas parler Bluetooth. */
 export function SupportBanner() {
@@ -13,6 +13,11 @@ export function SupportBanner() {
           <strong>Connexion non sécurisée.</strong> Web Bluetooth ne fonctionne qu’en HTTPS ou sur
           <code> localhost</code>. Sur l’iPad, lancez <code>npm run dev:lan</code> et ouvrez l’adresse
           <code> https://</code> affichée.
+        </p>
+      ) : isIOSHomeScreenApp() ? (
+        <p>
+          <strong>Ouverte depuis l’écran d’accueil, l’app tourne dans Safari, sans Bluetooth.</strong> Ouvrez
+          plutôt l’adresse directement dans <strong>Bluefy</strong>.
         </p>
       ) : isIOS ? (
         <p>

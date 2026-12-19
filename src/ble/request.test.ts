@@ -43,6 +43,19 @@ describe('Recherche du trainer', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('sur iOS (Bluefy), n’utilise aucun filtre par nom', async () => {
+    const { bt, calls } = fakeBluetooth(['ok']);
+    await BleTrainer.request({ bluetooth: bt, ios: true });
+    expect(calls[0].filters!.some((f) => f.namePrefix)).toBe(false);
+    expect(calls[0].filters).toHaveLength(2);
+  });
+
+  it('ailleurs, ajoute les filtres par nom Van Rysel', async () => {
+    const { bt, calls } = fakeBluetooth(['ok']);
+    await BleTrainer.request({ bluetooth: bt, ios: false });
+    expect(calls[0].filters!.some((f) => f.namePrefix === 'Van Rysel')).toBe(true);
+  });
+
   it('explique quand Web Bluetooth est absent', async () => {
     await expect(BleTrainer.request({ bluetooth: {} as Bluetooth })).rejects.toThrow(/Bluefy/);
   });
@@ -50,5 +63,7 @@ describe('Recherche du trainer', () => {
   it('décrit une erreur non standard', () => {
     expect(errMsg(2)).toBe('erreur non standard « 2 » (number)');
     expect(errMsg(new DOMException('nope', 'SecurityError'))).toBe('SecurityError : nope');
+    expect(errMsg({})).toBe('erreur vide renvoyée par le navigateur');
+    expect(errMsg({ message: 'GATT operation already in progress' })).toBe('GATT operation already in progress');
   });
 });

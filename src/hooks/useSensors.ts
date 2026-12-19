@@ -21,6 +21,7 @@ export function useSensors() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [trainerError, setTrainerError] = useState<string | null>(null);
   const [hrError, setHrError] = useState<string | null>(null);
+  const [trainerHint, setTrainerHint] = useState(false);
   const history = useRef<Sample[]>([]);
   const hrmConnected = useRef(false);
 
@@ -66,6 +67,7 @@ export function useSensors() {
   const connectTrainer = useCallback(
     async (acceptAll = false) => {
       setTrainerError(null);
+      setTrainerHint(false);
       // Pas d'await avant requestDevice : le navigateur exige qu'il parte directement du toucher.
       const search = BleTrainer.request({
         acceptAll,
@@ -76,7 +78,11 @@ export function useSensors() {
       try {
         found = await search;
       } catch (err) {
-        if (isCancel(err)) return appLog('info', 'Recherche annulée.');
+        if (isCancel(err)) {
+          appLog('info', 'Recherche annulée.');
+          if (!acceptAll) setTrainerHint(true);
+          return;
+        }
         const msg = `${errMsg(err)}${frameHint(err)}`;
         appLog('error', `Recherche du trainer : ${msg}`);
         setTrainerError(msg);
@@ -148,6 +154,7 @@ export function useSensors() {
     hrState,
     hrInfo,
     trainerError,
+    trainerHint,
     hrError,
     metrics,
     logs,

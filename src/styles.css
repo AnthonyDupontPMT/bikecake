@@ -145,3 +145,4 @@ input[type='range'] { width: 100%; accent-color: var(--sun); height: 32px; }
 
 .error { background: #3b1b20; border: 1px solid #7a2f3a; color: #ffd0d6; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 0.85rem; overflow-wrap: anywhere; }
 .error .small { margin-top: 6px; color: #ffb3bd; }
+.hint { background: #2a2a18; border: 1px solid #5e5a2a; color: #fff1c2; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; font-size: 0.85rem; }

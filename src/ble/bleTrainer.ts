@@ -19,6 +19,7 @@ import {
 } from './ftms';
 import { cadenceFromCrank, parseCyclingPower, speedFromWheel, type CyclingPowerSample } from './profiles';
 import { CHAR, SERVICE } from './uuids';
+import { isIOS } from './platform';
 import type { CommandResult, Target, Trainer, TrainerCapabilities } from './types';
 
 const RESPONSE_TIMEOUT_MS = 4000;
@@ -31,6 +32,8 @@ export interface RequestOptions {
   /** Montre tous les appareils à proximité (diagnostic si le trainer n'apparaît pas). */
   acceptAll?: boolean;
   bluetooth?: Bluetooth;
+  /** Force le comportement iOS/Bluefy (pour les tests). */
+  ios?: boolean;
   /** Appelé si le premier essai échoue et qu'on retente avec des filtres simplifiés. */
   onRetry?: (err: unknown) => void;
 }
@@ -71,18 +74,21 @@ export class BleTrainer extends BleSensor implements Trainer {
     if (opts.acceptAll) {
       return new BleTrainer(await bt.requestDevice({ acceptAllDevices: true, optionalServices }), 'trainer');
     }
-    // Filtres en « OU » : le service FTMS annoncé, ou un nom Van Rysel au cas où
-    // le trainer n'annonce pas ses services dans sa publicité Bluetooth.
+    const byService = [{ services: [SERVICE.fitnessMachine] }, { services: [SERVICE.cyclingPower] }];
+    // Filtres en « OU » : le service FTMS annoncé, ou un nom Van Rysel au cas où le trainer
+    // n'annonce pas ses services. Sur iOS, Bluefy affiche une liste vide dès qu'un filtre
+    // par nom est présent : on s'en tient aux services (sinon, « Tous les appareils »).
     const full: RequestDeviceOptions = {
-      filters: [
-        { services: [SERVICE.fitnessMachine] },
-        { services: [SERVICE.cyclingPower] },
-        { namePrefix: 'Van Rysel' },
-        { namePrefix: 'VAN RYSEL' },
-        { namePrefix: 'VanRysel' },
-        { namePrefix: 'D100' },
-        { namePrefix: 'D500' },
-      ],
+      filters: (opts.ios ?? isIOS())
+        ? byService
+        : [
+            ...byService,
+            { namePrefix: 'Van Rysel' },
+            { namePrefix: 'VAN RYSEL' },
+            { namePrefix: 'VanRysel' },
+            { namePrefix: 'D100' },
+            { namePrefix: 'D500' },
+          ],
       optionalServices,
     };
     try {
@@ -91,10 +97,7 @@ export class BleTrainer extends BleSensor implements Trainer {
       if (isCancel(err)) throw err;
       opts.onRetry?.(err);
       // Second essai, minimal : seulement les services, sans filtres de nom.
-      const simple: RequestDeviceOptions = {
-        filters: [{ services: [SERVICE.fitnessMachine] }, { services: [SERVICE.cyclingPower] }],
-        optionalServices,
-      };
+      const simple: RequestDeviceOptions = { filters: byService, optionalServices };
       return new BleTrainer(await bt.requestDevice(simple), 'trainer');
     }
   }
@@ -224,7 +227,7 @@ export class BleTrainer extends BleSensor implements Trainer {
       timer = setTimeout(() => resolve('timeout'), RESPONSE_TIMEOUT_MS);
     });
     try {
-      if ('writeValueWithResponse' in cp) await cp.writeValueWithResponse(bytes);
+      if (typeof cp.writeValueWithResponse === 'function') await cp.writeValueWithResponse(bytes);
       else await (cp as BluetoothRemoteGATTCharacteristic).writeValue(bytes);
     } catch (err) {
       clearTimeout(timer);
