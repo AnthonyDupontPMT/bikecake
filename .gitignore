@@ -4,3 +4,4 @@ dist
 bikecake-dist.zip
 *.tsbuildinfo
 /*.png
+.wrangler/
