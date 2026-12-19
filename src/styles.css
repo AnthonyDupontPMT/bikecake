@@ -45,7 +45,7 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5p
   /* Une colonne : on intercale les blocs pour garder les commandes près du haut. */
   .grid > .col { display: contents; }
   .metrics { order: 1; } .world-card { order: 2; } .route-card { order: 2; } .routes { order: 2; } .devices { order: 3; } .control { order: 4; } .ride { order: 5; }
-  .workout { order: 6; } .chart-card { order: 7; } .rides { order: 8; } .game { order: 9; } .diag { order: 10; }
+  .online { order: 6; } .workout { order: 6; } .chart-card { order: 7; } .rides { order: 8; } .game { order: 9; } .diag { order: 10; }
   .devices { grid-template-columns: 1fr 1fr; }
   .metrics { grid-template-columns: 1fr 1fr; }
   .chart { height: 180px !important; }
@@ -245,3 +245,18 @@ body:has(.world.immersive) { overflow: hidden; }
 .hud-seg { color: var(--sun); }
 .seg-result { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--bg2); }
 .seg-result.pb { background: #3a2a14; color: var(--cream); border: 1px solid #6b4a1c; }
+
+/* ---------- Phase 6 : en ligne ---------- */
+.online .text.short { width: 170px; margin: 4px 0; }
+.online .text.code { width: 90px; margin: 0; text-transform: uppercase; letter-spacing: 0.15em; }
+.colors { display: inline-flex; gap: 6px; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+.swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--bg); }
+.swatch:disabled { cursor: default; opacity: 0.7; }
+.share { font-size: 0.75rem; background: var(--bg2); padding: 6px 8px; border-radius: 8px; overflow-wrap: anywhere; flex: 1; }
+.riders { list-style: none; margin: 10px 0; padding: 0; }
+.riders li { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #ffffff10; }
+.riders li span.muted { margin-left: auto; }
+.riders i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
+.riders .me { color: var(--cream); }
+.hud-draft { color: var(--mint); }

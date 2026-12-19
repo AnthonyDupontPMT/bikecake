@@ -4,11 +4,24 @@ import * as THREE from 'three';
 import type { Route } from '../ride/route';
 import { Track, rng, terrainHeight } from './track';
 
+export interface OtherRider3D {
+  id: string;
+  name: string;
+  color: string;
+  /** Dernière distance reçue, vitesse, et son heure locale (ms) : position extrapolée à chaque image. */
+  d: number;
+  v: number;
+  at: number;
+}
+
 export interface WorldState {
   /** Distance parcourue (m), position sur la boucle. */
   distanceM: number;
   speedMs: number;
   cadenceRpm?: number;
+  others?: OtherRider3D[];
+  /** Couleur du maillot du cycliste local. */
+  color?: string;
 }
 
 export interface World {
@@ -221,8 +234,45 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   }
 
   // Cycliste
-  const rider = makeRider();
+  const rider = makeRider(COLORS.jersey);
   scene.add(rider.group);
+
+  // Autres cyclistes (en ligne) : créés et retirés au fil des arrivées et départs.
+  const others = new Map<string, { r: ReturnType<typeof makeRider>; label: THREE.Sprite; crank: number; shown: number; side: number }>();
+  const syncOthers = (list: OtherRider3D[], now: number, dt: number) => {
+    const seen = new Set<string>();
+    for (const o of list) {
+      seen.add(o.id);
+      let e = others.get(o.id);
+      const target = o.d + o.v * Math.min(3, (now - o.at) / 1000);
+      if (!e) {
+        const r = makeRider(o.color);
+        const label = nameSprite(o.name, o.color);
+        label.position.set(0, 2.25, 0);
+        r.group.add(label);
+        scene.add(r.group);
+        let h = 0;
+        for (const c of o.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+        e = { r, label, crank: 0, shown: target, side: ((h % 5) - 2) * 0.7 };
+        others.set(o.id, e);
+      }
+      const err = target - e.shown;
+      e.shown += Math.abs(err) > 60 ? err : o.v * dt + err * Math.min(1, dt * 2);
+      const p = track.at(e.shown);
+      const ahead = track.at(e.shown + 4);
+      const nx = -Math.sin(p.heading), nz = Math.cos(p.heading);
+      e.r.group.position.set(p.x + nx * e.side, p.y + 0.45, p.z + nz * e.side);
+      e.r.group.rotation.set(0, -Math.atan2(ahead.z - p.z, ahead.x - p.x), Math.atan2(ahead.y - p.y, 4));
+      e.crank += (Math.min(100, o.v * 10) / 60) * Math.PI * 2 * dt;
+      e.r.pedal(e.crank, (o.v * dt) / 0.34);
+    }
+    for (const [id, e] of others)
+      if (!seen.has(id)) {
+        scene.remove(e.r.group);
+        e.r.group.traverse((x) => (x as THREE.Mesh).geometry?.dispose?.());
+        others.delete(id);
+      }
+  };
 
   // Boucle de rendu
   let active = true;
@@ -271,6 +321,8 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     const rpm = st.cadenceRpm ?? (st.speedMs > 0.5 ? Math.min(100, st.speedMs * 10) : 0);
     crank += (rpm / 60) * Math.PI * 2 * dt;
     rider.pedal(crank, (st.speedMs * dt) / 0.34);
+    if (st.color) rider.setColor(st.color);
+    syncOthers(st.others ?? [], Date.now(), dt);
 
     const back = track.at(shownD - 9);
     const look = track.at(shownD + 12);
@@ -340,12 +392,38 @@ function bannerMaterial(): THREE.Material {
   return new THREE.MeshBasicMaterial({ map: tex });
 }
 
+/** Étiquette du nom au-dessus d'un cycliste. */
+function nameSprite(name: string, color: string): THREE.Sprite {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#0e1821cc';
+  g.beginPath();
+  if (typeof g.roundRect === 'function') g.roundRect(4, 8, 248, 48, 22);
+  else g.rect(4, 8, 248, 48);
+  g.fill();
+  g.fillStyle = color;
+  g.beginPath();
+  g.arc(32, 32, 10, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#ffffff';
+  g.font = 'bold 28px system-ui, sans-serif';
+  g.textBaseline = 'middle';
+  g.fillText(name.slice(0, 14), 52, 33);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+  sp.scale.set(2.4, 0.6, 1);
+  return sp;
+}
+
 /** Cycliste low-poly : vélo, corps, jambes qui pédalent. Axe +x = vers l'avant. */
-function makeRider() {
+function makeRider(jerseyColor: string) {
   const group = new THREE.Group();
   const dark = new THREE.MeshLambertMaterial({ color: '#2b2f3a' });
   const frameMat = new THREE.MeshLambertMaterial({ color: '#4fd1a5' });
-  const jersey = new THREE.MeshLambertMaterial({ color: COLORS.jersey });
+  const jersey = new THREE.MeshLambertMaterial({ color: jerseyColor });
   const skin = new THREE.MeshLambertMaterial({ color: COLORS.skin });
   const wheels: THREE.Mesh[] = [];
   for (const x of [-0.52, 0.52]) {
@@ -412,5 +490,11 @@ function makeRider() {
   });
   pedal(0, 0);
   group.scale.setScalar(1.15);
-  return { group, pedal };
+  let current = jerseyColor;
+  const setColor = (c: string) => {
+    if (c === current) return;
+    current = c;
+    jersey.color.set(c);
+  };
+  return { group, pedal, setColor };
 }

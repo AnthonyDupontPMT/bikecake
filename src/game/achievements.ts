@@ -24,6 +24,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'weigh-in', title: 'La pesée', desc: 'Faire un test FTP en rampe.', xp: 120 },
   { id: 'pb', title: 'Record maison', desc: 'Signer un temps sur un segment chronométré.', xp: 120 },
   { id: 'terroir', title: 'Terroir', desc: 'Importer une route GPX et y rouler 1 km pendant une sortie.', xp: 150 },
+  { id: 'peloton', title: 'Peloton', desc: 'Rouler en ligne avec au moins un autre cycliste.', xp: 120 },
+  { id: 'draft', title: 'Dans la roue', desc: 'Profiter de l’aspiration d’un autre cycliste pendant 10 s.', xp: 100 },
   { id: 'first-slice', title: 'Première part', desc: 'Produire 350 kJ : une part de gâteau brûlée.', xp: 150 },
 ];
 

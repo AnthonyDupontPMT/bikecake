@@ -27,6 +27,8 @@ interface Inputs {
   roadGradePct: number;
   routeActive: boolean;
   route: Route;
+  /** Aspiration : facteur appliqué à la traînée (1 = aucun abri). */
+  cdaFactor?: number;
 }
 
 function loadWeight(): number {
@@ -78,7 +80,7 @@ export function useRide(inp: Inputs) {
       const power = fresh ? i.metrics.powerW ?? 0 : 0;
       const e = eng.current;
       const grade = i.routeActive ? gradeAt(route, e.d) : i.roadGradePct;
-      e.v = stepSpeed(e.v, power, grade, dt, { ...DEFAULT_RIDER, massKg: weightRef.current + BIKE_KG });
+      e.v = stepSpeed(e.v, power, grade, dt, { ...DEFAULT_RIDER, cda: DEFAULT_RIDER.cda * (i.cdaFactor ?? 1), massKg: weightRef.current + BIKE_KG });
       e.d += e.v * dt;
       const hrFresh = i.hrAt !== undefined ? now - i.hrAt < STALE_MS : fresh;
       const r = rec.current;
@@ -105,8 +107,10 @@ export function useRide(inp: Inputs) {
   // Développement seulement (absent de la version en ligne) : place le cycliste à une distance donnée.
   useEffect(() => {
     if (!import.meta.env.DEV) return;
-    (window as unknown as { __bikecakeTeleport?: (d: number) => void }).__bikecakeTeleport = (d: number) => {
+    const w = window as unknown as { __bikecakeTeleport?: (d: number, v?: number) => void };
+    w.__bikecakeTeleport = (d: number, v?: number) => {
       eng.current.d = d;
+      if (v !== undefined) eng.current.v = v;
     };
   }, []);
 

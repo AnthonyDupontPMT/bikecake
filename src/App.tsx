@@ -6,6 +6,10 @@ import { RoutePlot } from './components/RoutePlot';
 import { World3D } from './components/World3D';
 import { useRide } from './hooks/useRide';
 import { useRoutes } from './hooks/useRoutes';
+import { useOnline } from './hooks/useOnline';
+import { OnlineCard } from './components/OnlineCard';
+import { draftFactor } from './online/draft';
+import { extrapolate } from './online/client';
 import { RoutePicker } from './components/RoutePicker';
 import { SegmentTracker, type SegmentResult } from './ride/segments';
 import type { Route } from './ride/route';
@@ -41,7 +45,9 @@ export default function App() {
   const caps = s.trainer?.capabilities;
   const connected = s.trainerState === 'connected';
   const routes = useRoutes();
+  const [cdaFactor, setCdaFactor] = useState(1);
   const ride = useRide({
+    cdaFactor,
     route: routes.selected,
     metrics: s.metrics,
     metricsAt: s.metrics.trainerAt,
@@ -77,6 +83,15 @@ export default function App() {
       else if (r.completed) game.unlock('recipe');
     },
   });
+  const online = useOnline({ routeId: routes.selected.id, distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, powerW: trainerStale ? 0 : m.powerW });
+  const draft = online.session && road.mode === 'route'
+    ? draftFactor(ride.live.distanceM, online.riders.map((r) => ({ id: r.id, name: r.name, d: extrapolate(r, now) })), routeLength(ride.route))
+    : { factor: 1 };
+  useEffect(() => setCdaFactor(draft.factor), [draft.factor]);
+  useDraftQuest(draft.factor < 0.99, () => game.unlock('draft'));
+  useEffect(() => {
+    if (online.status.status === 'online' && online.riders.length > 0) game.unlock('peloton');
+  }, [online.status.status, online.riders.length, game.unlock]);
   const seg = useSegments(routes.selected, ride.live.distanceM, ride.state === 'recording', () => game.unlock('pb'));
   const rideDistance = ride.current ? summarize(ride.current).distanceM : 0;
   useEffect(() => {
@@ -143,6 +158,10 @@ export default function App() {
           onStart={() => ride.start()} onPause={ride.pause} onResume={ride.resume}
           onStop={() => (wo.player ? wo.stop() : rideControls.stop())}
           onDiscard={ride.discard} onRestore={ride.restoreInterrupted} onFinishInterrupted={ride.finishInterrupted} />
+        <OnlineCard profile={online.profile} onProfile={online.setProfile} session={online.session} status={online.status} riders={online.riders}
+          routeId={routes.selected.id} routeName={routes.selected.name} routeShareable={routes.selected.source !== 'gpx'}
+          routeMode={road.mode === 'route'} myDistanceM={ride.live.distanceM} routeLengthM={routeLength(ride.route)}
+          onJoin={online.join} onLeave={online.leave} />
         </div>
 
         <div className="col">
@@ -160,7 +179,9 @@ export default function App() {
           <section className="card world-card">
             <World3D
               route={ride.route}
-              state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm }}
+              state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm,
+                color: online.profile.color,
+                others: online.riders.map((r) => ({ id: r.id, name: r.name, color: r.color, d: r.d, v: r.v, at: r.at })) }}
               hud={{
                 powerW: trainerStale ? undefined : m.powerW,
                 speedKmh: ride.live.speedMs * 3.6,
@@ -169,6 +190,7 @@ export default function App() {
                 gear,
                 heartRateBpm: hrStale ? undefined : m.heartRateBpm,
                 targetW: wo.player?.targetW,
+                draft: draft.leader ? { leader: draft.leader.name, pct: Math.round((1 - draft.factor) * 100) } : null,
                 segment: seg.live && { name: seg.live.segment.name, elapsedS: seg.live.elapsedS, remainingM: seg.live.remainingM, pbS: seg.live.pbS },
               }}
             />
@@ -249,6 +271,22 @@ function useSegments(route: Route, distanceM: number, recording: boolean, onResu
     return () => clearTimeout(t);
   }, [result]);
   return { live: tracker.current.live(Date.now()), result };
+}
+
+/** Débloque « Dans la roue » après 10 s d'aspiration continue. */
+function useDraftQuest(drafting: boolean, unlock: () => void) {
+  const since = useRef<number | null>(null);
+  const cb = useRef(unlock);
+  cb.current = unlock;
+  useEffect(() => {
+    if (!drafting) {
+      since.current = null;
+      return;
+    }
+    since.current ??= Date.now();
+    const t = setInterval(() => since.current !== null && Date.now() - since.current >= 10_000 && cb.current(), 1000);
+    return () => clearInterval(t);
+  }, [drafting]);
 }
 
 function useNow(intervalMs: number) {

@@ -3,8 +3,11 @@
 // Secrets à créer dans Cloudflare (Worker → Settings → Variables and Secrets) :
 //   STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET
 
+export { Room } from './room';
+
 export interface Env {
   ASSETS: { fetch: (req: Request) => Promise<Response> };
+  ROOMS?: CfDurableObjectNamespace;
   STRAVA_CLIENT_ID?: string;
   STRAVA_CLIENT_SECRET?: string;
 }
@@ -41,6 +44,11 @@ async function exchange(env: Env, params: Record<string, string>): Promise<Respo
 
 async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname;
+  const room = path.match(/^\/api\/room\/([a-z0-9-]{3,40})$/);
+  if (room) {
+    if (!env.ROOMS) return json({ error: 'online_unavailable' }, 503);
+    return env.ROOMS.get(env.ROOMS.idFromName(room[1])).fetch(req);
+  }
   if (path === '/api/strava/config' && req.method === 'GET') {
     return json({ enabled: configured(env), clientId: configured(env) ? env.STRAVA_CLIENT_ID : undefined });
   }

@@ -22,6 +22,15 @@ describe('Moteur de ride', () => {
   it('reste à l’arrêt sans puissance sur le plat', () => {
     expect(stepSpeed(0, 0, 0, 0.25)).toBe(0);
   });
+  it('l’aspiration (−30 % de traînée) fait rouler plus vite à puissance égale', () => {
+    let solo = 0;
+    let abri = 0;
+    for (let i = 0; i < 2400; i++) {
+      solo = stepSpeed(solo, 200, 0, 0.25);
+      abri = stepSpeed(abri, 200, 0, 0.25, { ...DEFAULT_RIDER, cda: DEFAULT_RIDER.cda * 0.7 });
+    }
+    expect(abri * 3.6).toBeGreaterThan(solo * 3.6 + 3); // ≈ +4 km/h
+  });
   it('un cycliste plus lourd monte moins vite', () => {
     let light = 0;
     let heavy = 0;

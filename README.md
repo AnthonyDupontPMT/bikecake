@@ -61,6 +61,8 @@ npm install
 npm run dev        # http://localhost:5173 (Chrome ou Edge sur l'ordinateur)
 npm test           # tests unitaires + faux D100 en mémoire
 npm run e2e        # (avec npm run dev lancé) navigateur + faux D100, dont un faux Bluefy
+npm run dev:worker # Worker local (Strava, salles en ligne) ; npm run dev le relaie sur /api
+npm run e2e:online # (avec dev et dev:worker lancés) deux cyclistes en ligne
 npm run build      # version statique dans dist/
 ```
 
@@ -105,7 +107,8 @@ src/world/      Monde 3D : tracé, relief, scène three.js
 src/workout/    Entraînements : modèle, lecteur, import .zwo, test FTP
 src/ride/       Sortie : vitesses, parcours, GPX, segments, enregistreur, FIT, Strava (côté app)
 src/hooks/      useSensors (appareils), useRide (moteur de ride + enregistrement)
-worker/         Worker Cloudflare : sert l'app et relaie Strava (le secret reste côté serveur)
+worker/         Worker Cloudflare : sert l'app, relaie Strava (secret côté serveur), salles en ligne
+src/online/     Client en ligne (WebSocket) et aspiration
 src/components/ Interface (tuiles, graphique, consigne, diagnostic)
 src/test/       Faux trainer FTMS pour les tests
 e2e/            Test navigateur avec un faux D100 (Playwright)
@@ -146,6 +149,23 @@ e2e/            Test navigateur avec un faux D100 (Playwright)
   Chrono en direct dans le tableau de bord 3D, temps au dixième, **records personnels** gardés.
 - Quêtes : Record maison, Terroir.
 
-## Suite (phase 6)
+## Phase 6 : en ligne
 
-En ligne : comptes, serveur temps réel, autres cyclistes visibles sur le parcours, sorties de groupe, aspiration.
+- **Sans compte ni mot de passe** : un nom et une couleur de maillot, gardés dans le navigateur
+  (un identifiant aléatoire par appareil). Suffisant entre amis ; rien de personnel n'est envoyé.
+- **Route ouverte** : tous ceux qui roulent en ligne sur la même route d'origine se voient.
+- **Sortie de groupe** : un code de 5 caractères et un lien d'invitation `?groupe=CODE` ; le groupe roule
+  sur la route de celui qui l'a créé (un autre parcours est refusé avec un message clair).
+- Les autres apparaissent **en 3D** (maillot à leur couleur, nom au-dessus) et dans la liste, avec l'écart.
+- **Aspiration** : dans la roue d'un autre (1 à 12 m derrière), jusqu'à −30 % de résistance de l'air ;
+  indiqué dans le tableau de bord. Quêtes : Peloton, Dans la roue.
+- **Serveur** : un Durable Object Cloudflare (« salle ») par route ouverte ou par groupe, WebSockets en
+  mode hibernation ; inclus dans l'offre gratuite de Workers. 50 cyclistes au plus par salle, messages
+  vérifiés et bornés, positions 2 fois par seconde. Les routes GPX restent sur l'appareil (pas en ligne).
+- Limite assumée (voir le plan) : chaque appareil calcule sa propre vitesse ; parfait entre amis, pas
+  pour des courses ouvertes au public.
+
+## Suite (phase 7)
+
+Courses : événements programmés, départs, catégories par W/kg, ligne d'arrivée, écarts en direct, résultats,
+cyclistes virtuels pour courir seul.

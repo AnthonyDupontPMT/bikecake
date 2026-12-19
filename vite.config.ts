@@ -9,5 +9,7 @@ export default defineConfig(({ mode }) => ({
   // Chemins relatifs : l'app marche aussi servie depuis un sous-dossier.
   base: './',
   plugins: [react(), ...(mode === 'lan' ? [basicSsl()] : [])],
+  // En développement, /api (Strava, sorties en ligne) va au Worker local : `npm run dev:worker`.
+  server: { proxy: { '/api': { target: 'http://127.0.0.1:8787', ws: true, changeOrigin: true } } },
   test: { environment: 'node' },
 }));
