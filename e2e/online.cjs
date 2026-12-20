@@ -1,6 +1,6 @@
 // Phase 6 de bout en bout : deux iPad (faux D100) roulent ensemble via le vrai Worker et sa salle
 // Durable Object en local. Lancer `npm run dev:worker` et `npm run dev`, puis `node e2e/online.cjs [dossier]`.
-const { nav, waitConnected } = require('./nav.cjs');
+const { nav, waitConnected, passLoading } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 
@@ -70,16 +70,19 @@ async function rider(b, name, color, url = URL0) {
     await B.locator('.world').screenshot({ path: `${process.argv[2]}/online-B.png` });
   }
 
-  // Un troisième sur une autre route ne peut pas rejoindre ce groupe
+  // Un troisième parti d'une autre route : le salon roule sur la route de son créateur, il la prend et rejoint
   const C = await rider(b, 'Max', '#6cb8ff');
   await nav(C, 'Routes');
-  await C.locator('.routes li', { hasText: 'Col du Belvédère' }).getByRole('button', { name: 'Choisir' }).click();
+  await C.locator('.routes li', { hasText: 'Col du Belvédère' }).getByRole('button', { name: /Partir d’ici/ }).click();
+  await passLoading(C);
   await nav(C, 'En ligne');
+  check(/Col du Belvédère/.test(await C.locator('.screen[aria-label="Balade"] .mode-head').innerText()), 'C : parti du Col du Belvédère');
   await C.locator('input[aria-label="Code de groupe"]').fill(code);
   await C.getByRole('button', { name: 'Rejoindre' }).click();
-  await C.waitForTimeout(2000);
-  check(/autre route \(fraisier\)/.test(await C.locator('.online').innerText()), 'autre route : refus clair (« roule sur une autre route »)');
-  check(!/Max/.test(await A.locator('.riders').innerText()), 'le refusé n’apparaît pas chez les autres');
+  await C.waitForTimeout(3000);
+  check(/Boucle des Collines/.test(await C.locator('.screen[aria-label="Balade"] .mode-head').innerText()) && /Anthony/.test(await C.locator('.riders').innerText()), 'autre route : C prend la route du salon (Boucle des Collines) et le rejoint');
+  check(/Max/.test(await A.locator('.riders').innerText()), 'C apparaît chez les autres');
+  await C.getByRole('button', { name: 'Quitter' }).click();
 
   // Départ de A : B le voit partir
   await A.getByRole('button', { name: 'Quitter' }).click();
@@ -90,10 +93,13 @@ async function rider(b, name, color, url = URL0) {
   await B.getByRole('button', { name: 'Quitter' }).click();
   await nav(A, 'Monde libre');
   await nav(B, 'Monde libre');
-  await A.getByRole('button', { name: /Rejoindre le monde libre sur/ }).click();
-  await B.getByRole('button', { name: /Rejoindre le monde libre sur/ }).click();
   await B.waitForTimeout(2500);
-  check(/Anthony/.test(await B.locator('.riders').innerText()), 'monde libre : on se retrouve sans code');
+  check(/Anthony/.test(await B.locator('.riders').innerText()), 'monde libre : en choisissant la même route, on se retrouve sans code');
+  check(await B.locator('.screen[aria-label="Entraînement"] .wo-list').isVisible(), 'monde libre : les séances sont proposées comme en solo');
+  // Une balade dans le monde libre : choisir la route lance la sortie avec les autres
+  await nav(B, 'Accueil');
+  await B.locator('.screen[aria-label="Accueil"] .mode-grid').getByRole('button', { name: 'Monde libre', exact: true }).click();
+  await B.getByRole('button', { name: 'Y retourner' }).click().catch(() => {});
 
   const errs = [...A.errors, ...B.errors, ...C.errors];
   check(errs.length === 0, `aucune erreur JavaScript ${errs.join(' ')}`);

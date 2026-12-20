@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeHuman, type HumanTemplate, type HumanTargets } from './human3d';
+import type { LookModel } from '../look';
 
 export interface RiderOptions {
   /** « high » : matériaux physiques, ombres, plus de facettes. */
@@ -18,7 +19,14 @@ export interface RiderOptions {
   skin?: string;
   /** Qualité Photo : un vrai corps humain posé sur le vélo à la place du cycliste dessiné. */
   human?: HumanTemplate;
+  /** Modèles (Garage) : vélo, roues, casque, lunettes. Les changer demande de reconstruire le cycliste. */
+  model?: LookModel;
+  shorts?: string;
+  socks?: string;
 }
+
+/** Épaisseur des tubes du cadre selon le modèle de vélo. */
+const FRAME_R: Record<LookModel['bike'], number> = { route: 1, aero: 1.55, gravel: 1.15, retro: 0.62 };
 
 export interface Rider3D {
   group: THREE.Group;
@@ -26,7 +34,7 @@ export interface Rider3D {
   pose(angle: number, wheelTurn: number, effort: number): void;
   setColor(jersey: string): void;
   /** Apparence (Garage) : cadre, casque, teint. */
-  setLook(l: { frame: string; helmet: string; skin: string }): void;
+  setLook(l: { frame: string; helmet: string; skin: string; shorts?: string; socks?: string }): void;
   /** Masque la tête (vue à la première personne). */
   setHeadVisible(v: boolean): void;
   /** Position de la tête dans le repère du cycliste. */
@@ -120,10 +128,15 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
     : mat(opts.frame ?? '#4fd1a5', 0.32, 0.35);
   const blackM = mat('#1d2027', 0.55);
   const tyreM = mat('#17181c', 0.9);
-  const rimM = mat('#22252d', 0.3, 0.4);
+  const bike = opts.model?.bike ?? 'route';
+  const wheelsModel = opts.model?.wheels ?? 'deep';
+  const fr = FRAME_R[bike];
+  // Jantes : carbone foncé, ou chromées sur le vélo rétro
+  const rimM = bike === 'retro' ? mat('#c9ced6', 0.25, 0.95) : mat('#22252d', 0.3, 0.4);
   const metalM = mat('#b9bec7', 0.3, 0.9);
   const jerseyM = mat(opts.jersey, 0.8);
-  const shortsM = mat('#1b1d24', 0.75);
+  const shortsM = mat(opts.shorts ?? '#1b1d24', 0.75);
+  const socksM = mat(opts.socks ?? '#f4f1ea', 0.8);
   const skinM = mat(opts.skin ?? '#c98d68', 0.65);
   const whiteM = mat('#f4f1ea', 0.6);
   const helmetM = mat(opts.helmet ?? '#fff4e2', 0.35, 0.1);
@@ -157,24 +170,35 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
 
   // ——— Vélo ———
   const wheels: THREE.Group[] = [];
+  // Pneus : larges en gravel (flanc beige), fins sur le rétro
+  const tyreR = bike === 'gravel' ? 0.022 : bike === 'retro' ? 0.0105 : 0.0125;
+  const sideM = bike === 'gravel' ? mat('#b48a5a', 0.85) : null;
   for (const axle of [REAR, FRONT]) {
     const w = new THREE.Group();
     w.position.set(axle.x, axle.y, 0);
-    add(new THREE.TorusGeometry(WHEEL_R - 0.012, 0.0125, hi ? 8 : 5, hi ? 48 : 24), tyreM, w);
-    // Jante haute (carbone) : un anneau plat de chaque côté
-    const rim = new THREE.RingGeometry(WHEEL_R - 0.07, WHEEL_R - 0.02, hi ? 48 : 24);
+    add(new THREE.TorusGeometry(WHEEL_R - tyreR, tyreR, hi ? 8 : 5, hi ? 48 : 24), tyreM, w);
+    if (sideM) for (const z of [-1, 1]) {
+      const side = add(new THREE.RingGeometry(WHEEL_R - tyreR * 1.9, WHEEL_R - tyreR * 1.1, hi ? 48 : 24), sideM, w);
+      side.position.z = z * tyreR * 0.75;
+      if (z < 0) side.rotation.y = Math.PI;
+    }
+    // Jante : basse (classique), haute (carbone), ou roue arrière pleine (lenticulaire)
+    const full = wheelsModel === 'disc' && axle === REAR;
+    const depth = full ? WHEEL_R - 0.03 : wheelsModel === 'classic' || (bike === 'retro' && wheelsModel !== 'disc') ? 0.03 : 0.07;
+    const rimIn = WHEEL_R - tyreR - depth;
+    const rim = full ? new THREE.CircleGeometry(WHEEL_R - tyreR * 1.6, hi ? 48 : 24) : new THREE.RingGeometry(rimIn, WHEEL_R - tyreR * 1.6, hi ? 48 : 24);
     for (const z of [-0.011, 0.011]) {
       const r = add(rim, rimM, w);
-      r.position.z = z;
+      r.position.z = full ? z * 1.6 : z;
       if (z < 0) r.rotation.y = Math.PI;
     }
-    if (hi) {
+    if (hi && !full) {
       // Rayons : 20 segments fins, un seul appel de dessin
       const pts: number[] = [];
       for (let i = 0; i < 20; i++) {
         const a = (i / 20) * Math.PI * 2;
         const z = i % 2 ? 0.02 : -0.02;
-        pts.push(0, 0, z, Math.cos(a) * (WHEEL_R - 0.07), Math.sin(a) * (WHEEL_R - 0.07), 0);
+        pts.push(0, 0, z, Math.cos(a) * rimIn, Math.sin(a) * rimIn, 0);
       }
       const sg = new THREE.BufferGeometry();
       sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -189,15 +213,21 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
     wheels.push(w);
   }
   // Cadre
+  // Cadre (épaisseur selon le modèle ; l'aéro a des tubes aplatis sur les côtés)
+  const ft = (a: THREE.Vector3, b: THREE.Vector3, r: number, r2 = r) => {
+    const m = tube(a, b, r * fr, frameM, r2 * fr);
+    if (bike === 'aero') m.scale.z = 0.55;
+    return m;
+  };
   for (const z of [-0.055, 0.055]) {
-    tube(V(BB, z * 0.6), V(REAR, z), 0.011, frameM); // bases
-    tube(V(SEAT_TOP, z * 0.3), V(REAR, z), 0.01, frameM); // haubans
+    ft(V(BB, z * 0.6), V(REAR, z), 0.011); // bases
+    ft(V(SEAT_TOP, z * 0.3), V(REAR, z), 0.01); // haubans
   }
-  tube(V(BB), V(SEAT_TOP), 0.017, frameM); // tube de selle
-  tube(V(SEAT_TOP), V(HEAD_TOP), 0.017, frameM, 0.019); // tube horizontal
-  tube(V(BB), V(HEAD_BOTTOM), 0.024, frameM, 0.021); // tube oblique
-  tube(V(HEAD_BOTTOM), V(HEAD_TOP), 0.022, frameM); // douille
-  for (const z of [-0.05, 0.05]) tube(V(HEAD_BOTTOM, z * 0.4), V(FRONT, z), 0.012, frameM, 0.016); // fourche
+  ft(V(BB), V(SEAT_TOP), 0.017); // tube de selle
+  ft(V(SEAT_TOP), V(HEAD_TOP), 0.017, 0.019); // tube horizontal
+  ft(V(BB), V(HEAD_BOTTOM), 0.024, 0.021); // tube oblique
+  ft(V(HEAD_BOTTOM), V(HEAD_TOP), 0.022); // douille
+  for (const z of [-0.05, 0.05]) ft(V(HEAD_BOTTOM, z * 0.4), V(FRONT, z), 0.012, 0.016); // fourche
   // Selle, tige, potence, cintre
   tube(V(SEAT_TOP), V(SADDLE).add(new THREE.Vector3(0, -0.04, 0)), 0.013, blackM);
   const saddle = add(new THREE.CapsuleGeometry(0.045, 0.2, 4, seg), blackM);
@@ -354,12 +384,15 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
   const skull = add(new THREE.SphereGeometry(0.1, seg, seg), skinM, head);
   skull.scale.set(1.12, 1.05, 0.92);
   const helmet = add(new THREE.SphereGeometry(0.118, seg, seg / 2, 0, Math.PI * 2, 0, Math.PI * 0.55), helmetM, head);
-  helmet.scale.set(1.45, 1.0, 1.02);
-  helmet.position.set(-0.03, 0.02, 0);
-  helmet.rotation.z = 0.25;
-  const glasses = add(new THREE.CapsuleGeometry(0.014, 0.15, 2, seg), lensM, head);
-  glasses.rotation.x = Math.PI / 2;
-  glasses.position.set(0.1, 0.01, 0);
+  const aeroHelmet = opts.model?.helmetModel === 'aero';
+  helmet.scale.set(aeroHelmet ? 1.95 : 1.45, aeroHelmet ? 0.95 : 1.0, aeroHelmet ? 0.98 : 1.02);
+  helmet.position.set(aeroHelmet ? -0.07 : -0.03, 0.02, 0);
+  helmet.rotation.z = aeroHelmet ? 0.12 : 0.25;
+  if (opts.model?.glasses !== false) {
+    const glasses = add(new THREE.CapsuleGeometry(0.014, 0.15, 2, seg), lensM, head);
+    glasses.rotation.x = Math.PI / 2;
+    glasses.position.set(0.1, 0.01, 0);
+  }
   // Bras, jambes : tubes recalculés à chaque image
   const limb = (r1: number, r2: number, m: THREE.Material, parent: THREE.Object3D = group) => {
     const mesh = add(unitTube(r1, r2), m, parent);
@@ -371,7 +404,7 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
   const thighs = [0, 1].map(() => limb(0.078, 0.058, shortsM));
   const knees = [0, 1].map(() => add(new THREE.SphereGeometry(0.052, seg, seg / 2), skinM));
   const shins = [0, 1].map(() => limb(0.05, 0.034, skinM));
-  const socks = [0, 1].map(() => limb(0.036, 0.034, whiteM));
+  const socks = [0, 1].map(() => limb(0.036, 0.034, socksM));
   const shoes = [0, 1].map(() => add(new THREE.BoxGeometry(0.25, 0.06, 0.08).translate(0.06, 0, 0), whiteM));
 
   // Pièces fixes fusionnées par matériau : ~40 appels de dessin de moins par cycliste (iPhone)
@@ -380,7 +413,7 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
 
   const eye = new THREE.Vector3(headC.x + 0.08, headC.y + 0.02, 0);
   // Photo : vrai corps ; le cycliste dessiné reste construit mais caché (même cinématique de vélo)
-  const human = opts.human ? makeHuman(opts.human, { jersey: opts.jersey, shadows: hi, helmet: opts.helmet, skin: opts.skin }) : null;
+  const human = opts.human ? makeHuman(opts.human, { jersey: opts.jersey, shadows: hi, helmet: opts.helmet, skin: opts.skin, helmetModel: opts.model?.helmetModel, glasses: opts.model?.glasses, shorts: opts.shorts, socks: opts.socks }) : null;
   const ht: HumanTargets | null = human
     ? { saddle: new THREE.Vector3(SADDLE.x + 0.01, SADDLE.y + 0.075, 0), ankles: [new THREE.Vector3(), new THREE.Vector3()], toes: [new THREE.Vector3(), new THREE.Vector3()], hoods: [new THREE.Vector3(HOOD.x - 0.01, HOOD.y + 0.03, HOOD.z), new THREE.Vector3(HOOD.x - 0.01, HOOD.y + 0.03, -HOOD.z)], rock: 0 }
     : null;
@@ -451,7 +484,7 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
   pose(0, 0, 0);
 
   let current = opts.jersey;
-  let lookKey = { frame: '', helmet: '', skin: '' };
+  let lookKey = '';
   return {
     group,
     pose,
@@ -463,11 +496,14 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
       human?.setColor(c);
     },
     setLook(l) {
-      if (l.frame === lookKey.frame && l.helmet === lookKey.helmet && l.skin === lookKey.skin) return;
-      lookKey = { ...l };
+      const key = `${l.frame}${l.helmet}${l.skin}${l.shorts}${l.socks}`;
+      if (key === lookKey) return;
+      lookKey = key;
       (frameM as THREE.MeshStandardMaterial).color.set(l.frame);
       (helmetM as THREE.MeshStandardMaterial).color.set(l.helmet);
       (skinM as THREE.MeshStandardMaterial).color.set(l.skin);
+      if (l.shorts) (shortsM as THREE.MeshStandardMaterial).color.set(l.shorts);
+      if (l.socks) (socksM as THREE.MeshStandardMaterial).color.set(l.socks);
       human?.setLook(l);
     },
     setHeadVisible(v: boolean) {

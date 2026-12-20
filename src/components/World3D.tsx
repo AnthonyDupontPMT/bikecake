@@ -35,6 +35,8 @@ interface Hud {
   segment?: { name: string; elapsedS: number; remainingM: number; pbS?: number } | null;
   draft?: { leader: string; pct: number } | null;
   race?: { countdown?: number; position?: number; of: number; remainingKm: number } | null;
+  /** Annonce du moment : dernier tour, dernier kilomètre, sprint… */
+  alert?: string | null;
 }
 
 interface Props {
@@ -184,6 +186,7 @@ export function World3D({ route, state, hud, quality, initialView }: Props) {
           {hud.heartRateBpm ? <span className="hud-opt"><b className="num">{hud.heartRateBpm}</b> bpm</span> : null}
           {hud.gear ? <span className="hud-opt">vitesse <b className="num">{hud.gear}</b></span> : null}
         </div>
+        {hud.alert && <div key={hud.alert} className="hud-alert" role="status">{hud.alert}</div>}
         {hud.race && (
           <div className="hud-row hud-race">
             {hud.race.countdown !== undefined

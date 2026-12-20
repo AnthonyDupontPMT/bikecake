@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Route } from '../ride/route';
 import { Track, noise2, rng, terrainHeight } from './track';
 import { loadDem } from './dem';
+import { DEFAULT_LOOK, modelKey, type Look } from '../look';
 import { makeRider3D, type Rider3D } from './rider3d';
 import { cameraShot, cinemaShot, type CameraView } from './cameras';
 import { asphaltTexture, grassTexture, gravelTexture } from './textures';
@@ -51,7 +52,7 @@ export interface WorldState {
   /** Repères visibles par soi seul : arches virtuelles (bloc suivant, km de course, arrivée, segment). */
   markers?: Marker3D[];
   /** Apparence du cycliste local (Garage). */
-  look?: { frame: string; helmet: string; skin: string };
+  look?: Look;
 }
 
 export interface World {
@@ -456,8 +457,17 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   // Cycliste
   const quality = low ? 'low' : 'high';
   const human = (await humanP) ?? undefined;
-  const rider = makeRider3D({ quality, jersey: COLORS.jersey, human });
+  let rider = makeRider3D({ quality, jersey: COLORS.jersey, human });
   scene.add(rider.group);
+  // Garage : un autre modèle (vélo, roues, casque, lunettes) → on reconstruit son cycliste
+  let riderModel = modelKey(DEFAULT_LOOK);
+  const rebuildRider = (l: Look) => {
+    scene.remove(rider.group);
+    rider.dispose();
+    rider = makeRider3D({ quality, jersey: COLORS.jersey, human, model: l, shorts: l.shorts, socks: l.socks, frame: l.frame, helmet: l.helmet, skin: l.skin });
+    scene.add(rider.group);
+    riderModel = modelKey(l);
+  };
 
   // Autres cyclistes (en ligne) : créés et retirés au fil des arrivées et départs.
   const others = new Map<string, { r: Rider3D; label: THREE.Sprite; crank: number; shown: number; side: number }>();
@@ -685,6 +695,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     const effort = Math.min(1, Math.max(0, (st.powerW ?? 150) / Math.max(100, st.ftpW ?? 220) - 0.4));
     rider.pose(crank, (st.speedMs * dt) / 0.335, effort);
     if (st.color) rider.setColor(st.color);
+    if (st.look && modelKey(st.look) !== riderModel) rebuildRider(st.look);
     if (st.look) rider.setLook(st.look);
 
     // Caméra

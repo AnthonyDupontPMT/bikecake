@@ -11,10 +11,12 @@ interface Props {
   onSelect: (id: string) => void;
   onImport: (f: File) => Promise<Route>;
   onRemove: (id: string) => void;
+  /** Bouton sur chaque route (lancement d'une sortie) ; sans lui : « Choisir » et la route choisie marquée. */
+  pickLabel?: string;
 }
 
 /** Petit plan de la route (vue de dessus) et son profil. */
-function MiniMap({ route }: { route: Route }) {
+export function MiniMap({ route }: { route: Route }) {
   const { path, prof } = useMemo(() => {
     const t = new Track(route, 600);
     const pts = t.samples(200);
@@ -43,7 +45,7 @@ function MiniMap({ route }: { route: Route }) {
 }
 
 /** Choix du parcours, import GPX, segments et records. */
-export function RoutePicker({ routes, selectedId, locked, onSelect, onImport, onRemove }: Props) {
+export function RoutePicker({ routes, selectedId, locked, onSelect, onImport, onRemove, pickLabel }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
@@ -85,7 +87,9 @@ export function RoutePicker({ routes, selectedId, locked, onSelect, onImport, on
                 );
               })}
               <div className="row">
-                {r.id === selectedId ? (
+                {pickLabel ? (
+                  <button className="btn small primary" disabled={locked} onClick={() => onSelect(r.id)} aria-label={`${pickLabel} : ${r.name}`}>{pickLabel}</button>
+                ) : r.id === selectedId ? (
                   <span className="chip chip-ok">Choisie</span>
                 ) : (
                   <button className="btn small primary" disabled={locked} onClick={() => onSelect(r.id)}>Choisir</button>

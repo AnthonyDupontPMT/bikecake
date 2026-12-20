@@ -39,12 +39,12 @@ const km = async (p) => parseFloat((await p.locator('.hud-row').first().innerTex
   await nav(B, 'Rouler');
   await B.getByRole('tab', { name: 'ERG' }).click();
   await B.waitForTimeout(3000);
-  await nav(B, 'En ligne');
+  check(/Salon · 2 cyclistes/i.test(await B.locator('.screen[aria-label="Rouler"] .salon').innerText()), 'B roule : le salon reste affiché à côté de la route');
 
   await A.getByRole('button', { name: 'Partir ensemble dans 15 s' }).click();
   await A.waitForTimeout(1500);
   check(/Départ dans \d+ s/.test(await B.locator('.salon').innerText().catch(() => '')) || /Départ dans/.test(await B.locator('.hud').innerText()), 'B : le départ annoncé par A s’affiche');
-  check((await A.locator('.nav-item.active').innerText()).includes('Rouler') && (await B.locator('.nav-item.active').innerText()).includes('Rouler'), 'tout le monde est amené sur Rouler');
+  check((await A.locator('.nav-item.active').innerText()).includes('En selle') && (await B.locator('.nav-item.active').innerText()).includes('En selle'), 'tout le monde est amené sur Rouler (« En selle »)');
   check(await B.getByRole('tab', { name: 'Parcours' }).getAttribute('aria-selected') === 'true', 'B repasse en Parcours (la route du groupe)');
   check(/Départ dans \d+ s/.test(await A.locator('.hud').innerText()), 'compte à rebours sur la 3D');
   await A.waitForTimeout(4000);

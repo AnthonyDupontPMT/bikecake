@@ -1,6 +1,6 @@
 // Phase 2 de bout en bout : parcours, sortie enregistrée, fichier FIT, Strava (simulé), reprise après plantage.
 // Lancer `npm run dev` puis `node e2e/ride.cjs [dossier-captures]`.
-const { nav, waitConnected } = require('./nav.cjs');
+const { nav, waitConnected, endRide } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 
@@ -53,12 +53,12 @@ async function decodeFit(bytes) {
   check((await lastSim()) === 1, 'Parcours : les vitesses s’ajoutent à la pente du profil');
   await p.getByRole('button', { name: 'Vitesse plus facile' }).tap();
 
-  // Sortie
-  await p.getByRole('button', { name: 'Démarrer la sortie' }).click();
+  // Sortie : une balade lancée depuis l'accueil enregistre dès le départ
+  check(/Enregistrement/.test(await p.locator('.ride').innerText()), 'balade lancée : l’enregistrement démarre tout seul');
   await p.waitForTimeout(12_000);
   const speed = parseFloat((await p.locator('.metrics').innerText()).match(/([\d.]+)\s*km\/h/)[1]);
   check(speed > 15 && speed < 40, `vitesse virtuelle plausible à 170 W (${speed} km/h)`);
-  check(/0:1\d/.test(await p.locator('.ride').innerText()), 'chrono de la sortie qui tourne');
+  check(/0:[1-2]\d/.test(await p.locator('.ride').innerText()), 'chrono de la sortie qui tourne');
   // Rechargement en pleine sortie : la sauvegarde anti-plantage doit la retrouver
   await p.reload();
   await p.waitForTimeout(1000);
@@ -68,9 +68,13 @@ async function decodeFit(bytes) {
   await p.getByRole('button', { name: 'Reprendre' }).first().click();
   await p.waitForTimeout(500);
   check(/En pause/.test(await p.locator('.ride').innerText()), 'sortie reprise, en pause');
-  await p.getByRole('button', { name: 'Reprendre' }).click();
+  await p.locator('.ride').getByRole('button', { name: 'Reprendre' }).click();
   await p.waitForTimeout(4000);
-  await p.getByRole('button', { name: 'Terminer' }).click();
+  await endRide(p, { keepFinish: true });
+  const fin = await p.locator('.finish').innerText().catch(() => '');
+  check(/XP/.test(fin) && /km/.test(fin), 'écran de fin : bilan et XP gagnée');
+  check(/Première sortie/.test(fin), 'écran de fin : la quête « Première sortie » apparaît');
+  await p.locator('.finish').getByRole('button', { name: 'Voir mes sorties' }).click();
   await p.waitForTimeout(500);
   const summary = await p.locator('.summary').innerText();
   check(/Bravo/.test(summary) && /kJ/.test(summary), 'bilan de fin de sortie affiché');

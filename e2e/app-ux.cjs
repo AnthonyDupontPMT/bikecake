@@ -2,7 +2,9 @@
 // pas de débordement, écrans qui s'enchaînent tout seuls. Lancer `npm run dev` puis `node e2e/app-ux.cjs`.
 const { chromium, devices } = require('playwright');
 const { fake } = require('./bluefy-quirks.cjs');
-const { nav } = require('./nav.cjs');
+const { nav, endRide, passLoading } = require('./nav.cjs');
+// Écran attendu après chaque étape de navigation (voir e2e/nav.cjs)
+const SHOWN = { Balade: 'Départ', 'Monde libre': 'Entraînement', 'Salon privé': 'Balade' };
 
 const URL0 = process.env.URL ?? 'http://localhost:5173/';
 const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [app] ${label}`); if (!cond) process.exitCode = 1; };
@@ -29,7 +31,7 @@ const FORMATS = [
     const boxes = await Promise.all((await items.all()).map((i) => i.boundingBox()));
     const navBox = await p.locator('.navbar').boundingBox();
     const placed = where === 'haut' ? navBox.y < 140 && navBox.width >= vp.width - 1 : navBox.x === 0 && navBox.height >= vp.height - 1;
-    check(boxes.length === 4 && placed, `${name} : menu en ${where === 'haut' ? 'onglets en haut (pas de barre en bas)' : 'rail à gauche'}, 4 entrées`);
+    check(boxes.length === 3 && placed, `${name} : menu en ${where === 'haut' ? 'onglets en haut (pas de barre en bas)' : 'rail à gauche'}, 3 entrées (pas de « Rouler » : on y arrive en lançant une sortie)`);
     check(await p.locator('.screen[aria-label="Accueil"]').isVisible() && (await p.locator('.screen[aria-label="Accueil"] .mode-tile').count()) === 3, `${name} : l’app s’ouvre sur l’accueil : Solo, Monde libre, Salon privé`);
     check(boxes.every((bx) => bx.height >= 44 && bx.width >= 44), `${name} : cibles tactiles ≥ 44 px (${Math.round(Math.min(...boxes.map((x) => x.height)))} px)`);
 
@@ -39,7 +41,7 @@ const FORMATS = [
       await nav(p, sc);
       const w = await p.evaluate(() => document.documentElement.scrollWidth);
       if (w > vp.width + 1) overflow.push(`${sc} ${w}px`);
-      check(await p.locator(`.screen[aria-label="${sc}"]`).isVisible(), `${name} : écran « ${sc} » affiché`);
+      check(await p.locator(`.screen[aria-label="${SHOWN[sc] ?? sc}"]`).isVisible(), `${name} : écran « ${SHOWN[sc] ?? sc} » affiché (${sc})`);
     }
     check(overflow.length === 0, `${name} : aucun débordement horizontal ${overflow.join(', ')}`);
     if (name === 'ordinateur') {
@@ -68,12 +70,18 @@ const FORMATS = [
     // Enchaînements automatiques : séance → Rouler ; fin de sortie → Moi
     await nav(p, 'Séances');
     await p.locator('.wo-list li', { hasText: 'Récupération active' }).getByRole('button', { name: 'Lancer' }).click();
+    const wl = await p.locator('.world-loading').boundingBox().catch(() => null);
+    check(wl && wl.width <= vp.width + 1, `${name} : écran de chargement du monde à la taille de l’écran`);
+    await passLoading(p);
     await p.waitForTimeout(800);
-    check((await p.locator('.nav-item.active').innerText()).includes('Rouler') && await p.locator('.workout.playing').isVisible(), `${name} : lancer une séance amène sur Rouler, séance visible`);
+    check((await p.locator('.nav-item.active').innerText()).includes('En selle') && await p.locator('.workout.playing').isVisible(), `${name} : lancer une séance amène sur Rouler (« En selle »), séance visible`);
     await p.waitForTimeout(13_000); // une sortie est enregistrée à partir de 10 s
-    await p.locator('.ride').getByRole('button', { name: 'Terminer' }).click();
-    await p.waitForTimeout(800);
-    check((await p.locator('.nav-item.active').innerText()).includes('Profil') && await p.locator('.rides .summary').isVisible(), `${name} : fin de sortie → écran Profil avec le bilan`);
+    await endRide(p, { keepFinish: true });
+    const fb = await p.locator('.finish').boundingBox().catch(() => null);
+    check(fb && fb.width <= vp.width + 1 && /XP/.test(await p.locator('.finish').innerText()), `${name} : fin de sortie → écran de fin (XP) à la taille de l’écran`);
+    await p.locator('.finish').getByRole('button', { name: 'Voir mes sorties' }).click();
+    await p.waitForTimeout(500);
+    check((await p.locator('.nav-item.active').innerText()).includes('Profil') && await p.locator('.rides .summary').isVisible(), `${name} : « Voir mes sorties » → Profil avec le bilan`);
     check(errors.length === 0, `${name} : aucune erreur JavaScript ${errors.join(' ')}`);
     await ctx.close();
   }

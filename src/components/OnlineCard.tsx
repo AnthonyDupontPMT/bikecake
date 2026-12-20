@@ -23,7 +23,10 @@ interface Props {
   /** Salon : départ groupé annoncé (heure locale) et par qui. */
   groupStart: { startAt: number; by: string } | null;
   now: number;
-  onStartTogether: () => void;
+  /** Salon, en balade : départ groupé (absent pour une séance ou une course, qui ont leur propre départ). */
+  onStartTogether?: () => void;
+  /** Rouler tout de suite, sans attendre un départ groupé. */
+  onRideNow?: () => void;
   /** Monde libre (route ouverte à tous) ou salon privé (code). */
   variant: 'world' | 'private';
 }
@@ -129,10 +132,10 @@ export function OnlineCard(p: Props) {
                   Départ dans <b className="num">{Math.ceil((p.groupStart.startAt - p.now) / 1000)}</b> s
                   <span className="muted small"> · lancé par {p.groupStart.by}</span>
                 </div>
-              ) : (
+              ) : p.onStartTogether ? (
                 <button className="btn primary big" onClick={p.onStartTogether}>Partir ensemble dans 15 s</button>
-              )}
-              <p className="muted small">Tout le monde est remis sur la ligne de départ ; l’enregistrement démarre au même moment pour tous.</p>
+              ) : null}
+              {p.onStartTogether && <p className="muted small">Tout le monde est remis sur la ligne de départ ; l’enregistrement démarre au même moment pour tous.</p>}
             </div>
           )}
           <ul className="riders">
@@ -146,7 +149,10 @@ export function OnlineCard(p: Props) {
             ))}
             {list.length === 0 && p.status.status === 'online' && <li className="muted small">Personne d’autre pour l’instant. Partagez le lien !</li>}
           </ul>
-          <button className="btn small ghost" onClick={p.onLeave}>Quitter</button>
+          <div className="row">
+            {p.onRideNow && p.status.status === 'online' && <button className={`btn ${p.session.kind === 'route' ? 'primary big' : 'ghost'}`} onClick={p.onRideNow}>{p.session.kind === 'route' ? 'Rouler avec eux' : 'Rouler sans attendre'}</button>}
+            <button className="btn small ghost" onClick={p.onLeave}>Quitter</button>
+          </div>
         </>
       )}
     </section>

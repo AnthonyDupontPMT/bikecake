@@ -1,6 +1,6 @@
 // Phase 8 de bout en bout : accueil, réglages, sauvegarde, reprise d'une séance après plantage,
 // installation (PWA) et ouverture hors ligne. Lancer `npm run dev` (et `npm run build && npx vite preview --port 4173`).
-const { nav, waitConnected } = require('./nav.cjs');
+const { nav, waitConnected, passLoading } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 const fs = require('fs');
@@ -67,14 +67,16 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [finit
   await waitConnected(p);
   await nav(p, 'Séances');
   await p.locator('.wo-list li', { hasText: 'Récupération active' }).getByRole('button', { name: 'Lancer' }).click();
+  await passLoading(p);
   await p.waitForTimeout(12_000);
   await p.reload(); // « plantage »
   await p.waitForTimeout(800);
+  check(await p.locator('.navbar').getByRole('button', { name: 'En selle' }).isVisible(), 'après le plantage : « En selle » ramène à la sortie interrompue');
+  await nav(p, 'Rouler');
   const hint = await p.locator('.workout').innerText();
   check(/« Récupération active » a été interrompue à 0:1\d/.test(hint), `après le plantage : séance retrouvée (« ${(hint.match(/interrompue à [\d:]+/) || [''])[0]} »)`);
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
   await waitConnected(p);
-  await nav(p, 'Séances');
   await p.getByRole('button', { name: 'Reprendre la séance' }).click();
   await p.waitForTimeout(500);
   const playing = await p.locator('.workout').innerText();

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { makeRider3D, type Rider3D } from './rider3d';
 import { loadHuman } from './human3d';
-import type { Look } from '../look';
+import { modelKey, type Look } from '../look';
 
 export interface Garage {
   setJersey(c: string): void;
@@ -37,9 +37,14 @@ export async function createGarage(canvas: HTMLCanvasElement, opts: { jersey: st
   scene.add(disc);
 
   const human = opts.realistic ? await loadHuman().catch(() => null) : null;
-  const rider: Rider3D = makeRider3D({ quality: 'high', jersey: opts.jersey, human: human ?? undefined });
-  rider.setLook(opts.look);
-  rider.group.position.set(0, 0, 0);
+  const build = (l: Look, jersey: string): Rider3D => {
+    const r = makeRider3D({ quality: 'high', jersey, human: human ?? undefined, model: l, shorts: l.shorts, socks: l.socks });
+    r.setLook(l);
+    return r;
+  };
+  let rider: Rider3D = build(opts.look, opts.jersey);
+  let jersey = opts.jersey;
+  let built = modelKey(opts.look);
   const turn = new THREE.Group();
   turn.add(rider.group);
   turn.rotation.y = -Math.PI / 2 + 0.7; // de trois quarts face
@@ -67,8 +72,20 @@ export async function createGarage(canvas: HTMLCanvasElement, opts: { jersey: st
   };
   raf = requestAnimationFrame(frame);
   return {
-    setJersey: (c) => rider.setColor(c),
-    setLook: (l) => rider.setLook(l),
+    setJersey: (c) => {
+      jersey = c;
+      rider.setColor(c);
+    },
+    setLook: (l) => {
+      // Un autre modèle (vélo, roues, casque, lunettes) : on reconstruit le cycliste sur le plateau
+      if (modelKey(l) !== built) {
+        turn.remove(rider.group);
+        rider.dispose();
+        rider = build(l, jersey);
+        turn.add(rider.group);
+        built = modelKey(l);
+      } else rider.setLook(l);
+    },
     dispose() {
       cancelAnimationFrame(raf);
       rider.dispose();

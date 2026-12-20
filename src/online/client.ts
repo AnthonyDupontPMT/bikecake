@@ -40,6 +40,8 @@ interface Events {
   race: OnlineRace | null;
   results: { raceId: string; results: OnlineResult[] };
   notice: string;
+  /** Le salon roule sur une autre route (celle du premier arrivé). */
+  wrongRoute: string;
 }
 
 export interface Profile {
@@ -186,6 +188,7 @@ export class OnlineClient extends Emitter<Events> {
       const msg = m.code === 'route' ? `cette sortie roule sur une autre route (${m.routeId})` : m.code === 'full' ? 'sortie complète (50 cyclistes)' : String(m.message ?? 'refus du serveur');
       this.setStatus('error', msg);
       this.closed = true;
+      if (m.code === 'route' && m.routeId) this.emit('wrongRoute', String(m.routeId));
     }
   }
 

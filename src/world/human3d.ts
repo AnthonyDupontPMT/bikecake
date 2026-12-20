@@ -77,14 +77,14 @@ export interface Human3D {
   pose(t: HumanTargets): void;
   setColor(c: string): void;
   setHeadVisible(v: boolean): void;
-  setLook(l: { helmet: string; skin: string }): void;
+  setLook(l: { helmet: string; skin: string; shorts?: string; socks?: string }): void;
   dispose(): void;
 }
 
 const X = new THREE.Vector3(1, 0, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 
-export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boolean; helmet?: string; skin?: string }): Human3D {
+export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boolean; helmet?: string; skin?: string; helmetModel?: 'route' | 'aero'; glasses?: boolean; shorts?: string; socks?: string }): Human3D {
   const model = cloneSkinned(t.scene) as THREE.Group;
   // Le modèle regarde vers +z, sa gauche vers +x : on le tourne pour qu'il regarde vers +x (avant du vélo)
   const root = new THREE.Group();
@@ -97,8 +97,8 @@ export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boo
   const tex = sharedTextures();
   const skin = new THREE.MeshPhysicalMaterial({ color: opts.skin ?? '#b97c5a', roughness: 0.5, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color('#ff9f80'), normalMap: tex.pores, normalScale: new THREE.Vector2(0.35, 0.35) });
   const jersey = new THREE.MeshPhysicalMaterial({ color: opts.jersey, roughness: 0.7, sheen: 0.25, sheenRoughness: 0.8, sheenColor: new THREE.Color('#ffffff'), normalMap: tex.knit, normalScale: new THREE.Vector2(0.45, 0.45) });
-  const shorts = new THREE.MeshPhysicalMaterial({ color: '#121317', roughness: 0.38, sheen: 0.6, sheenRoughness: 0.35, sheenColor: new THREE.Color('#7a8090'), normalMap: tex.knit, normalScale: new THREE.Vector2(0.2, 0.2) });
-  const sock = new THREE.MeshStandardMaterial({ color: '#efefea', roughness: 0.9, normalMap: tex.knit, normalScale: new THREE.Vector2(0.6, 0.6) });
+  const shorts = new THREE.MeshPhysicalMaterial({ color: opts.shorts ?? '#121317', roughness: 0.38, sheen: 0.6, sheenRoughness: 0.35, sheenColor: new THREE.Color('#7a8090'), normalMap: tex.knit, normalScale: new THREE.Vector2(0.2, 0.2) });
+  const sock = new THREE.MeshStandardMaterial({ color: opts.socks ?? '#efefea', roughness: 0.9, normalMap: tex.knit, normalScale: new THREE.Vector2(0.6, 0.6) });
   const trim = new THREE.MeshStandardMaterial({ color: '#1c2333', roughness: 0.6 });
   const zip = new THREE.MeshStandardMaterial({ color: '#c9ccd2', roughness: 0.3, metalness: 0.8 });
   mats.push(skin, jersey, shorts, sock, trim, zip);
@@ -169,15 +169,21 @@ export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boo
     return mesh;
   };
   const helmet = add(new THREE.SphereGeometry(0.5, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), helmetM, B.head);
-  helmet.scale.set(hs.x * 1.22, hs.y * 0.82, hs.z * 1.38);
-  helmet.position.copy(hc).add(new THREE.Vector3(0, hs.y * 0.12, -hs.z * 0.08));
-  helmet.rotation.x = -0.18;
-  const vents = add(new THREE.SphereGeometry(0.505, 28, 6, 0, Math.PI * 2, 0, Math.PI * 0.18), darkM, helmet);
-  vents.scale.setScalar(1);
-  const glasses = add(new THREE.TorusGeometry(hs.x * 0.56, 0.012, 8, 32, Math.PI * 0.75), lensM, B.head);
-  glasses.rotation.set(Math.PI / 2, 0, Math.PI / 2 + Math.PI * 0.125);
-  glasses.scale.set(1, 1.05, 1.8);
-  glasses.position.copy(hc).add(new THREE.Vector3(0, hs.y * 0.04, hs.z * 0.02));
+  const aero = opts.helmetModel === 'aero';
+  // Casque aéro : coque lisse, allongée vers l'arrière (queue), sans aérations
+  helmet.scale.set(hs.x * (aero ? 1.12 : 1.22), hs.y * (aero ? 0.86 : 0.82), hs.z * (aero ? 1.9 : 1.38));
+  helmet.position.copy(hc).add(new THREE.Vector3(0, hs.y * 0.12, -hs.z * (aero ? 0.32 : 0.08)));
+  helmet.rotation.x = aero ? -0.32 : -0.18;
+  if (!aero) {
+    const vents = add(new THREE.SphereGeometry(0.505, 28, 6, 0, Math.PI * 2, 0, Math.PI * 0.18), darkM, helmet);
+    vents.scale.setScalar(1);
+  }
+  if (opts.glasses !== false) {
+    const glasses = add(new THREE.TorusGeometry(hs.x * 0.56, 0.012, 8, 32, Math.PI * 0.75), lensM, B.head);
+    glasses.rotation.set(Math.PI / 2, 0, Math.PI / 2 + Math.PI * 0.125);
+    glasses.scale.set(1, 1.05, 1.8);
+    glasses.position.copy(hc).add(new THREE.Vector3(0, hs.y * 0.04, hs.z * 0.02));
+  }
   for (const s of ['L', 'R'] as const) {
     const fb = t.footBox[s];
     const fc = fb.getCenter(new THREE.Vector3()).sub(restHead(`foot.${s}`));
@@ -300,6 +306,8 @@ export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boo
     setLook(l) {
       skin.color.set(l.skin);
       helmetM.color.set(l.helmet);
+      if (l.shorts) shorts.color.set(l.shorts);
+      if (l.socks) sock.color.set(l.socks);
     },
     dispose() {
       mats.forEach((m) => m.dispose());

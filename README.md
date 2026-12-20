@@ -25,29 +25,34 @@ fabricant (un trainer n'accepte souvent qu'une seule connexion), puis « Tous le
 Panneau **Diagnostic** → « Copier le rapport » donne tout ce qu'il faut pour comprendre un souci.
 
 ### Ce qu'on peut faire
-Thème clair, structure de jeu. Le menu fixe (à gauche sur iPad en paysage et ordinateur, en bas sinon) a quatre
-entrées : **Accueil**, **Rouler**, **Garage**, **Profil**. L'accueil présente ton niveau et les quatre modes :
-**Balade** (choisir une route), **Entraînement** (séances), **Course** (contre des cyclistes virtuels ou en groupe),
-**En ligne** (route ouverte ou sortie de groupe avec salon et départ ensemble). Le **Garage** personnalise ton
-cycliste (nom, maillot, cadre, casque, teint) avec un aperçu 3D. Sur grand écran, le panneau **Équipement**
-(trainer, cardio, Click) reste fixe à droite. L'app va d'elle-même au bon écran (séance lancée → Rouler,
-sortie finie → Profil…).
+Thème clair, structure de jeu. Le menu fixe (à gauche sur iPad en paysage et ordinateur, en onglets en haut sinon) a
+trois entrées : **Accueil**, **Garage**, **Profil** ; pendant une sortie, **En selle** y ramène. On ne roule qu'en
+lançant une sortie depuis l'accueil : **Solo**, **Monde libre** (tout le monde sur la route choisie) ou **Salon
+privé** (un code à partager) → **Balade**, **Entraînement** ou **Course** (les mêmes choix partout) → **« D'où
+pars-tu ? »** (la route) → la séance ou la course → **écran de chargement du monde** (route, 3D, trainer, en ligne),
+qui part tout seul quand tout est prêt. Un salon roule sur la route de celui qui l'a créé : en le rejoignant, on la
+prend. Terminer ou abandonner demande confirmation ; en course, des annonces préviennent avant l'arrivée (dernier
+tour, dernier km, 500 m, 200 m). La fin d'une sortie s'ouvre sur un **écran de récompense** : bilan, XP gagnée,
+niveau, parts de gâteau, quêtes et records de la sortie. Le **Garage** personnalise ton vélo (modèle route, aéro,
+gravel ou rétro ; roues classiques, profilées ou lenticulaire ; couleur du cadre) et ton cycliste (nom, maillot,
+casque route ou aéro, lunettes, cuissard, chaussettes, teint) avec un aperçu 3D. Sur grand écran, le panneau
+**Équipement** (trainer, cardio, Click) reste fixe à droite ; ailleurs, la pastille du trainer en haut l'ouvre.
 
 | Où | Quoi |
 |---|---|
 | **Consigne** | Libre, ERG (watts), Pente, Résistance, ou **Parcours**. Vitesses virtuelles − / + (24, neutre = 12). |
 | **Parcours** | Trois routes d'origine (Boucle des Collines, Col du Belvédère, Le Grand Plat) ou **ta route en GPX**, avec son **vrai relief** alentour (montagnes, vallées). Le relief des routes BikeCake est accentué à l'affichage (×2,2) pour que les côtes se voient ; la pente ressentie reste exacte. Des **arches virtuelles**, visibles par toi seul, marquent le prochain bloc d'une séance, chaque km et l'arrivée d'une course, le début et la fin d'un segment. La 3D suit la pente, le trainer aussi. Segments chronométrés et records. Bouton **Immersion** : plein écran. |
-| **Sortie** | Démarrer, pause, terminer. Bilan, fichier **FIT**, envoi à **Strava**. |
+| **Sortie** | Une balade enregistre dès le départ ; pause, terminer (avec confirmation). Écran de fin, bilan, fichier **FIT**, envoi à **Strava**. |
 | **Entraînements** | Génoise, Mille-feuille, Éclairs, Pain perdu, **La pesée** (test FTP), import **.zwo**, éditeur. |
 | **Courses** | Contre **les pâtissiers** (cyclistes virtuels), course de **groupe**, course **programmée** toutes les 30 min. Catégories A–D par W/kg. |
-| **En ligne** | Rouler sur une route ouverte ou en **sortie de groupe** (code + lien) ; les autres apparaissent en 3D ; **aspiration** dans les roues. |
+| **En ligne** | **Monde libre** (route ouverte à tous) ou **salon privé** (code + lien, départ ensemble) ; balade, séance ou course ; les autres apparaissent en 3D ; **aspiration** dans les roues. |
 | **Atelier** | Quêtes, XP, niveaux pâtissiers, parts de gâteau (1 part = 350 kJ). |
 | **Réglages** | Profil, qualité 3D (**photo** : textures photographiées, vrais arbres, cycliste humain réaliste sur un vélo détaillé, lumière du ciel ; belle : ciel réaliste, ombres, cycliste détaillé ; légère pour les appareils modestes), **sauvegarde / restauration** de toutes les données, aide. |
 
 **Clavier** : `+` / `-` vitesses, `↑` / `↓` consigne (`Maj` = grand pas), `1`–`5` mode, `V` vue suivante.
 **Vues** : bouton 🎥 sur la 3D (aussi en immersion) : poursuite, de côté, de face, première personne, vue du ciel,
 ou Cinéma (enchaîne les plans tout seul, comme dans la vitrine). La dernière vue choisie est retenue.
-**Zwift Click** : écran Rouler, carte « Zwift Click » → « Connecter le Click » (Click v1 et v2, en direct, sans autre app). Ses boutons
+**Zwift Click** : panneau Équipement (pastille du trainer en haut, ou écran Rouler), carte « Zwift Click » → « Connecter le Click » (Click v1 et v2, en direct, sans autre app). Ses boutons
 changent les vitesses ; en ERG, Pente ou Résistance, ils montent ou baissent la consigne. Un Click v2 doit parfois
 d'abord être « déverrouillé » une fois dans l'app Zwift, sinon il n'apparaît pas.
 

@@ -37,19 +37,14 @@ const settingsText = async (p) => {
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
-  // iPhone avec WebGL 2 (l'app s'ouvre en Parcours ; on passe en Libre pour voir la carte « Vue 3D »)
+  // iPhone avec WebGL 2 : une balade lancée depuis l'accueil s'ouvre en Parcours, la 3D d'abord
   const p = await phone(b);
   await nav(p, 'Rouler');
-  await p.getByRole('tab', { name: 'Libre' }).click();
-  await p.waitForTimeout(300);
-  const hint = p.locator('.world-hint');
-  const hb = await hint.boundingBox();
-  check(await hint.isVisible() && hb.y < 900, 'hors Parcours : une carte « Vue 3D » explique où la trouver, près du haut');
-  await hint.getByRole('button', { name: 'Passer en Parcours' }).click();
   await p.waitForFunction(() => !document.querySelector('.world-msg'), null, { timeout: 60_000 }).catch(() => {});
+  await p.evaluate(() => window.scrollTo(0, 0));
   await p.waitForTimeout(2500);
   const box = await p.locator('.world').boundingBox();
-  check(box && box.y >= -5 && box.y + box.height <= p.viewportSize().height + 5, 'un toucher : mode Parcours, la 3D est à l’écran');
+  check(box && box.y >= -5 && box.y + box.height <= p.viewportSize().height + 5, 'balade lancée : mode Parcours, la 3D est à l’écran');
   check(/Parcours/.test(await p.locator('.control .tab.active').innerText()), 'l’onglet Parcours est bien choisi');
   const about = await settingsText(p);
   check(/0\.1\.0 · \w+ · \d{4}-\d\d-\d\d \d\d:\d\d UTC/.test(about), `version affichée (« ${(about.match(/0\.1\.0[^\n]*/) || [''])[0]} »)`);

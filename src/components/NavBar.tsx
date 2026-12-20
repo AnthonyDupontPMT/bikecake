@@ -1,5 +1,5 @@
-export type Screen = 'home' | 'solo' | 'ride' | 'routes' | 'workouts' | 'race' | 'online' | 'garage' | 'me';
-/** Écrans du menu ; les modes (routes, séances, course, en ligne) s'ouvrent depuis l'accueil. */
+export type Screen = 'home' | 'mode' | 'route' | 'details' | 'ride' | 'garage' | 'me';
+/** Écrans du menu. On n'arrive sur Rouler qu'en lançant une sortie depuis l'accueil ; « En selle » y ramène pendant une sortie. */
 type NavId = 'home' | 'ride' | 'garage' | 'me';
 
 const ICONS: Record<NavId, JSX.Element> = {
@@ -18,31 +18,31 @@ const ICONS: Record<NavId, JSX.Element> = {
 };
 
 const ITEMS: { id: NavId; label: string }[] = [
+  { id: 'ride', label: 'En selle' },
   { id: 'home', label: 'Accueil' },
-  { id: 'ride', label: 'Rouler' },
   { id: 'garage', label: 'Garage' },
   { id: 'me', label: 'Profil' },
 ];
 
-/** Les pages de mode s'affichent « sous » l'accueil. */
-const navOf = (s: Screen): NavId => (s === 'solo' || s === 'routes' || s === 'workouts' || s === 'race' || s === 'online' ? 'home' : s);
+/** Les étapes de préparation d'une sortie s'affichent « sous » l'accueil. */
+const navOf = (s: Screen): NavId => (s === 'mode' || s === 'route' || s === 'details' ? 'home' : s);
 
 /** Navigation principale : barre du bas sur téléphone/tablette en portrait, rail à gauche sinon. */
-export function NavBar({ screen, onChange, badges }: { screen: Screen; onChange: (s: Screen) => void; badges: Partial<Record<Screen, boolean>> }) {
+export function NavBar({ screen, onChange, riding }: { screen: Screen; onChange: (s: Screen) => void; riding: boolean }) {
   const cur = navOf(screen);
   return (
     <nav className="navbar" aria-label="Navigation principale">
-      {ITEMS.map((it) => (
+      {ITEMS.filter((it) => it.id !== 'ride' || riding).map((it) => (
         <button
           key={it.id}
-          className={`nav-item${cur === it.id ? ' active' : ''}`}
+          className={`nav-item${cur === it.id ? ' active' : ''}${it.id === 'ride' ? ' riding' : ''}`}
           aria-current={cur === it.id ? 'page' : undefined}
           aria-label={it.label}
           onClick={() => onChange(it.id)}
         >
           {ICONS[it.id]}
           <span>{it.label}</span>
-          {badges[it.id] && <i className="nav-badge" aria-hidden="true" />}
+          {it.id === 'ride' && <i className="nav-badge" aria-hidden="true" />}
         </button>
       ))}
     </nav>

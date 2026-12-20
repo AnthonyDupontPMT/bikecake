@@ -1,31 +1,98 @@
-// Aller à un écran de l'app. Menu : Accueil, Rouler, Garage, Profil. Depuis l'accueil : Solo (→ Balade,
-// Entraînement, Course), Monde libre, Salon privé. Les anciens noms d'écran restent compris.
+// Aller à un écran de l'app. Menu : (En selle), Accueil, Garage, Profil. On ne roule qu'en lançant une sortie :
+// Accueil → Solo / Monde libre / Salon privé → Balade / Entraînement / Course → « D'où pars-tu ? » → détails
+// → écran de chargement du monde → Rouler. Les anciens noms d'écran restent compris :
+//   Rouler        : la sortie en cours (« En selle »), sinon une balade solo sur la route choisie
+//   Balade        : Solo → Balade → choix de la route (écran « Départ »)
+//   Entraînement  : Solo → Entraînement → route choisie → liste des séances
+//   Course        : Solo → Course → route choisie → courses
+//   Salon privé   : Salon privé → Balade → route choisie → le salon (créer / rejoindre)
+//   Monde libre   : Monde libre → Entraînement → route choisie → le monde libre rejoint, et la liste des séances
+//   Solo          : Solo (choix de l'activité)
 const ALIAS = { Moi: 'Profil', Routes: 'Balade', 'Séances': 'Entraînement', Courses: 'Course', 'En ligne': 'Salon privé' };
-const SOLO = ['Balade', 'Entraînement', 'Course'];
-const ENTRIES = ['Solo', 'Monde libre', 'Salon privé'];
+const FLOWS = {
+  Solo: ['Solo'],
+  Balade: ['Solo', 'Balade'],
+  'Entraînement': ['Solo', 'Entraînement', 'route'],
+  Course: ['Solo', 'Course', 'route'],
+  'Salon privé': ['Salon privé', 'Balade', 'route'],
+  'Monde libre': ['Monde libre', 'Entraînement', 'route'],
+  'Salon privé · Course': ['Salon privé', 'Course', 'route'],
+};
+
 async function clickNav(p, label) {
   const b = p.locator('.navbar').getByRole('button', { name: label, exact: true });
   if ((await b.getAttribute('aria-current')) !== 'page' || label === 'Accueil') {
     await b.click({ noWaitAfter: true, timeout: 60_000 });
-    // Première visite de Rouler : la 3D se prépare (quelques secondes sans carte graphique) ; on attend que la page réponde
+    // La 3D peut se préparer (quelques secondes sans carte graphique) ; on attend que la page réponde
     await p.waitForFunction(() => true, null, { timeout: 60_000 });
     await p.waitForTimeout(300);
   }
 }
+
+const visibleScreen = (p) => p.evaluate(() => document.querySelector('.screen:not([hidden])')?.getAttribute('aria-label'));
+
+/** Choisit la route déjà sélectionnée (« Partir d'ici ») sur l'écran Départ. */
+async function pickSelectedRoute(p) {
+  await p.locator('.screen[aria-label="Départ"] li.selected').getByRole('button', { name: /Partir d’ici/ }).click({ timeout: 30_000 });
+  await p.waitForTimeout(300);
+}
+
+/** Attend la fin de l'écran de chargement du monde (part tout seul quand tout est prêt ; sinon on appuie). */
+async function passLoading(p, timeout = 120_000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    const dlg = p.locator('.world-loading');
+    if (!(await dlg.count())) return true;
+    const go = dlg.locator('.wl-actions .btn.primary');
+    if (await go.isEnabled().catch(() => false) && Date.now() - t0 > 3000) {
+      await go.click({ timeout: 5000 }).catch(() => {});
+    }
+    await p.waitForTimeout(500);
+  }
+  return false;
+}
+
+async function flow(p, steps) {
+  await clickNav(p, 'Accueil');
+  const [entry, ...rest] = steps;
+  await p.locator('.screen[aria-label="Accueil"] .mode-grid').getByRole('button', { name: entry, exact: true }).click();
+  await p.waitForTimeout(200);
+  // Une sortie roule déjà : on la termine d'abord (comme le ferait un cycliste), puis on recommence
+  if (rest.length && (await p.locator(`.screen[aria-label="${entry}"]`).getByRole('button', { name: 'Y retourner' }).isVisible())) {
+    await p.locator(`.screen[aria-label="${entry}"]`).getByRole('button', { name: 'Y retourner' }).click();
+    await p.waitForTimeout(300);
+    await endRide(p);
+    return flow(p, steps);
+  }
+  for (const st of rest) {
+    if (st === 'route') await pickSelectedRoute(p);
+    else {
+      const sc = await visibleScreen(p);
+      await p.locator(`.screen[aria-label="${sc}"] .mode-grid`).getByRole('button', { name: st, exact: true }).click();
+      await p.waitForTimeout(200);
+    }
+  }
+  await p.waitForTimeout(300);
+}
+
+/** Rouler : revenir à la sortie en cours, sinon lancer une balade solo sur la route choisie. */
+async function enterRide(p) {
+  if (await p.locator('.screen[aria-label="Rouler"]').isVisible()) return;
+  const back = p.locator('.navbar').getByRole('button', { name: 'En selle', exact: true });
+  if (await back.count()) return clickNav(p, 'En selle');
+  await flow(p, ['Solo', 'Balade']);
+  await pickSelectedRoute(p);
+  await passLoading(p);
+  await p.waitForTimeout(300);
+}
+
 async function nav(p, label) {
   label = ALIAS[label] ?? label;
-  if (SOLO.includes(label) || ENTRIES.includes(label)) {
-    if (await p.locator(`.screen[aria-label="${label}"]`).isVisible()) return;
-    await clickNav(p, 'Accueil');
-    if (SOLO.includes(label)) {
-      await p.locator('.screen[aria-label="Accueil"] .mode-grid').getByRole('button', { name: 'Solo', exact: true }).click();
-      await p.locator('.screen[aria-label="Solo"] .mode-grid').getByRole('button', { name: label, exact: true }).click();
-    } else await p.locator('.screen[aria-label="Accueil"] .mode-grid').getByRole('button', { name: label, exact: true }).click();
-    await p.waitForTimeout(300);
-    return;
-  }
+  if (label === 'Rouler') return enterRide(p);
+  if (FLOWS[label]) return flow(p, FLOWS[label]);
   await clickNav(p, label);
 }
+
 /**
  * Attend que le trainer soit connecté (carte « Connecté »), au plus 12 s, puis 1 s de mesures.
  * Remplace une attente fixe : la 3D en rendu logiciel (sans carte graphique) peut ralentir la connexion.
@@ -33,8 +100,16 @@ async function nav(p, label) {
 async function waitConnected(p) {
   await p.waitForFunction(() => document.querySelector('.device')?.innerText.includes('Connecté'), null, { timeout: 12_000 }).catch(() => {});
   await p.waitForTimeout(1000);
-  // l'app s'ouvre sur l'accueil : comme avant, on se met en selle une fois le trainer connecté
-  // (sauf si une fenêtre est ouverte, comme l'accueil du premier lancement)
+  // comme avant, on se met en selle une fois le trainer connecté (sauf si une fenêtre est ouverte, comme l'accueil)
   if (!(await p.locator('[role="dialog"]').count())) await nav(p, 'Rouler');
 }
-module.exports = { nav, waitConnected };
+
+/** Termine la sortie en cours (bouton du haut, puis confirmation) et ferme l'écran de fin s'il s'ouvre. */
+async function endRide(p, { keepFinish = false } = {}) {
+  await p.locator('.ride-top').getByRole('button', { name: /Terminer|Abandonner/ }).click();
+  await p.locator('.confirm').getByRole('button', { name: /Terminer|Abandonner/ }).click();
+  await p.waitForTimeout(800);
+  if (!keepFinish && (await p.locator('.finish-back').count())) await p.locator('.finish').getByRole('button', { name: 'Retour à l’accueil' }).click();
+}
+
+module.exports = { nav, waitConnected, passLoading, pickSelectedRoute, endRide, enterRide };

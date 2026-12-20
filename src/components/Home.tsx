@@ -1,8 +1,7 @@
 import { ACHIEVEMENTS, levelFor } from '../game/achievements';
-import type { Screen } from './NavBar';
 
 export type Entry = 'solo' | 'world' | 'private';
-export type SoloMode = Extract<Screen, 'routes' | 'workouts' | 'race'>;
+export type Activity = 'ride' | 'workout' | 'race';
 
 const ART = {
   road: <svg viewBox="0 0 120 70" aria-hidden="true"><path d="M0 60 L30 30 L50 45 L75 15 L120 55 L120 70 L0 70Z" fill="#ffffff55" /><path d="M0 64 C30 50 60 70 120 52" stroke="#fff" strokeWidth="4" fill="none" strokeDasharray="8 7" /><circle cx="95" cy="16" r="8" fill="#fff8" /></svg>,
@@ -18,11 +17,18 @@ const ENTRIES: { id: Entry; title: string; pitch: string; art: JSX.Element }[] =
   { id: 'private', title: 'Salon privé', pitch: 'Un code à partager, un salon, et tout le monde part ensemble.', art: ART.room },
 ];
 
-export const SOLO: { id: SoloMode; title: string; pitch: string; art: JSX.Element }[] = [
-  { id: 'routes', title: 'Balade', pitch: 'Une route en 3D, à ton rythme. La pente se sent dans les jambes.', art: ART.road },
-  { id: 'workouts', title: 'Entraînement', pitch: 'Des séances guidées : le trainer tient les watts pour toi.', art: ART.bars },
-  { id: 'race', title: 'Course', pitch: 'Contre des cyclistes virtuels de ton niveau, jusqu’au podium.', art: ART.podium },
-];
+export const ENTRY_TITLE: Record<Entry, string> = { solo: 'Solo', world: 'Monde libre', private: 'Salon privé' };
+export const ACTIVITY_TITLE: Record<Activity, string> = { ride: 'Balade', workout: 'Entraînement', race: 'Course' };
+
+/** Ce qu'on peut faire, seul ou avec d'autres : les mêmes choix partout. */
+export function activities(entry: Entry): { id: Activity; title: string; pitch: string; art: JSX.Element }[] {
+  const solo = entry === 'solo';
+  return [
+    { id: 'ride', title: 'Balade', pitch: solo ? 'Une route en 3D, à ton rythme. La pente se sent dans les jambes.' : 'Rouler ensemble, chacun à son rythme, sur la même route.', art: ART.road },
+    { id: 'workout', title: 'Entraînement', pitch: solo ? 'Des séances guidées : le trainer tient les watts pour toi.' : 'Ta séance guidée, au milieu des autres cyclistes.', art: ART.bars },
+    { id: 'race', title: 'Course', pitch: solo ? 'Contre des cyclistes virtuels de ton niveau, jusqu’au podium.' : 'Une course avec les cyclistes présents : départ commun, classement en direct.', art: ART.podium },
+  ];
+}
 
 /** Grandes tuiles de mode (accueil et page Solo). */
 export function ModeTiles<T extends string>({ items, onPick, kind }: { items: { id: T; title: string; pitch: string; art: JSX.Element }[]; onPick: (id: T) => void; kind: string }) {

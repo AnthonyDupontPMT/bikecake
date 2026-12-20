@@ -2,7 +2,7 @@
 // puis course de groupe à deux via le vrai Worker local. Lancer `npm run dev:worker:test` et `npm run dev`.
 // (Le Worker de test assouplit la vérification « temps impossible » : ici on avance par sauts, bien
 // plus vite qu'un vrai cycliste. En production, cette vérification est toujours active.)
-const { nav, waitConnected } = require('./nav.cjs');
+const { nav, waitConnected, passLoading } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 
@@ -11,6 +11,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [cours
 
 async function rider(b, name, color, url = URL0) {
   const ctx = await b.newContext({ viewport: { width: 1180, height: 820 }, userAgent: IPAD_UA, hasTouch: true });
+  await ctx.addInitScript(() => localStorage.setItem('bikecake.quality.v1', 'low'));
   const p = await ctx.newPage();
   p.errors = [];
   p.on('pageerror', (e) => p.errors.push(e.message));
@@ -45,8 +46,12 @@ async function rideTo(p, from, to, step = 100, pause = 250) {
   check(/Votre catégorie : /.test(await card.innerText()), 'catégorie W/kg affichée');
   await A.getByLabel('Niveau des adversaires').selectOption('C');
   await card.getByRole('button', { name: 'Prendre le départ' }).click();
-  await A.waitForTimeout(1500);
-  check(/Dans le sas/.test(await card.innerText()) && /7 adversaires/.test(await card.innerText()), 'sas de départ : compte à rebours, 7 pâtissiers');
+  check(/7 adversaires virtuels/.test(await A.locator('.world-loading').innerText().catch(() => '')), 'chargement du monde : la course est annoncée');
+  await passLoading(A);
+  await A.waitForTimeout(300);
+  await A.locator('.race.racing').waitFor({ timeout: 10_000 }).catch(() => {});
+  const sas = await card.innerText();
+  check(/Dans le sas/.test(sas) && /7 adversaires/.test(sas), `sas de départ : compte à rebours, 7 pâtissiers (${sas.replace(/\s+/g, ' ').slice(0, 80)})`);
   await A.evaluate(() => window.__bikecakeTeleport(500));
   await A.waitForTimeout(600);
   check(/Départ dans \d+ s/.test(await A.locator('.hud').innerText()) && /0\.0\d km/.test(await A.locator('.hud').innerText()), 'dans le sas, on reste sur la ligne (impossible de partir avant)');
@@ -57,8 +62,19 @@ async function rideTo(p, from, to, step = 100, pause = 250) {
   await A.waitForTimeout(3000);
   check(/\d+(er|e) \/ 8/.test(await A.locator('.hud').innerText()), 'position dans le tableau de bord 3D');
   // On roule le tour (10 km) par pas de 100 m : bien plus vite que les pâtissiers
-  await rideTo(A, 200, 10_100);
+  const said = [];
+  for (let d = 200; d <= 10_100; d += 100) {
+    await A.evaluate((x) => window.__bikecakeTeleport(x), d);
+    await A.waitForTimeout(250);
+    const al = A.locator('.hud-alert');
+    const t = (await al.count()) ? await al.first().innerText({ timeout: 500 }).catch(() => '') : '';
+    if (t && !said.includes(t)) said.push(t);
+  }
+  check(said.includes('Dernier kilomètre') && said.includes('Plus que 500 m') && said.includes('200 m · sprint !'), `annonces avant l’arrivée : ${said.join(' / ')}`);
   await A.waitForTimeout(1200);
+  check(/Victoire/.test(await A.locator('.finish').innerText().catch(() => '')), 'écran de fin : « Victoire ! »');
+  await A.locator('.finish').getByRole('button', { name: 'Classement complet' }).click();
+  await A.waitForTimeout(300);
   const res = await A.locator('.race .summary').innerText().catch(() => '');
   const rows = await A.locator('.race table.results tbody tr').count();
   check(rows === 8 && /Anthony/.test(res), `résultats : ${rows} classés`);
@@ -68,23 +84,26 @@ async function rideTo(p, from, to, step = 100, pause = 250) {
   check(/Dossard/.test(q) && /Podium/.test(q) && /Cerise sur le gâteau/.test(q), 'quêtes Dossard, Podium, Cerise sur le gâteau');
   check(/Démarrer la sortie/.test(await A.locator('.ride').innerText()) && /Course solo/.test(await A.locator('#ride-name').inputValue()), 'sortie de course enregistrée sous son nom (prête pour Strava)');
   await A.reload();
-  await A.getByRole('tab', { name: 'Parcours' }).click().catch(() => {});
   await A.waitForTimeout(800);
+  await nav(A, 'Course');
   check(/Course solo/.test(await A.locator('.race-history').innerText().catch(() => '')) && /1er \/ 8/.test(await A.locator('.race-history').innerText().catch(() => '')), 'critère du plan : course du départ à l’arrivée, résultats sauvegardés (après rechargement)');
 
   // ---------- Course de groupe en ligne ----------
   await A.getByRole('button', { name: 'Rechercher le trainer' }).click();
   await waitConnected(A);
-  await nav(A, 'En ligne');
+  await nav(A, 'Salon privé · Course');
   await A.getByRole('button', { name: 'Créer une sortie de groupe' }).click();
   await A.waitForTimeout(1500);
   const code = (await A.locator('.online b.num').first().innerText()).trim();
   const B = await rider(b, 'Léa', '#4fd1a5', `${URL0}?groupe=${code}`);
   await B.getByRole('button', { name: 'Rejoindre' }).click();
   await B.waitForTimeout(2000);
-  await nav(A, 'Course');
   await A.getByLabel('Départ dans').selectOption('30');
   await A.locator('.race').getByRole('button', { name: 'Lancer' }).click();
+  const tl = Date.now();
+  const wlText = await A.locator('.world-loading').innerText().catch(() => '');
+  await passLoading(A);
+  check(/Course de groupe/.test(wlText) && Date.now() - tl < 25_000, `chargement du monde : course de groupe annoncée, partie en ${Math.round((Date.now() - tl) / 1000)} s`);
   await B.waitForTimeout(1500);
   check(/Dans le sas/.test(await A.locator('.race').innerText()) && /Dans le sas/.test(await B.locator('.race').innerText()), 'course de groupe : les deux sont dans le sas');
   const cdA = Number(await A.locator('.big-count').innerText());
@@ -95,11 +114,13 @@ async function rideTo(p, from, to, step = 100, pause = 250) {
   // A va plus vite (pas de 100 m) que B (pas de 60 m)
   await Promise.all([rideTo(A, 200, 10_100, 100, 250), rideTo(B, 200, 10_100, 60, 250)]);
   await B.waitForTimeout(2500);
+  for (const p of [A, B]) await p.locator('.finish').getByRole('button', { name: 'Classement complet' }).click().catch(() => {});
+  await B.waitForTimeout(500);
   const resA = await A.locator('.race table.results').innerText().catch(() => '');
   const resB = await B.locator('.race table.results').innerText().catch(() => '');
   const order = (t) => [...t.matchAll(/\n(\d)\t([^\t\n]+)/g)].map((m) => `${m[1]}:${m[2].trim()}`).join(' ');
   check(/1\s+Anthony/.test(resA) && /2\s+Léa/.test(resA), `résultats serveur chez A : ${order(resA) || resA.replace(/\s+/g, ' ').slice(0, 80)}`);
-  check(/1\s+Anthony/.test(resB) && /2\s+Léa/.test(resB), 'mêmes résultats chez B');
+  check(/1\s+Anthony/.test(resB) && /2\s+Léa/.test(resB), `mêmes résultats chez B (${resB.replace(/\s+/g, ' ').slice(0, 90)})`);
   check(/W\/kg/.test(resA) && /\b[ABCD]\b/.test(resA), 'catégories et W/kg dans les résultats');
 
   const errs = [...A.errors, ...B.errors];

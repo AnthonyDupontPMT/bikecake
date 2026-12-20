@@ -4,7 +4,7 @@
 const path = require('path');
 const fs = require('fs');
 const { chromium } = require('playwright');
-const { nav } = require('./nav.cjs');
+const { nav, passLoading } = require('./nav.cjs');
 
 const URL0 = process.env.URL ?? 'http://localhost:5173/';
 const TILE = fs.readFileSync(path.join(__dirname, 'fixtures/terrarium-tile.png'));
@@ -27,8 +27,8 @@ async function ride(b, online) {
   await nav(p, 'Routes');
   await p.locator('input[aria-label="Fichier GPX"]').setInputFiles(GPX);
   await p.waitForTimeout(800);
-  await p.locator('li', { hasText: 'Alpe test' }).getByRole('button', { name: 'Choisir' }).click();
-  await nav(p, 'Rouler');
+  await p.locator('li', { hasText: 'Alpe test' }).getByRole('button', { name: /Partir d’ici/ }).click();
+  await passLoading(p);
   await p.waitForFunction(() => window.__bikecake3d?.relief, null, { timeout: 60_000 }).catch(() => {});
   await p.evaluate(() => window.__bikecakeTeleport(3000));
   await p.waitForTimeout(1500);

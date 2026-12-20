@@ -1,6 +1,6 @@
 // Phase 3 de bout en bout : import .zwo, séance ERG complète, sortie enregistrée et envoyée (Strava simulé),
 // éditeur de séance, test FTP en rampe. Lancer `npm run dev` puis `node e2e/workout.cjs`.
-const { nav, waitConnected } = require('./nav.cjs');
+const { nav, waitConnected, passLoading } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 const fs = require('fs');
@@ -62,6 +62,8 @@ const ZWO = `<workout_file><name>Mini-tarte</name><description>Test court</descr
   const card = p.locator('.wo-list li', { hasText: 'Mini-tarte' });
   const writesBefore = await p.evaluate(() => window.__writes.length);
   await card.getByRole('button', { name: 'Lancer' }).click();
+  check(/Séance Mini-tarte/.test(await p.locator('.world-loading').innerText().catch(() => '')), 'écran de chargement du monde : la séance est annoncée');
+  await passLoading(p);
   await p.waitForTimeout(1500);
   check(/Enregistrement/.test(await p.locator('.ride').innerText()), 'la sortie démarre avec la séance');
   check(/Pilotée par la séance « Mini-tarte »/.test(await p.locator('.control').innerText()) && !(await p.locator('.control .tabs').isVisible()), 'la séance pilote le trainer (onglets masqués)');
@@ -71,11 +73,13 @@ const ZWO = `<workout_file><name>Mini-tarte</name><description>Test court</descr
   check(ergs.includes(150) && ergs.includes(300) && ergs.includes(125), `consignes ERG suivies : ${[...new Set(ergs)].join(', ')} W`);
   check(/W/.test(await p.locator('.metrics').innerText()) && (await p.evaluate(() => window.__power)) > 100, 'le trainer tient les watts demandés');
   await p.waitForTimeout(16_000);
-  const woText = await p.locator('.workout').innerText();
-  check(/« Mini-tarte » terminée/.test(woText), 'séance terminée jusqu’au bout');
+  const fin = await p.locator('.finish').innerText().catch(() => '');
+  check(/Séance réussie/.test(fin) && /Mini-tarte/.test(fin), 'séance terminée jusqu’au bout : écran « Séance réussie »');
+  await p.locator('.finish').getByRole('button', { name: 'Voir mes sorties' }).click();
+  await p.waitForTimeout(300);
   const rides = await p.locator('.rides').innerText();
   check(/Bravo/.test(rides) && /Mini-tarte/.test(await p.locator('#ride-name').inputValue()), 'sortie enregistrée sous le nom de la séance');
-  check(/Démarrer la sortie/.test(await p.locator('.ride').innerText()), 'enregistrement arrêté à la fin de la séance (on peut redémarrer)');
+  check(!(await p.locator('.navbar').getByRole('button', { name: 'En selle' }).count()), 'enregistrement arrêté à la fin de la séance');
   const quests = (await p.locator('.quests .done').allTextContents()).join(' ');
   check(/Séance complète/.test(quests) && /Première sortie/.test(quests), 'quêtes « Séance complète » et « Première sortie »');
   await p.locator('.summary').getByRole('button', { name: 'Envoyer à Strava' }).click();
@@ -96,6 +100,7 @@ const ZWO = `<workout_file><name>Mini-tarte</name><description>Test court</descr
   // Test FTP en rampe (raccourci : on saute l'échauffement, puis 62 s d'effort)
   await nav(p, 'Séances');
   await p.locator('.wo-list li', { hasText: 'Test FTP' }).getByRole('button', { name: 'Lancer' }).click();
+  await passLoading(p);
   await p.waitForTimeout(600);
   await p.getByRole('button', { name: 'Passer le bloc' }).click();
   await p.getByRole('button', { name: 'Passer le bloc' }).click();
@@ -103,10 +108,12 @@ const ZWO = `<workout_file><name>Mini-tarte</name><description>Test court</descr
   await p.getByRole('button', { name: /Je n’en peux plus/ }).click();
   await p.getByRole('button', { name: /fin du test/ }).click();
   await p.waitForTimeout(800);
-  const ftpText = await p.locator('.workout').innerText();
+  const ftpText = await p.locator('.finish').innerText();
   const est = Number((ftpText.match(/FTP estimée : (\d+) W/) || [])[1]);
   check(est >= 70 && est <= 95, `test FTP : FTP estimée ${est} W (meilleure minute ≈ 100–120 W × 75 %)`);
-  await p.getByRole('button', { name: 'Adopter cette FTP' }).click();
+  await p.locator('.finish').getByRole('button', { name: /Adopter cette FTP/ }).click();
+  check(/Nouvelle FTP/.test(await p.locator('.finish').innerText()), 'écran de fin : FTP adoptée confirmée');
+  await p.locator('.finish').getByRole('button', { name: 'Retour à l’accueil' }).click();
   check((await p.locator('#ftp').inputValue()) === String(est), 'FTP adoptée');
   check(/Test FTP/.test((await p.locator('.quests .done').allTextContents()).join(' ')), 'quête « Test FTP »');
 

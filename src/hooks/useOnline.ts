@@ -36,7 +36,7 @@ export interface OnlineSession {
 }
 
 /** Sortie en ligne : profil, connexion, autres cyclistes ; envoie sa position 2 fois par seconde. */
-export function useOnline(inp: { routeId: string; distanceM: number; speedMs: number; powerW?: number }) {
+export function useOnline(inp: { routeId: string; distanceM: number; speedMs: number; powerW?: number; onWrongRoute?: (routeId: string, s: OnlineSession) => void }) {
   const [profile, setProfileState] = useState<Profile>(loadProfile);
   const [session, setSession] = useState<OnlineSession | null>(null);
   const [status, setStatus] = useState<{ status: OnlineStatus; message?: string }>({ status: 'off' });
@@ -75,6 +75,7 @@ export function useOnline(inp: { routeId: string; distanceM: number; speedMs: nu
     c.on('riders', setRiders);
     c.on('race', setRace);
     c.on('results', setResults);
+    c.on('wrongRoute', (routeId) => inpRef.current.onWrongRoute?.(routeId, s));
     c.on('notice', (n) => {
       setNotice(n);
       setTimeout(() => setNotice(null), 8000);

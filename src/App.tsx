@@ -11,6 +11,7 @@ import { useOnline } from './hooks/useOnline';
 import { useRace } from './hooks/useRace';
 import { RaceCard } from './components/RaceCard';
 import { nextScheduledStart } from './race/race';
+import { newAlertState, raceAlert } from './race/alerts';
 import type { OnlineRace } from './online/client';
 import { OnlineCard } from './components/OnlineCard';
 import { draftFactor } from './online/draft';
@@ -26,7 +27,12 @@ import { summarize } from './ride/recorder';
 import { DeviceCard } from './components/DeviceCard';
 import { GamePanel, Toast } from './components/GamePanel';
 import { NavBar, type Screen } from './components/NavBar';
-import { Home, ModeTiles, SOLO } from './components/Home';
+import { ACTIVITY_TITLE, ENTRY_TITLE, Home, ModeTiles, activities, type Activity, type Entry } from './components/Home';
+import { Confirm } from './components/Confirm';
+import { WorldLoading, type LaunchInfo } from './components/WorldLoading';
+import { FinishScreen, type FinishInfo } from './components/FinishScreen';
+import { ACHIEVEMENTS } from './game/achievements';
+import { routeRoom, type OnlineSession } from './hooks/useOnline';
 import { Garage } from './components/Garage';
 import { loadLook, saveLook, type Look } from './look';
 import { Settings } from './components/Settings';
@@ -42,6 +48,7 @@ import { SupportBanner } from './components/SupportBanner';
 import { useSensors } from './hooks/useSensors';
 import { useGame } from './game/useGame';
 import { levelFor } from './game/achievements';
+import type { Workout } from './workout/model';
 import type { Target } from './ble/types';
 import { rememberScreen, resumeScreen, setReloadBlocker } from './lazyModule';
 
@@ -53,15 +60,15 @@ export default function App() {
   const [target, setTarget] = useState<Target>({ kind: 'free' });
   const [gear, setGear] = useState<number | undefined>(undefined);
   const [quality, setQualityState] = useState<Quality>(loadQuality);
-  // On arrive sur l'accueil ; un lien d'invitation (?groupe=CODE) ouvre directement « En ligne ».
-  const [screen, setScreen] = useState<Screen>(() =>
-    typeof location !== 'undefined' && new URLSearchParams(location.search).has('groupe') ? 'online' : ((resumeScreen() as Screen | null) ?? 'home'),
-  );
+  // On arrive sur l'accueil ; un lien d'invitation (?groupe=CODE) ouvre directement le salon privé.
+  const invited = typeof location !== 'undefined' && new URLSearchParams(location.search).has('groupe');
+  const [screen, setScreen] = useState<Screen>(() => (invited ? 'details' : ((resumeScreen() as Screen | null) ?? 'home')));
+  // Ce qu'on prépare : seul ou en ligne, et pour quoi faire
+  const [entry, setEntry] = useState<Entry>(invited ? 'private' : 'solo');
+  const [activity, setActivity] = useState<Activity>('ride');
   // Gardé pour le rechargement automatique (module 3D) : on revient sur l'écran où l'on était.
   useEffect(() => rememberScreen(screen), [screen]);
   const [look, setLookState] = useState<Look>(loadLook);
-  // En ligne : monde libre (tout le monde, par route) ou salon privé (code)
-  const [onlineKind, setOnlineKind] = useState<'world' | 'private'>('private');
   const setLook = (l: Look) => { setLookState(l); saveLook(l); };
   const go = useCallback((sc: Screen) => {
     setScreen(sc);
@@ -69,6 +76,7 @@ export default function App() {
   }, []);
   const [modeRequest, setModeRequest] = useState<{ mode: Mode; n: number } | undefined>(undefined);
   const [showSettings, setShowSettings] = useState(false);
+  const [showEquip, setShowEquip] = useState(false);
   const vitrineInUrl = typeof location !== 'undefined' && new URLSearchParams(location.search).has('vitrine');
   const [showOnboarding, setShowOnboarding] = useState(() => !isOnboarded() && !vitrineInUrl);
   const [vitrine, setVitrine] = useState(false);
@@ -124,7 +132,20 @@ export default function App() {
       else if (r.completed) game.unlock('recipe');
     },
   });
-  const online = useOnline({ routeId: routes.selected.id, distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, powerW: trainerStale ? 0 : m.powerW });
+  // Un salon roule sur la route de celui qui l'a créé : on la prend et on le rejoint.
+  const [pendingJoin, setPendingJoin] = useState<{ session: OnlineSession; routeId: string } | null>(null);
+  const online = useOnline({ routeId: routes.selected.id, distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, powerW: trainerStale ? 0 : m.powerW,
+    onWrongRoute: (routeId, sess) => {
+      if (!routes.all.some((r) => r.id === routeId)) return;
+      routes.select(routeId);
+      setPendingJoin({ session: sess, routeId });
+    } });
+  useEffect(() => {
+    if (pendingJoin && routes.selected.id === pendingJoin.routeId) {
+      online.join(pendingJoin.session);
+      setPendingJoin(null);
+    }
+  }, [pendingJoin, routes.selected.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Course programmée des routes ouvertes (toutes les 30 min) : proposée la dernière minute avant le départ.
   let scheduled: OnlineRace | null = null;
   if (online.session?.kind === 'route' && online.status.status === 'online' && routes.selected.source !== 'gpx') {
@@ -184,6 +205,7 @@ export default function App() {
   useEffect(() => {
     if (!groupStart || groupDone.current === groupStart.id || Date.now() > groupStart.startAt + 5_000) return;
     go('ride');
+    setLaunch(null);
     setModeRequest((r) => ({ mode: 'route', n: (r?.n ?? 0) + 1 }));
     const id = setInterval(() => {
       const now = Date.now();
@@ -200,6 +222,20 @@ export default function App() {
     }, 200);
     return () => clearInterval(id);
   }, [groupStart?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Annonces avant l'arrivée d'une course
+  const alertSt = useRef(newAlertState());
+  const [hudAlert, setHudAlert] = useState<string | null>(null);
+  useEffect(() => {
+    const rs = race.session;
+    if (!rs || rs.state !== 'running') return;
+    const a = raceAlert(alertSt.current, rs.id, rs.laps, rs.distanceM, routeLength(ride.route), ride.live.distanceM);
+    if (a) setHudAlert(a);
+  }, [ride.live.distanceM, race.session?.state]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!hudAlert) return;
+    const t = setTimeout(() => setHudAlert(null), 4000);
+    return () => clearTimeout(t);
+  }, [hudAlert]);
   const groupCountdown = groupStart && groupStart.startAt > now ? Math.ceil((groupStart.startAt - now) / 1000) : null;
   useDraftQuest(draft.factor < 0.99, () => game.unlock('draft'));
   useEffect(() => {
@@ -286,9 +322,79 @@ export default function App() {
   const woActive = !!wo.player;
   const raceActive = !!race.session;
   useEffect(() => { if (woActive || raceActive) go('ride'); }, [woActive, raceActive, go]);
-  useEffect(() => { if (race.last) go('race'); }, [race.last?.id, go]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (wo.result?.ftpEstimate !== undefined) go('workouts'); }, [wo.result, go]);
-  useEffect(() => { if (ride.finished && !race.last && wo.result?.ftpEstimate === undefined) go('me'); }, [ride.finished?.id, go]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- Lancement : écran de chargement du monde, puis on roule ----------
+  type Launch = LaunchInfo & { action?: () => void; startRide?: boolean };
+  const [launch, setLaunch] = useState<Launch | null>(null);
+  const routeModeOn = () => setModeRequest((r) => ({ mode: 'route', n: (r?.n ?? 0) + 1 }));
+  const startLaunch = (l: Omit<Launch, 'mode'>) => {
+    routeModeOn();
+    setLaunch({ mode: `${ENTRY_TITLE[entry]} · ${ACTIVITY_TITLE[activity]}`, online: entry !== 'solo', ...l });
+    go('ride');
+  };
+  const goLaunch = () => {
+    const l = launch;
+    setLaunch(null);
+    if (!l) return;
+    l.action?.();
+    if (l.startRide && rideRef.current.connected && rideRef.current.ride.state === 'idle' && !rideRef.current.ride.interrupted) rideRef.current.ride.start();
+  };
+  const cancelLaunch = () => {
+    setLaunch(null);
+    if (entry === 'world' && activity === 'ride') online.leave();
+    go(activity === 'ride' && entry !== 'private' ? 'route' : 'details');
+  };
+  const pickRoute = (id: string) => {
+    routes.select(id);
+    ride.resetDistance();
+    routeModeOn();
+    if (entry === 'world') setPendingJoin({ session: { kind: 'route', room: routeRoom(id) }, routeId: id });
+    if (activity === 'ride' && entry !== 'private') startLaunch({ startRide: true });
+    else go('details');
+  };
+  const launchWorkout = (w: Workout) => startLaunch({ detail: `Séance ${w.name}`, action: () => wo.start(w) });
+
+  // ---------- Fin de sortie : confirmation, puis récompense ----------
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const snap = useRef<{ xp: number; slices: number; at: number } | null>(null);
+  const [finishFor, setFinishFor] = useState<{ rideId: string; xp: number; slices: number; at: number; activity: Activity } | null>(null);
+  useEffect(() => {
+    if (ride.finished && snap.current && finishFor?.rideId !== ride.finished.id) {
+      setFinishFor({ rideId: ride.finished.id, ...snap.current, activity });
+      snap.current = null;
+      return;
+    }
+    if (ride.state === 'recording' && !snap.current) snap.current = { xp: game.xp, slices: game.slices, at: Date.now() };
+    if (ride.state === 'idle') snap.current = null;
+  }, [ride.state, ride.finished?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const finishRef = useRef(finishFor);
+  finishRef.current = finishFor;
+  // En selle : une sortie en cours, une séance, une course, le monde en ligne, ou une sortie interrompue à reprendre
+  const riding = ride.state !== 'idle' || !!wo.player || !!race.session || !!online.session || !!ride.interrupted;
+  const endSession = () => {
+    setConfirmEnd(false);
+    const recorded = ride.state !== 'idle';
+    if (race.session) race.abandon();
+    if (wo.player) wo.stop();
+    else if (ride.state !== 'idle') rideControls.stop();
+    if (online.session) online.leave();
+    // Rien d'enregistré (ou sortie trop courte pour être gardée) : retour à l'accueil, sans écran de fin
+    if (!recorded) go('home');
+    else setTimeout(() => { if (!finishRef.current) go('home'); }, 300);
+  };
+  const finishInfo: FinishInfo | null = (() => {
+    const f = finishFor;
+    const r = ride.finished;
+    if (!f || !r || r.id !== f.rideId) return null;
+    // Une course a eu lieu pendant cette sortie (lancée par soi ou par le salon) : son résultat est fêté
+    const me = race.last && race.last.startAt >= f.at - 120_000 ? race.last.results.find((x) => x.isMe) : undefined;
+    return {
+      name: r.name, summary: summarize(r), xpBefore: f.xp, xpAfter: game.xp, slicesBefore: f.slices, slicesAfter: game.slices,
+      achievements: ACHIEVEMENTS.filter((a) => (game.unlocked[a.id] ?? 0) >= f.at),
+      race: me && race.last ? { position: me.position, of: race.last.results.length, name: race.last.name } : null,
+      workout: f.activity === 'workout' && wo.result ? { name: wo.result.workout.name, completed: wo.result.completed, ftpEstimate: wo.result.ftpEstimate } : null,
+    };
+  })();
   const deviceCards = (
     <div className="devices" aria-label="Appareils">
       <DeviceCard
@@ -345,8 +451,8 @@ export default function App() {
 
   const workoutCard = (
     <ErrorBoundary name="Entraînements">
-      <WorkoutCard ftp={wo.ftp} onFtp={wo.setFtp} library={wo.library} player={wo.player} result={wo.result} connected={connected}
-        onStart={wo.start} onPause={wo.pause} onResume={wo.resume} onSkip={wo.skip} onStop={wo.stop} onIntensity={wo.setIntensity}
+      <WorkoutCard ftp={wo.ftp} onFtp={wo.setFtp} library={wo.library} player={wo.player} result={wo.result} connected={!!wo.player || screen === 'details' || connected}
+        onStart={wo.player ? wo.start : launchWorkout} onPause={wo.pause} onResume={wo.resume} onSkip={wo.skip} onStop={wo.stop} onIntensity={wo.setIntensity}
         onAdd={wo.addCustom} onRemove={wo.removeCustom} onClearResult={wo.clearResult}
         interrupted={wo.interrupted && !wo.player ? { name: wo.interrupted.workout.name, elapsedS: wo.interrupted.elapsedS, totalS: totalDuration(wo.interrupted.workout) } : null}
         onResumeInterrupted={() => { wo.resumeInterrupted(); if (ride.interrupted) ride.restoreInterrupted(); }}
@@ -358,11 +464,25 @@ export default function App() {
     <ErrorBoundary name="Courses">
       <RaceCard session={race.session} live={race.live} last={race.last} history={race.history}
         routeName={routes.selected.name} routeLengthM={routeLength(routes.selected)} routeMode={road.mode === 'route'}
-        connected={connected} ftp={wo.ftp} weightKg={ride.weightKg}
+        connected={screen === 'details' || connected} ftp={wo.ftp} weightKg={ride.weightKg}
         online={online.session ? { kind: online.session.kind, status: online.status.status } : null}
         onlineRace={onlineRace ?? scheduled} optOut={race.optOut} notice={online.notice} clockOffset={online.clockOffset()}
-        onSolo={race.startSolo} onAnnounce={(l, at, n) => online.announceRace(l, at, n)} onOptOut={race.setOptOut}
-        onAbandon={race.abandon} onClearLast={race.clearLast} />
+        onSolo={(laps, wkg, count) => startLaunch({ detail: `${count} adversaires virtuels`, action: () => race.startSolo(laps, wkg, count) })}
+        onAnnounce={(l, at, n) => { online.announceRace(l, at, n); startLaunch({ detail: n }); }} onOptOut={race.setOptOut}
+        onAbandon={() => setConfirmEnd(true)} onClearLast={race.clearLast} />
+    </ErrorBoundary>
+  );
+
+  // Le salon / monde libre : sur la page de préparation, puis à côté de la route pendant qu'on roule
+  const onlineCard = (
+    <ErrorBoundary name="En ligne">
+      <OnlineCard profile={online.profile} onProfile={online.setProfile} session={online.session} status={online.status} riders={online.riders}
+        routeId={routes.selected.id} routeName={routes.selected.name} routeShareable={routes.selected.source !== 'gpx'}
+        routeMode myDistanceM={ride.live.distanceM} routeLengthM={routeLength(ride.route)}
+        onJoin={online.join} onLeave={online.leave} variant={entry === 'world' ? 'world' : 'private'}
+        groupStart={groupStart ? { startAt: groupStart.startAt, by: groupStart.by } : null} now={now}
+        onStartTogether={activity === 'ride' ? () => online.announceRace(0, Date.now() + 15_000, 'Sortie de groupe') : undefined}
+        onRideNow={activity === 'ride' && screen !== 'ride' ? () => startLaunch({ startRide: true }) : undefined} />
     </ErrorBoundary>
   );
 
@@ -378,7 +498,7 @@ export default function App() {
         <div className="brand">
           <h1>BikeCake</h1>
         </div>
-        <button className={`pill pill-${trainerPill.cls}`} onClick={() => go('ride')} title="Appareils">
+        <button className={`pill pill-${trainerPill.cls}`} onClick={() => setShowEquip(true)} title="Appareils">
           <i aria-hidden="true" />{trainerPill.text}
         </button>
         <button className="icon-btn settings" onClick={() => setShowSettings(true)} aria-label="Réglages" title="Réglages">
@@ -386,24 +506,23 @@ export default function App() {
         </button>
       </header>
 
-      <NavBar screen={screen} onChange={go} badges={{ ride: !!(wo.player || race.session || ride.state !== 'idle'), race: !!(onlineRace && onlineRace.startAt > Date.now()) }} />
+      <NavBar screen={screen} onChange={go} riding={riding} />
 
       <main className="screens">
         {/* ---------- Rouler ---------- */}
         <section className="screen ride-screen" hidden={screen !== 'ride'} aria-label="Rouler">
-          <SupportBanner />
+          <div className="ride-top">
+            <div className="ride-top-text">
+              <span className="ride-top-mode">{ENTRY_TITLE[entry]} · {wo.player ? wo.player.workout.name : race.session ? race.session.name : ACTIVITY_TITLE[activity]}</span>
+              <b>{routes.selected.name}</b>
+            </div>
+            {riding
+              ? <button className="btn stop" onClick={() => setConfirmEnd(true)}>{race.session ? 'Abandonner' : 'Terminer'}</button>
+              : <button className="btn ghost" onClick={() => go('home')}>‹ Accueil</button>}
+          </div>
           <div className="ride-layout">
             <div className="ride-main">
-              {road.mode !== 'route' && (
-                <section className="card world-hint">
-                  <div>
-                    <strong>Vue 3D</strong>
-                    <div className="muted small">La route en 3D s’affiche en mode « Parcours » (la pente suit le profil).</div>
-                  </div>
-                  <button className="btn small primary" onClick={() => setModeRequest((r) => ({ mode: 'route', n: (r?.n ?? 0) + 1 }))}>Passer en Parcours</button>
-                </section>
-              )}
-              {road.mode === 'route' && !vitrine && (
+              {!vitrine && (
                 <section className="card world-card">
                   <ErrorBoundary name="Vue 3D">
                     <World3D
@@ -431,6 +550,7 @@ export default function App() {
                         } : groupCountdown !== null ? { countdown: groupCountdown, of: online.riders.length + 1, remainingKm: 0 } : null,
                         draft: draft.leader ? { leader: draft.leader.name, pct: Math.round((1 - draft.factor) * 100) } : null,
                         segment: seg.live && { name: seg.live.segment.name, elapsedS: seg.live.elapsedS, remainingM: seg.live.remainingM, pbS: seg.live.pbS },
+                        alert: hudAlert,
                       }}
                     />
                   </ErrorBoundary>
@@ -456,7 +576,6 @@ export default function App() {
                         : ` — record : ${fmtSeconds(seg.result.previousPbS!)}`}
                     </div>
                   )}
-                  <button className="link" onClick={() => go('routes')}>Changer de route</button>
                 </section>
               )}
               <details className="card chart-card">
@@ -470,10 +589,11 @@ export default function App() {
             <div className="ride-side">
               <RidePanel state={ride.state} current={ride.current} interrupted={ride.interrupted} connected={connected}
                 onStart={() => ride.start()} onPause={ride.pause} onResume={ride.resume}
-                onStop={() => (wo.player ? wo.stop() : rideControls.stop())}
+                onStop={() => setConfirmEnd(true)}
                 onDiscard={ride.discard} onRestore={ride.restoreInterrupted} onFinishInterrupted={ride.finishInterrupted} />
-              {wo.player && workoutCard}
+              {(wo.player || (wo.interrupted && !race.session)) && workoutCard}
               {race.session && raceCard}
+              {online.session && screen === 'ride' && onlineCard}
               <ControlPanel trainer={s.trainer} capabilities={caps} enabled={connected} onTargetChange={setTarget} onResult={game.onCommand}
                 routeGradePct={ride.live.routeGradePct} onRoadChange={(grade, mode) => setRoad({ grade, mode })}
                 override={wo.player ? { label: wo.player.workout.name, watts: wo.player.targetW } : undefined} onGearChange={setGear} modeRequest={modeRequest} />
@@ -489,70 +609,52 @@ export default function App() {
 
         {/* ---------- Accueil ---------- */}
         <section className="screen" hidden={screen !== 'home'} aria-label="Accueil">
+          <SupportBanner />
           <Home name={online.profile.name} color={online.profile.color} xp={game.xp} slices={game.slices} unlocked={game.unlocked}
-            rideActive={ride.state !== 'idle' || !!wo.player || !!race.session} connected={connected}
-            onEntry={(e) => { if (e === 'solo') go('solo'); else { setOnlineKind(e); go('online'); } }} onRide={() => go('ride')} onGarage={() => go('garage')} onVitrine={startVitrine} />
+            rideActive={riding} connected={connected}
+            onEntry={(e) => { setEntry(e); go('mode'); }} onRide={() => go('ride')} onGarage={() => go('garage')} onVitrine={startVitrine} />
         </section>
 
-        {/* ---------- Solo ---------- */}
-        <section className="screen mode-screen" hidden={screen !== 'solo'} aria-label="Solo">
-          <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button><h2 className="screen-title">Solo</h2><p className="muted">Que veux-tu faire ?</p></div>
-          <ModeTiles items={SOLO} onPick={(id) => go(id)} kind="solo" />
+        {/* ---------- 1. Seul ou avec d'autres : que faire ? ---------- */}
+        <section className="screen mode-screen" hidden={screen !== 'mode'} aria-label={ENTRY_TITLE[entry]}>
+          <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button>
+            <h2 className="screen-title">{ENTRY_TITLE[entry]}</h2>
+            <p className="muted">{entry === 'solo' ? 'Que veux-tu faire ?' : entry === 'world' ? 'Tous les cyclistes en ligne, sur la route de ton choix. Que veux-tu faire ?' : 'Ton salon, avec les amis à qui tu donnes le code. Que voulez-vous faire ?'}</p></div>
+          {riding ? (
+            <section className="card"><p>Une sortie est déjà en cours.</p><button className="btn primary" onClick={() => go('ride')}>Y retourner</button></section>
+          ) : <ModeTiles items={activities(entry)} onPick={(a) => { setActivity(a); go('route'); }} kind="solo" />}
         </section>
 
-        {/* ---------- Balade : choisir sa route ---------- */}
-        <section className="screen mode-screen" hidden={screen !== 'routes'} aria-label="Balade">
-          <div className="mode-head"><button className="btn ghost back" onClick={() => go('solo')}>‹ Solo</button><h2 className="screen-title">Balade</h2><p className="muted">Choisis ta route, puis roule.</p></div>
+        {/* ---------- 2. D'où pars-tu ? ---------- */}
+        <section className="screen mode-screen" hidden={screen !== 'route'} aria-label="Départ">
+          <div className="mode-head"><button className="btn ghost back" onClick={() => go('mode')}>‹ {ENTRY_TITLE[entry]}</button>
+            <h2 className="screen-title">D’où pars-tu ?</h2>
+            <p className="muted">{ENTRY_TITLE[entry]} · {ACTIVITY_TITLE[activity]}{entry !== 'solo' ? ' · les routes GPX importées restent sur cet appareil : en ligne, choisis une route BikeCake.' : ''}</p></div>
           <ErrorBoundary name="Parcours">
-            <RoutePicker routes={routes.all} selectedId={routes.selected.id} locked={ride.state !== 'idle'}
-              onSelect={(id) => {
-                routes.select(id);
-                ride.resetDistance();
-                setModeRequest((r) => ({ mode: 'route', n: (r?.n ?? 0) + 1 }));
-                go('ride');
-              }}
-              onImport={routes.importGpx} onRemove={routes.remove} />
+            <RoutePicker routes={entry === 'solo' ? routes.all : routes.all.filter((r) => r.source !== 'gpx')} selectedId={routes.selected.id} locked={ride.state !== 'idle'}
+              onSelect={pickRoute} onImport={routes.importGpx} onRemove={routes.remove} pickLabel="Partir d’ici" />
           </ErrorBoundary>
         </section>
 
-        {/* ---------- Entraînement ---------- */}
-        <section className="screen mode-screen" hidden={screen !== 'workouts'} aria-label="Entraînement">
-          <div className="mode-head"><button className="btn ghost back" onClick={() => go('solo')}>‹ Solo</button><h2 className="screen-title">Entraînement</h2><p className="muted">Une séance guidée : le trainer tient les watts pour toi.</p></div>
-          {wo.player ? (
-            <section className="card">
-              <p>Séance « {wo.player.workout.name} » en cours.</p>
-              <button className="btn primary" onClick={() => go('ride')}>Revenir à la séance</button>
-            </section>
-          ) : workoutCard}
-        </section>
-
-        {/* ---------- Course ---------- */}
-        <section className="screen mode-screen" hidden={screen !== 'race'} aria-label="Course">
-          <div className="mode-head"><button className="btn ghost back" onClick={() => go('solo')}>‹ Solo</button><h2 className="screen-title">Course</h2><p className="muted">Contre des cyclistes virtuels, ou une course de groupe en ligne.</p></div>
-          <div>
-            {race.session ? (
+        {/* ---------- 3. Les détails : séance, course, salon ---------- */}
+        <section className="screen mode-screen" hidden={screen !== 'details'} aria-label={ACTIVITY_TITLE[activity]}>
+          <div className="mode-head"><button className="btn ghost back" onClick={() => go(invited && !online.session ? 'home' : 'route')}>‹ Départ</button>
+            <h2 className="screen-title">{ACTIVITY_TITLE[activity]}</h2>
+            <p className="muted">{ENTRY_TITLE[entry]} · {routes.selected.name}</p></div>
+          <div className="details-grid">
+            {entry !== 'solo' && screen !== 'ride' && onlineCard}
+            {activity === 'workout' && (wo.player ? (
+              <section className="card">
+                <p>Séance « {wo.player.workout.name} » en cours.</p>
+                <button className="btn primary" onClick={() => go('ride')}>Revenir à la séance</button>
+              </section>
+            ) : workoutCard)}
+            {activity === 'race' && (race.session ? (
               <section className="card">
                 <p>{race.session.name} : course en cours.</p>
                 <button className="btn primary" onClick={() => go('ride')}>Revenir à la course</button>
               </section>
-            ) : raceCard}
-          </div>
-        </section>
-
-        {/* ---------- En ligne : salon ---------- */}
-        <section className="screen mode-screen" hidden={screen !== 'online'} aria-label={onlineKind === 'world' ? 'Monde libre' : 'Salon privé'}>
-          <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button>
-            <h2 className="screen-title">{onlineKind === 'world' ? 'Monde libre' : 'Salon privé'}</h2>
-            <p className="muted">{onlineKind === 'world' ? 'Tous les cyclistes en ligne roulent ensemble sur la même route.' : 'Crée un salon et partage le code, ou rejoins celui d’un ami.'}</p></div>
-          <div>
-            <ErrorBoundary name="En ligne">
-              <OnlineCard profile={online.profile} onProfile={online.setProfile} session={online.session} status={online.status} riders={online.riders}
-                routeId={routes.selected.id} routeName={routes.selected.name} routeShareable={routes.selected.source !== 'gpx'}
-                routeMode={road.mode === 'route'} myDistanceM={ride.live.distanceM} routeLengthM={routeLength(ride.route)}
-                onJoin={online.join} onLeave={online.leave} variant={onlineKind}
-                groupStart={groupStart ? { startAt: groupStart.startAt, by: groupStart.by } : null} now={now}
-                onStartTogether={() => online.announceRace(0, Date.now() + 15_000, 'Sortie de groupe')} />
-            </ErrorBoundary>
+            ) : raceCard)}
           </div>
         </section>
 
@@ -598,6 +700,39 @@ export default function App() {
       )}
 
       <Toast item={game.toasts[0]} onDone={game.dismissToast} />
+      {launch && (
+        <WorldLoading launch={launch} route={routes.selected}
+          trainer={{ connected, connecting: s.trainerState === 'connecting' || s.trainerState === 'reconnecting', label: trainerPill.text }}
+          online={launch.online ? { status: online.status.status, riders: online.riders.length } : null}
+          onConnect={() => s.connectTrainer()} onDemo={s.startDemo} onGo={goLaunch} onCancel={cancelLaunch} />
+      )}
+      {confirmEnd && (
+        <Confirm title={race.session ? 'Abandonner la course ?' : wo.player ? 'Terminer la séance ?' : 'Terminer la sortie ?'}
+          confirmLabel={race.session ? 'Abandonner' : 'Terminer'} danger onConfirm={endSession} onCancel={() => setConfirmEnd(false)}>
+          {race.session ? (
+            <p>{race.session.state === 'countdown' ? 'Le départ n’est pas encore donné.' : <>Tu es <b>{race.live.find((x) => x.isMe)?.position ?? '–'}<sup>e</sup></b> sur {race.live.length}, il reste <b>{Math.max(0, (race.session.distanceM - ride.live.distanceM) / 1000).toFixed(1)} km</b>.</>} Un abandon ne compte pas au classement.</p>
+          ) : wo.player ? (
+            <p>Il reste <b>{Math.ceil(Math.max(0, totalDuration(wo.player.workout) - wo.player.elapsedS) / 60)} min</b> de séance. Elle sera enregistrée telle quelle.</p>
+          ) : ride.state !== 'idle' ? (
+            <p>{rideDistance >= 50 ? <>Tu as roulé <b>{(rideDistance / 1000).toFixed(1)} km</b>. </> : null}La sortie sera enregistrée dans « Mes sorties ».</p>
+          ) : (
+            <p>Tu quittes {online.session ? 'le monde en ligne' : 'la route'} et reviens à l’accueil.</p>
+          )}
+        </Confirm>
+      )}
+      {finishInfo && (
+        <FinishScreen info={finishInfo}
+          onClose={() => { setFinishFor(null); ride.closeSummary(); go('home'); }}
+          onRides={() => { setFinishFor(null); go('me'); }} onResults={() => { setFinishFor(null); setActivity('race'); go('details'); }} onAdoptFtp={(v) => wo.setFtp(v)} ftp={wo.ftp} />
+      )}
+      {showEquip && (
+        <div className="modal-back" onClick={(e) => e.target === e.currentTarget && setShowEquip(false)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label="Équipement">
+            <header><h2>Équipement</h2><button className="icon-btn" onClick={() => setShowEquip(false)} aria-label="Fermer">✕</button></header>
+            {deviceCards}
+          </div>
+        </div>
+      )}
       {vitrine && (
         <ErrorBoundary name="Vitrine">
           <Vitrine
@@ -617,7 +752,7 @@ export default function App() {
               setVitrine(false);
               if (caps?.source === 'demo') void s.disconnectTrainer();
               if (!isOnboarded()) setShowOnboarding(true);
-              go('ride');
+              go('home');
             }}
           />
         </ErrorBoundary>

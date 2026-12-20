@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { stressScore, totalDuration, zoneFor, type Block, type Workout } from '../workout/model';
 import type { WorkoutPlayer } from '../workout/player';
 import { parseZwo } from '../workout/zwo';
@@ -32,6 +32,8 @@ const fmtMin = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)} h ${String(M
 /** Bibliothèque, import .zwo, éditeur simple et lecteur de séance. */
 export function WorkoutCard(p: Props) {
   const [ftpText, setFtpText] = useState(String(p.ftp));
+  // FTP changée ailleurs (écran de fin d'un test FTP, Réglages) : le champ suit
+  useEffect(() => setFtpText(String(p.ftp)), [p.ftp]);
   const [importMsg, setImportMsg] = useState<{ ok: boolean; msg: string } | null>(null);
   const [building, setBuilding] = useState(false);
   const [armed, setArmed] = useState<string | null>(null);

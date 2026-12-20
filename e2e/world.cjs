@@ -85,10 +85,10 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [3D] $
   await p.waitForTimeout(300);
   check(((await p.locator('.world').boundingBox()).height) < 820 - 100, 'sortie de l’immersion (la 3D ne prend plus tout l’écran)');
 
-  // Libre : la 3D disparaît (elle ne sert qu'au Parcours), sans fuite d'erreur
+  // Libre : on reste sur la route en 3D (seule la pente n'est plus envoyée au trainer), sans fuite d'erreur
   await p.getByRole('tab', { name: 'Libre' }).click();
   await p.waitForTimeout(500);
-  check((await p.locator('.world').count()) === 0, 'hors Parcours, la 3D est libérée');
+  check((await p.locator('.world').count()) === 1, 'en mode Libre, la 3D reste affichée');
   check(errors.length === 0, `aucune erreur JavaScript ${errors.join(' ')}`);
   if (process.argv[2]) await p.screenshot({ path: `${process.argv[2]}/world-e2e.png` });
   await b.close();
