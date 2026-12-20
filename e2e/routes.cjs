@@ -33,7 +33,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [route
 
   await nav(p, 'Routes');
   const names = await routesCard.locator('.route-info strong').allInnerTexts();
-  check(names.join('|') === 'Boucle des Collines|Col du Belvédère|Le Grand Plat', `3 routes au choix : ${names.join(', ')}`);
+  check(['Boucle des Collines', 'Col du Belvédère', 'Le Grand Plat', 'Les Quais', 'La Corniche', 'Route du Glacier'].every((n) => names.includes(n)), `routes au choix, par monde : ${names.join(', ')}`);
 
   // Choisir le Macaron
   await routesCard.locator('li', { hasText: 'Col du Belvédère' }).getByRole('button', { name: /Partir d’ici/ }).click();

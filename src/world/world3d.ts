@@ -7,6 +7,7 @@ import type { Route } from '../ride/route';
 import { Track, noise2, rng, terrainHeight } from './track';
 import { loadDem } from './dem';
 import { DEFAULT_LOOK, modelKey, type Look } from '../look';
+import { buildCity, buildCoast, buildMountain } from './decor';
 import { makeRider3D, type Rider3D } from './rider3d';
 import { cameraShot, cinemaShot, type CameraView } from './cameras';
 import { asphaltTexture, grassTexture, gravelTexture } from './textures';
@@ -124,8 +125,10 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   const atlasP: Promise<THREE.Texture | null> = photo ? loadImpostorAtlas(renderer).catch(() => null) : Promise.resolve(null);
   const humanP: Promise<HumanTemplate | null> = photo ? loadHuman().catch(() => null) : Promise.resolve(null);
   const scene = new THREE.Scene();
-  const haze = new THREE.Color(low ? COLORS.fog : '#cfd9e2');
-  scene.fog = low ? new THREE.Fog(haze, 250, 1600) : photo ? new THREE.Fog(haze, 220, 3000) : new THREE.Fog(haze, 300, 3200);
+  // Brume : rosée au Vallon (qualité légère), fraîche en montagne et en ville, plus bleutée sur la côte
+  const haze = new THREE.Color(route.source !== 'gpx' && route.world === 'montagne' ? '#dfe7ee' : route.world === 'cote' ? (low ? '#e6eef3' : '#d4e2ec') : low ? COLORS.fog : '#cfd9e2');
+  const farWorld = route.world === 'montagne' || route.world === 'cote';
+  scene.fog = low ? new THREE.Fog(haze, farWorld ? 500 : 250, farWorld ? 3200 : 1600) : photo ? new THREE.Fog(haze, 220, 3000) : new THREE.Fog(haze, 300, 3200);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 6000);
 
   // Soleil de fin d'après-midi, assez haut pour éclairer les montées
@@ -201,7 +204,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
       new Promise<boolean>((r) => setTimeout(() => r(false), 15_000)),
     ]).catch(() => false);
   }
-  const margin = realRelief ? 1700 : 1100;
+  const margin = realRelief ? 1700 : track.world === 'montagne' ? 1900 : 1100;
   // Altitudes « réelles » (centaines de mètres) ramenées à l'échelle des couleurs du relief inventé
   let roadMin = Infinity;
   for (let d = 0; d < track.length; d += 50) roadMin = Math.min(roadMin, track.at(d).y);
@@ -225,7 +228,8 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     const y = terrainHeight(track, x, z);
     pos.setY(i, y);
     const yc = y - colorBase;
-    if (low) tmp.copy(COLORS.grassLow).lerp(COLORS.grassHigh, Math.min(1, Math.max(0, (yc - 110) / 90)));
+    if (track.world !== 'vallon') worldColor(track, x, y, z, tmp);
+    else if (low) tmp.copy(COLORS.grassLow).lerp(COLORS.grassHigh, Math.min(1, Math.max(0, (yc - 110) / 90)));
     else {
       // prairie au fond, herbe plus sèche en hauteur, avec des taches (variations de 1 à 2 km et de 150 m)
       const k = Math.min(1, Math.max(0, (yc - 90) / 140));
@@ -257,7 +261,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
       }
     }
     // Photo : la photo porte déjà la couleur de l'herbe ; les couleurs de sommets ne font que nuancer
-    if (kit) {
+    if (kit && track.world === 'vallon') {
       const white = new THREE.Color(1, 1, 1);
       for (let i = 0; i < pos.count; i++) {
         tmp.fromArray(colors, i * 3).multiplyScalar(1.2);
@@ -266,13 +270,14 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
       }
     }
     // Coordonnées de texture en mètres : l'herbe se répète tous les 9 m (2,5 m en photo, avec anti-répétition)
-    const tile = kit ? kit.grassTileM : 9;
+    const tile = kit && track.world === 'vallon' ? kit.grassTileM : 9;
     const uv = tg.attributes.uv as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / tile, pos.getZ(i) / tile);
   }
   let groundMat: THREE.Material;
   if (low) groundMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  else if (kit) groundMat = kit.ground;
+  else if (kit && track.world === 'vallon') groundMat = kit.ground;
+  else if (track.world === 'ville') groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
   else {
     const gt = grassTexture();
     textures.push(gt);
@@ -317,13 +322,21 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     m.receiveShadow = !low;
     scene.add(m);
   };
+  if (track.world === 'ville') {
+    // Ville : trottoirs (béton clair, un peu plus haut que la chaussée) et lignes de rive
+    const walk = low ? '#cbc6bc' : new THREE.MeshStandardMaterial({ color: '#cfcac0', roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
+    ribbon(1.5, 5.2, 0.6, walk);
+    ribbon(1.5, -5.2, 0.6, walk);
+  }
   if (low) {
     ribbon(3.6, 0, 0.45, COLORS.road);
     ribbon(0.25, 3.4, 0.5, COLORS.roadEdge);
     ribbon(0.25, -3.4, 0.5, COLORS.roadEdge);
   } else if (kit) {
-    ribbon(1.1, 4.4, 0.4, kit.shoulder, kit.gravelTileM);
-    ribbon(1.1, -4.4, 0.4, kit.shoulder, kit.gravelTileM);
+    if (track.world !== 'ville') {
+      ribbon(1.1, 4.4, 0.4, kit.shoulder, kit.gravelTileM);
+      ribbon(1.1, -4.4, 0.4, kit.shoulder, kit.gravelTileM);
+    }
     ribbon(3.6, 0, 0.45, kit.road, kit.roadTileM);
   } else {
     const at = asphaltTexture();
@@ -331,8 +344,10 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     textures.push(at, gv);
     const roadMat = new THREE.MeshStandardMaterial({ map: at, roughness: 0.88, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
     const shoulderMat = new THREE.MeshStandardMaterial({ map: gv, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
-    ribbon(1.1, 4.4, 0.4, shoulderMat, 3);
-    ribbon(1.1, -4.4, 0.4, shoulderMat, 3);
+    if (track.world !== 'ville') {
+      ribbon(1.1, 4.4, 0.4, shoulderMat, 3);
+      ribbon(1.1, -4.4, 0.4, shoulderMat, 3);
+    }
     ribbon(3.6, 0, 0.45, roadMat, 8);
   }
 
@@ -344,8 +359,11 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   if (atlas) textures.push(atlas);
   const plantings: Planting[] = [];
   const rand = rng(42);
-  const maxPine = low ? 300 : 700;
-  const maxMer = low ? 200 : photo ? 1100 : 500;
+  // Par monde : prés et bosquets (Vallon), sapins (montagne), pins et feuillus clairsemés (côte) ; la ville a ses arbres d'alignement
+  const tw = track.world;
+  const maxPine = tw === 'ville' ? 0 : tw === 'montagne' ? (low ? 520 : 1400) : tw === 'cote' ? (low ? 60 : 160) : low ? 300 : 700;
+  const maxMer = tw === 'ville' ? 0 : tw === 'montagne' ? (low ? 40 : 120) : tw === 'cote' ? (low ? 50 : 140) : low ? 200 : photo ? 1100 : 500;
+  const pineShare = tw === 'montagne' ? 0.9 : 0.58;
   // Qualité élevée : sapins en étages, feuillus ronds, ombres portées ; légère : formes simples
   const pineGeo = low
     ? new THREE.ConeGeometry(3.2, 11, 6)
@@ -367,8 +385,11 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     if (near < 14 || near > 900) continue;
     if (near > 250 && rand() < 0.6) continue; // plus dense près de la route
     const y = terrainHeight(track, x, z);
+    if ((tw === 'cote' || tw === 'ville') && y < track.seaLevel + 1.5) continue; // pas dans l'eau
+    if (tw === 'montagne' && y > track.base + 560) continue; // pas de forêt dans la neige
     const s = 0.7 + rand() * 0.8;
-    const isPine = !atlas && rand() < 0.58; // photo : uniquement des arbres « vrais »
+    // photo : feuillus « vrais » ; sapins dessinés seulement en montagne
+    const isPine = (!atlas || tw === 'montagne') && rand() < pineShare;
     if (isPine && nPine < maxPine) {
       mtx.compose(new THREE.Vector3(x, y + 7 * s, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s));
       pine.setMatrixAt(nPine, mtx);
@@ -393,8 +414,10 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   meringue.count = nMer;
   trunk.count = nTrunk;
   scene.add(pine, meringue, trunk);
-  // Qualité élevée : buissons et touffes le long de la route (détail de près)
-  if (atlas) {
+  // Qualité élevée : buissons et touffes le long de la route (détail de près) ; pas en ville
+  if (tw === 'ville') {
+    /* trottoirs et arbres d'alignement à la place */
+  } else if (atlas) {
     // Photo : arbustes (imposteurs) le long de la route
     const rb = rng(99);
     for (let k = 0; k < 500; k++) {
@@ -428,6 +451,19 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     bush.count = n;
     scene.add(bush);
   }
+
+  // Décor du monde : ville, côte ou montagne
+  if (tw !== 'vallon') {
+    onProgress?.(tw === 'ville' ? 'Construction de la ville…' : tw === 'cote' ? 'La mer, les plages, le phare…' : 'Rochers et chalets…');
+    await nextFrame();
+    const ctx = { scene, track, low, bounds: { minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, margin }, textures };
+    if (tw === 'ville') buildCity(ctx);
+    else if (tw === 'cote') buildCoast(ctx);
+    else buildMountain(ctx);
+  }
+  // Inventaire du décor (développement : vérifié par les tests)
+  const decorInfo: Record<string, number> = {};
+  for (const o of scene.children) if (o.name) decorInfo[o.name] = (decorInfo[o.name] ?? 0) + ((o as THREE.InstancedMesh).isInstancedMesh ? (o as THREE.InstancedMesh).count : 1);
 
   // Arche de départ
   const start = track.at(0);
@@ -734,7 +770,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     renderer.info.reset(); // une image = toutes les passes (rendu, occlusion, sortie)
     if (composer) composer.render();
     else renderer.render(scene, camera);
-    if (import.meta.env.DEV) (window as unknown as { __bikecake3d?: object }).__bikecake3d = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, view: shotView, ao: !!ao?.enabled, post: !!composer, relief: realRelief ? 'réel' : 'inventé', arches: [...markers.values()].filter((e) => e.group.visible).map((e) => e.label) };
+    if (import.meta.env.DEV) (window as unknown as { __bikecake3d?: object }).__bikecake3d = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, view: shotView, ao: !!ao?.enabled, post: !!composer, relief: realRelief ? 'réel' : 'inventé', world: track.world, decor: decorInfo, arches: [...markers.values()].filter((e) => e.group.visible).map((e) => e.label) };
   };
   // Hauteur du sol sous la caméra (pour qu'elle ne passe jamais sous le relief), mise en cache.
   const hCache = new Map<string, number>();
@@ -835,3 +871,42 @@ function nameSprite(name: string, color: string): THREE.Sprite {
 
 /** Couleurs de cadre des autres cyclistes. */
 const FRAMES = ['#e8344e', '#2f6fdf', '#f0c987', '#7a5cff', '#20242c', '#4fd1a5'];
+
+const WC = {
+  pave: new THREE.Color('#aaa59b'),
+  paveDark: new THREE.Color('#8f8b84'),
+  park: new THREE.Color('#6f9a4a'),
+  sand: new THREE.Color('#e4d19c'),
+  wetSand: new THREE.Color('#c4ad7c'),
+  garrigue: new THREE.Color('#9a9a58'),
+  pinewood: new THREE.Color('#6f8a45'),
+  alp: new THREE.Color('#6f9a45'),
+  alpHigh: new THREE.Color('#8f9a63'),
+  scree: new THREE.Color('#8d877f'),
+  snow: new THREE.Color('#f2f5f8'),
+};
+
+/** Couleur du sol selon le monde (ville, côte, montagne). */
+function worldColor(track: Track, x: number, y: number, z: number, out: THREE.Color) {
+  const n = noise2(x / 160 + 4, z / 160 - 9);
+  if (track.world === 'ville') {
+    // Pavés et béton, avec des parcs
+    out.copy(WC.pave).lerp(WC.paveDark, noise2(x / 40, z / 40) * 0.5);
+    if (n > 0.62) out.lerp(WC.park, Math.min(1, (n - 0.62) * 6));
+    if (y < track.seaLevel + 0.5) out.copy(WC.paveDark);
+    return;
+  }
+  if (track.world === 'cote') {
+    const h = y - track.seaLevel;
+    if (h < 0.4) out.copy(WC.wetSand);
+    else if (h < 4) out.copy(WC.sand).lerp(WC.garrigue, Math.max(0, (h - 2.5) / 1.5));
+    else out.copy(WC.garrigue).lerp(WC.pinewood, n * 0.7);
+    return;
+  }
+  // Montagne : alpages, éboulis, puis neige (limite irrégulière)
+  const h = y - track.base;
+  out.copy(WC.alp).lerp(WC.alpHigh, Math.min(1, Math.max(0, h / 420)));
+  if (h > 330) out.lerp(WC.scree, Math.min(1, (h - 330) / 160));
+  const snowLine = 540 + 80 * (n - 0.5);
+  if (h > snowLine) out.lerp(WC.snow, Math.min(1, (h - snowLine) / 60));
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Route } from '../ride/route';
-import { climbPerLap, routeLength } from '../ride/route';
+import { WORLDS, climbPerLap, routeLength, worldOf } from '../ride/route';
 import { getWorld3DState, onWorld3DState, type World3DState } from '../world/status';
 import { MiniMap } from './RoutePicker';
 
@@ -65,7 +65,7 @@ export function WorldLoading(p: Props) {
         <div className="wl-mode">{p.launch.mode}</div>
         <h2 className="wl-route">{p.route.name}</h2>
         <div className="wl-facts muted">
-          {(L / 1000).toFixed(1)} km · +{Math.round(climbPerLap(p.route))} m{p.launch.detail ? ` · ${p.launch.detail}` : ''}
+          {p.route.source === 'gpx' ? 'Ta route' : WORLDS.find((w) => w.id === worldOf(p.route))?.name} · {(L / 1000).toFixed(1)} km · +{Math.round(climbPerLap(p.route))} m{p.launch.detail ? ` · ${p.launch.detail}` : ''}
         </div>
         <MiniMap route={p.route} />
         <ul className="wl-steps">

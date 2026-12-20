@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { climbPerLap, routeLength, type Route } from '../ride/route';
+import { WORLDS, climbPerLap, routeLength, worldOf, type Route } from '../ride/route';
 import { Track } from '../world/track';
 import { loadPbs } from '../ride/segments';
 import { fmtDuration } from './RidePanel';
@@ -62,48 +62,61 @@ export function RoutePicker({ routes, selectedId, locked, onSelect, onImport, on
     if (fileRef.current) fileRef.current.value = '';
   };
 
+  const item = (r: Route) => (
+        <li key={r.id} className={r.id === selectedId ? 'selected' : ''}>
+          <MiniMap route={r} />
+          <div className="route-info">
+            <strong>{r.name}</strong>
+            <span className="muted small">
+              {(routeLength(r) / 1000).toFixed(1)} km · +{Math.round(climbPerLap(r))} m · {r.loop === false ? 'aller simple' : 'boucle'}{r.source === 'gpx' ? ' · GPX' : ''}
+            </span>
+            {r.description && <span className="muted small">{r.description}</span>}
+            {(r.segments ?? []).map((s) => {
+              const pb = pbs[`${r.id}:${s.id}`]?.timeS;
+              return (
+                <span key={s.id} className="small seg">
+                  ⏱ {s.name} ({((s.endM - s.startM) / 1000).toFixed(1)} km) · {pb !== undefined ? <>record <b className="num">{fmtDuration(pb)}</b></> : 'pas encore de record'}
+                </span>
+              );
+            })}
+            <div className="row">
+              {pickLabel ? (
+                <button className="btn small primary" disabled={locked} onClick={() => onSelect(r.id)} aria-label={`${pickLabel} : ${r.name}`}>{pickLabel}</button>
+              ) : r.id === selectedId ? (
+                <span className="chip chip-ok">Choisie</span>
+              ) : (
+                <button className="btn small primary" disabled={locked} onClick={() => onSelect(r.id)}>Choisir</button>
+              )}
+              {r.source === 'gpx' && (
+                <button className="link" onClick={() => (armed === r.id ? (onRemove(r.id), setArmed(null)) : setArmed(r.id))} onBlur={() => setArmed(null)}>
+                  {armed === r.id ? 'Toucher encore pour supprimer' : 'Supprimer'}
+                </button>
+              )}
+            </div>
+          </div>
+        </li>
+  );
+  // Les routes par monde ; les routes importées (GPX) à part
+  const groups = [
+    ...WORLDS.map((w) => ({ ...w, routes: routes.filter((r) => r.source !== 'gpx' && worldOf(r) === w.id) })),
+    { id: 'gpx', name: 'Tes routes', desc: 'Importées en GPX, avec leur vrai relief alentour.', routes: routes.filter((r) => r.source === 'gpx') },
+  ].filter((g) => g.routes.length);
+
   return (
     <section className="card routes">
       <header>
         <h2>Parcours</h2>
         {locked && <span className="muted small">Terminez la sortie pour changer de route</span>}
       </header>
-      <ul className="route-list">
-        {routes.map((r) => (
-          <li key={r.id} className={r.id === selectedId ? 'selected' : ''}>
-            <MiniMap route={r} />
-            <div className="route-info">
-              <strong>{r.name}</strong>
-              <span className="muted small">
-                {(routeLength(r) / 1000).toFixed(1)} km · +{Math.round(climbPerLap(r))} m · {r.loop === false ? 'aller simple' : 'boucle'}{r.source === 'gpx' ? ' · GPX' : ''}
-              </span>
-              {r.description && <span className="muted small">{r.description}</span>}
-              {(r.segments ?? []).map((s) => {
-                const pb = pbs[`${r.id}:${s.id}`]?.timeS;
-                return (
-                  <span key={s.id} className="small seg">
-                    ⏱ {s.name} ({((s.endM - s.startM) / 1000).toFixed(1)} km) · {pb !== undefined ? <>record <b className="num">{fmtDuration(pb)}</b></> : 'pas encore de record'}
-                  </span>
-                );
-              })}
-              <div className="row">
-                {pickLabel ? (
-                  <button className="btn small primary" disabled={locked} onClick={() => onSelect(r.id)} aria-label={`${pickLabel} : ${r.name}`}>{pickLabel}</button>
-                ) : r.id === selectedId ? (
-                  <span className="chip chip-ok">Choisie</span>
-                ) : (
-                  <button className="btn small primary" disabled={locked} onClick={() => onSelect(r.id)}>Choisir</button>
-                )}
-                {r.source === 'gpx' && (
-                  <button className="link" onClick={() => (armed === r.id ? (onRemove(r.id), setArmed(null)) : setArmed(r.id))} onBlur={() => setArmed(null)}>
-                    {armed === r.id ? 'Toucher encore pour supprimer' : 'Supprimer'}
-                  </button>
-                )}
-              </div>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {groups.map((g) => (
+        <div key={g.id} className={`world-group world-${g.id}`}>
+          <h3 className="world-name">{g.name}</h3>
+          <p className="muted small world-desc">{g.desc}</p>
+          <ul className="route-list">
+            {g.routes.map(item)}
+          </ul>
+        </div>
+      ))}
       <div className="row" style={{ marginTop: 10 }}>
         <button className="btn small" onClick={() => fileRef.current?.click()}>Importer une route GPX</button>
         <input ref={fileRef} type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden aria-label="Fichier GPX" onChange={(e) => onFile(e.target.files?.[0])} />

@@ -2,7 +2,7 @@
 // La route suit exactement le profil du parcours : l'altitude à une distance donnée est celle
 // que la physique et le trainer utilisent.
 
-import { elevationAt, routeLength, type Route } from '../ride/route';
+import { elevationAt, routeLength, worldOf, type Route, type WorldId } from '../ride/route';
 import type { DemSampler } from './dem';
 
 export interface TrackPoint {
@@ -38,6 +38,14 @@ export class Track {
    */
   readonly vScale: number;
   private readonly baseY: number;
+  /** Monde de la route : son relief et son décor. */
+  readonly world: WorldId;
+  /** Centre et rayon du tracé (le monde côtier place la mer d'un côté). */
+  readonly cx: number;
+  readonly cz: number;
+  readonly radius: number;
+  /** Altitude affichée de la mer (monde côtier) : sous le point le plus bas de la route. */
+  readonly seaLevel: number;
   /** Facteur appliqué au tracé d'origine (≈ 1 pour une route GPX). */
   shapeScale = 1;
   /** Relief réel (routes GPX) : altitude du sol, et décalage pour l'aligner sur l'altitude de la route. */
@@ -48,9 +56,12 @@ export class Track {
 
   constructor(readonly route: Route, n = 4000) {
     this.length = routeLength(route);
-    this.vScale = route.source === 'gpx' ? 1 : 2.2;
+    // Montagne : les cols sont déjà hauts, on accentue moins
+    this.vScale = route.source === 'gpx' ? 1 : worldOf(route) === 'montagne' ? 1.5 : 2.2;
     this.baseY = Math.min(...route.points.map((p) => p[1]));
     this.closed = route.loop !== false;
+    this.world = route.source === 'gpx' ? 'vallon' : worldOf(route);
+    this.seaLevel = this.baseY - 2.5;
     // Une boucle « réelle » (GPX) garde son tracé ; une boucle générée est fermée par construction.
     this.n = n;
     // 1) Courbe brute (tracé GPX, ou forme générée), et sa longueur cumulée.
@@ -88,6 +99,28 @@ export class Track {
       this.xs[i] = (px[j] + (px[j + 1] - px[j]) * f) * scale;
       this.zs[i] = (pz[j] + (pz[j + 1] - pz[j]) * f) * scale;
     }
+    let sx = 0, sz = 0;
+    for (let i = 0; i < n; i++) { sx += this.xs[i]; sz += this.zs[i]; }
+    this.cx = sx / n;
+    this.cz = sz / n;
+    let r = 0;
+    for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(this.xs[i] - this.cx, this.zs[i] - this.cz));
+    this.radius = r || 1;
+  }
+
+  /** Altitude affichée la plus basse de la route (repère des reliefs inventés). */
+  get base() {
+    return this.baseY;
+  }
+
+  /**
+   * Monde côtier : position par rapport au rivage, de −1 (terres) à +1 (large). La mer est à l'est,
+   * avec une côte découpée (caps et anses).
+   */
+  coast(x: number, z: number): number {
+    const u = (x - this.cx) / this.radius;
+    // Côte : la mer couvre le tiers est ; ville : seulement un bassin portuaire à l'est
+    return u - (this.world === 'ville' ? 0.7 : 0.25) + (this.world === 'ville' ? 0.12 : 0.35) * (noise2(x / 520 + 3, z / 520 - 8) - 0.5) + 0.15 * (noise2(x / 150, z / 150) - 0.5);
   }
 
   /** Point de la route à une distance parcourue (en boucle). */
@@ -250,14 +283,49 @@ export function terrainHeight(track: Track, x: number, z: number): number {
       return road + (ground - road) * t * t * (3 - 2 * t);
     }
   }
-  const hills = 110 + 70 * noise2(x / 900, z / 900) + 25 * noise2(x / 260 + 7, z / 260 - 3);
-  // Au-delà de 272 m de la route, le relief ne dépend plus d'elle : inutile de chercher le point le plus proche.
-  const { dist, d } = track.nearest(x, z, 272);
-  if (dist >= 272) return hills;
+  const hills = worldHills(track, x, z);
+  // Au-delà de la zone de raccord, le relief ne dépend plus de la route : inutile de chercher le point le plus proche.
+  const blend = BLEND[track.world];
+  const flat = track.world === 'ville' ? 30 : 12;
+  const { dist, d } = track.nearest(x, z, flat + blend);
+  if (dist >= flat + blend) return hills;
   const road = track.at(d).y - 0.4;
-  const t = Math.min(1, Math.max(0, (dist - 12) / 260));
+  const t = Math.min(1, Math.max(0, (dist - flat) / blend));
   const k = t * t * (3 - 2 * t);
   return road + (hills - road) * k;
+}
+
+/** Largeur (m) du raccord entre le talus de la route et le relief du monde. */
+const BLEND: Record<WorldId, number> = { vallon: 260, ville: 80, cote: 140, montagne: 420 };
+
+/** Relief d'un monde, loin de la route. */
+export function worldHills(track: Track, x: number, z: number): number {
+  const b = track.base;
+  switch (track.world) {
+    case 'ville':
+    {
+      // La ville est presque plate (quelques mètres d'ondulation) ; à l'est, les quais tombent dans le port
+      const land = b - 0.6 + 3 * noise2(x / 420, z / 420);
+      const k = Math.min(1, Math.max(0, (track.coast(x, z) - 0.04) / 0.05));
+      return land + (track.seaLevel - 5 - land) * k;
+    }
+    case 'cote': {
+      // Plateau et collines côté terre, falaises, puis le fond de la mer
+      const c = track.coast(x, z);
+      const land = b + 18 + 55 * noise2(x / 700 + 2, z / 700) + 20 * noise2(x / 180, z / 180 + 4);
+      const k = Math.min(1, Math.max(0, (c + 0.05) / 0.3));
+      return land + (track.seaLevel - 18 - land) * k * k * (3 - 2 * k);
+    }
+    case 'montagne': {
+      // Crêtes (bruit « en arêtes ») de plus en plus hautes en s'éloignant de la vallée
+      const ridge = (u: number, v: number) => 1 - Math.abs(2 * noise2(u, v) - 1);
+      // Une large vallée autour de la route, des sommets au loin (jusqu'à ~1 200 m au-dessus de la vallée)
+      const far = Math.min(1, Math.max(0, (Math.hypot(x - track.cx, z - track.cz) - track.radius * 0.6) / 1400));
+      return b - 10 + (40 + 1150 * far * far) * ridge(x / 950 + 5, z / 950 - 2) ** 1.4 + (30 + 120 * far) * noise2(x / 260, z / 260) + 25 * noise2(x / 90, z / 90);
+    }
+    default:
+      return 110 + 70 * noise2(x / 900, z / 900) + 25 * noise2(x / 260 + 7, z / 260 - 3);
+  }
 }
 
 /** Générateur pseudo-aléatoire déterministe (mulberry32). */

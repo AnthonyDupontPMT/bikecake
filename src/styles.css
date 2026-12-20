@@ -1001,3 +1001,13 @@ input.text, .weight input, .ftp input, .block-row input, .block-row select, .rac
 @media (max-width: 700px) { .world.game .hud-stats { flex-wrap: nowrap; } .world.game .hud-stats > span { min-width: 0; padding: 4px 8px; } .world.game .hud-stats .hud-opt { display: none; } }
 /* En selle : la vue de jeu prend tout l'écran (menu de l'app et barre du haut masqués ; le menu de la sortie les remplace) */
 .shell.screen-ride:not(.vitrine-on) > .topbar, .shell.screen-ride:not(.vitrine-on) > .navbar { display: none; }
+/* Mondes : routes groupées par monde */
+.world-group + .world-group { margin-top: 18px; }
+.world-name { margin: 6px 0 0; font-size: 1.05rem; display: flex; align-items: center; gap: 8px; }
+.world-name::before { content: ''; width: 12px; height: 12px; border-radius: 4px; background: #7fae4f; }
+.world-ville .world-name::before { background: #8f98a6; }
+.world-cote .world-name::before { background: #2a8fc9; }
+.world-montagne .world-name::before { background: #e9eef3; box-shadow: inset 0 -4px 0 #8a857d; }
+.world-gpx .world-name::before { background: var(--berry); }
+.world-desc { margin: 2px 0 8px; }
+.world.game.menu-open .hud { top: calc(max(12px, env(safe-area-inset-top)) + 54px); }

@@ -30,7 +30,11 @@ trois entrées : **Accueil**, **Garage**, **Profil** ; pendant une sortie, **En 
 lançant une sortie depuis l'accueil : **Solo**, **Monde libre** (tout le monde sur la route choisie) ou **Salon
 privé** (un code à partager) → **Balade**, **Entraînement** ou **Course** (les mêmes choix partout) → **« D'où
 pars-tu ? »** (la route) → la séance ou la course → **écran de chargement du monde** (route, 3D, trainer, en ligne),
-qui part tout seul quand tout est prêt. Un salon roule sur la route de celui qui l'a créé : en le rejoignant, on la
+qui part tout seul quand tout est prêt. **Pendant la sortie, la route prend tout l'écran**, comme dans un jeu : puissance,
+vitesse, pente, distance et temps en haut ; profil de la route en bas à gauche ; les cyclistes autour de toi
+(écarts en secondes) ; la séance en cours (cible, temps du bloc, bloc suivant) ; vitesses − / + en bas à droite.
+Le bouton **☰ Menu** (ou Échap) ouvre le reste : sortie, consigne, séance, course, salon, équipement, réglages,
+retour à l'accueil (la sortie continue) et Terminer. Un salon roule sur la route de celui qui l'a créé : en le rejoignant, on la
 prend. Terminer ou abandonner demande confirmation ; en course, des annonces préviennent avant l'arrivée (dernier
 tour, dernier km, 500 m, 200 m). La fin d'une sortie s'ouvre sur un **écran de récompense** : bilan, XP gagnée,
 niveau, parts de gâteau, quêtes et records de la sortie. Le **Garage** personnalise ton vélo (modèle route, aéro,
@@ -41,7 +45,8 @@ casque route ou aéro, lunettes, cuissard, chaussettes, teint) avec un aperçu 3
 | Où | Quoi |
 |---|---|
 | **Consigne** | Libre, ERG (watts), Pente, Résistance, ou **Parcours**. Vitesses virtuelles − / + (24, neutre = 12). |
-| **Parcours** | Trois routes d'origine (Boucle des Collines, Col du Belvédère, Le Grand Plat) ou **ta route en GPX**, avec son **vrai relief** alentour (montagnes, vallées). Le relief des routes BikeCake est accentué à l'affichage (×2,2) pour que les côtes se voient ; la pente ressentie reste exacte. Des **arches virtuelles**, visibles par toi seul, marquent le prochain bloc d'une séance, chaque km et l'arrivée d'une course, le début et la fin d'un segment. La 3D suit la pente, le trainer aussi. Segments chronométrés et records. Bouton **Immersion** : plein écran. |
+| **Mondes** | **Le Vallon** (prés, bosquets : Boucle des Collines, Le Grand Plat), **Port-Lumière** (une ville au bord de l'eau : immeubles, trottoirs, lampadaires, arbres d'alignement, port et bateaux : Les Quais, Grandes Avenues), **Côte Sauvage** (mer, plages, falaises, palmiers, phare, voiliers : La Corniche, Route des Plages), **Hauts-Sommets** (vallée, forêts de sapins, rochers, chalets, sommets enneigés : Col du Belvédère, Route du Glacier). |
+| **Parcours** | Huit routes d'origine, groupées par monde dans « D'où pars-tu ? », ou **ta route en GPX**, avec son **vrai relief** alentour (montagnes, vallées). Le relief des routes BikeCake est accentué à l'affichage (×2,2 ; ×1,5 en montagne) pour que les côtes se voient ; la pente ressentie reste exacte. Des **arches virtuelles**, visibles par toi seul, marquent le prochain bloc d'une séance, chaque km et l'arrivée d'une course, le début et la fin d'un segment. La 3D suit la pente, le trainer aussi. Segments chronométrés et records. Bouton **Plein écran** : tout l’écran du navigateur. |
 | **Sortie** | Une balade enregistre dès le départ ; pause, terminer (avec confirmation). Écran de fin, bilan, fichier **FIT**, envoi à **Strava**. |
 | **Entraînements** | Génoise, Mille-feuille, Éclairs, Pain perdu, **La pesée** (test FTP), import **.zwo**, éditeur. |
 | **Courses** | Contre **les pâtissiers** (cyclistes virtuels), course de **groupe**, course **programmée** toutes les 30 min. Catégories A–D par W/kg. |
