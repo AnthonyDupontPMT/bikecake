@@ -26,10 +26,10 @@ export interface Route {
 /** Boucle d'origine BikeCake : 10 km, une vraie bosse, une descente, des faux plats. */
 export const FRAISIER_LOOP: Route = {
   id: 'fraisier',
-  name: 'Boucle du Fraisier',
+  name: 'Boucle des Collines',
   source: 'builtin',
   description: 'La boucle maison : une vraie bosse, une descente, des faux plats.',
-  segments: [{ id: 'fraisier-montee', name: 'Montée du Fraisier', startM: 1500, endM: 3600 }],
+  segments: [{ id: 'fraisier-montee', name: 'Montée des Collines', startM: 1500, endM: 3600 }],
   points: [
     [0, 120], [800, 121], [1500, 126], [2100, 138], [2600, 160], [3000, 181],
     [3300, 193], [3600, 196], [4200, 188], [5000, 162], [5800, 140], [6400, 133],
@@ -40,10 +40,10 @@ export const FRAISIER_LOOP: Route = {
 /** Le grimpeur : 3,5 km à 5–6 %, puis une longue descente. */
 export const MACARON_CLIMB: Route = {
   id: 'macaron',
-  name: 'Montée du Macaron',
+  name: 'Col du Belvédère',
   source: 'builtin',
   description: 'Pour les grimpeurs : 3,5 km à 5–6 %, puis une longue descente.',
-  segments: [{ id: 'macaron-col', name: 'Col du Macaron', startM: 1000, endM: 4500 }],
+  segments: [{ id: 'macaron-col', name: 'Ascension du Belvédère', startM: 1000, endM: 4500 }],
   points: [
     [0, 200], [500, 202], [1000, 214], [2000, 268], [3000, 328], [4000, 384], [4500, 392],
     [5500, 332], [6500, 262], [7300, 218], [8000, 200],
@@ -53,10 +53,10 @@ export const MACARON_CLIMB: Route = {
 /** Le rouleur : 15 km de faux plats. */
 export const PRALINE_FLAT: Route = {
   id: 'praline',
-  name: 'Le Plat Praliné',
+  name: 'Le Grand Plat',
   source: 'builtin',
   description: 'Pour rouler vite : 15 km de faux plats, un sprint à la fin.',
-  segments: [{ id: 'praline-sprint', name: 'Sprint praliné', startM: 14_000, endM: 14_800 }],
+  segments: [{ id: 'praline-sprint', name: 'Sprint du Grand Plat', startM: 14_000, endM: 14_800 }],
   points: [
     [0, 50], [2500, 56], [5000, 52], [7500, 61], [10_000, 55], [12_500, 58], [15_000, 50],
   ],

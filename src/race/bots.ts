@@ -1,4 +1,4 @@
-// Cyclistes virtuels : « les pâtissiers ». Chacun a sa puissance (W/kg), son poids et son style.
+// Cyclistes virtuels : adversaires des courses solo. Chacun a sa puissance (W/kg), son poids et son style.
 
 import { DEFAULT_RIDER, stepSpeed } from '../ble/physics';
 import { gradeAt, routeLength, type Route } from '../ride/route';
@@ -22,7 +22,7 @@ export interface Bot {
   movingS: number;
 }
 
-const NAMES = ['Choux', 'Praline', 'Macaron', 'Éclair', 'Financier', 'Madeleine', 'Canelé', 'Paris-Brest', 'Tatin', 'Savarin', 'Dacquoise', 'Opéra'];
+const NAMES = ['Léa', 'Sam', 'Noé', 'Inès', 'Tom', 'Jade', 'Hugo', 'Lina', 'Malo', 'Zoé', 'Axel', 'Nina'];
 const COLORS = ['#ffb347', '#c792ea', '#6cb8ff', '#4fd1a5', '#ffe3b3', '#ff8a65'];
 
 /** Peloton de cyclistes virtuels autour d'un niveau (W/kg), du plus faible au plus fort. */

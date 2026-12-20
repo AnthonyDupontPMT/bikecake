@@ -1,4 +1,4 @@
-// Phase 7 de bout en bout : course solo contre les pâtissiers (du sas aux résultats sauvegardés),
+// Phase 7 de bout en bout : course solo contre des cyclistes virtuels (du sas aux résultats sauvegardés),
 // puis course de groupe à deux via le vrai Worker local. Lancer `npm run dev:worker:test` et `npm run dev`.
 // (Le Worker de test assouplit la vérification « temps impossible » : ici on avance par sauts, bien
 // plus vite qu'un vrai cycliste. En production, cette vérification est toujours active.)
@@ -38,15 +38,15 @@ async function rideTo(p, from, to, step = 100, pause = 250) {
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
-  // ---------- Solo contre les pâtissiers ----------
+  // ---------- Solo contre des cyclistes virtuels ----------
   const A = await rider(b, 'Anthony', '#ff5d8f');
   await nav(A, 'Course');
   const card = A.locator('.race');
   check(/Votre catégorie : /.test(await card.innerText()), 'catégorie W/kg affichée');
-  await A.getByLabel('Niveau des pâtissiers').selectOption('C');
+  await A.getByLabel('Niveau des adversaires').selectOption('C');
   await card.getByRole('button', { name: 'Prendre le départ' }).click();
   await A.waitForTimeout(1500);
-  check(/Dans le sas/.test(await card.innerText()) && /7 pâtissiers/.test(await card.innerText()), 'sas de départ : compte à rebours, 7 pâtissiers');
+  check(/Dans le sas/.test(await card.innerText()) && /7 adversaires/.test(await card.innerText()), 'sas de départ : compte à rebours, 7 pâtissiers');
   await A.evaluate(() => window.__bikecakeTeleport(500));
   await A.waitForTimeout(600);
   check(/Départ dans \d+ s/.test(await A.locator('.hud').innerText()) && /0\.0\d km/.test(await A.locator('.hud').innerText()), 'dans le sas, on reste sur la ligne (impossible de partir avant)');
@@ -65,12 +65,12 @@ async function rideTo(p, from, to, step = 100, pause = 250) {
   check(await A.locator('.race table.results tbody tr.me td').first().innerText() === '1', 'vous êtes 1er (plus rapide que les pâtissiers)');
   check(/virtuel/.test(res) && /\+\d+:\d\d\.\d/.test(res), 'écarts au vainqueur et cyclistes virtuels indiqués');
   const q = (await A.locator('.quests .done').allTextContents()).join(' ');
-  check(/Dossard/.test(q) && /Sur le plateau/.test(q) && /Cerise sur le gâteau/.test(q), 'quêtes Dossard, Sur le plateau, Cerise sur le gâteau');
-  check(/Démarrer la sortie/.test(await A.locator('.ride').innerText()) && /Course des pâtissiers/.test(await A.locator('#ride-name').inputValue()), 'sortie de course enregistrée sous son nom (prête pour Strava)');
+  check(/Dossard/.test(q) && /Podium/.test(q) && /Cerise sur le gâteau/.test(q), 'quêtes Dossard, Podium, Cerise sur le gâteau');
+  check(/Démarrer la sortie/.test(await A.locator('.ride').innerText()) && /Course solo/.test(await A.locator('#ride-name').inputValue()), 'sortie de course enregistrée sous son nom (prête pour Strava)');
   await A.reload();
   await A.getByRole('tab', { name: 'Parcours' }).click().catch(() => {});
   await A.waitForTimeout(800);
-  check(/Course des pâtissiers/.test(await A.locator('.race-history').innerText().catch(() => '')) && /1er \/ 8/.test(await A.locator('.race-history').innerText().catch(() => '')), 'critère du plan : course du départ à l’arrivée, résultats sauvegardés (après rechargement)');
+  check(/Course solo/.test(await A.locator('.race-history').innerText().catch(() => '')) && /1er \/ 8/.test(await A.locator('.race-history').innerText().catch(() => '')), 'critère du plan : course du départ à l’arrivée, résultats sauvegardés (après rechargement)');
 
   // ---------- Course de groupe en ligne ----------
   await A.getByRole('button', { name: 'Rechercher le trainer' }).click();

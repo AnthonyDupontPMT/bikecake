@@ -24,6 +24,8 @@ interface Props {
   groupStart: { startAt: number; by: string } | null;
   now: number;
   onStartTogether: () => void;
+  /** Monde libre (route ouverte à tous) ou salon privé (code). */
+  variant: 'world' | 'private';
 }
 
 const STATUS: Record<OnlineStatus, string> = {
@@ -87,12 +89,14 @@ export function OnlineCard(p: Props) {
         <>
           {!p.routeMode && <p className="muted small">Passez en mode « Parcours » pour rouler avec d’autres.</p>}
           {p.routeMode && !p.routeShareable && <p className="muted small">Les routes GPX restent sur cet appareil : choisissez une route d’origine pour rouler en ligne.</p>}
-          <div className="row">
-            <button className="btn primary small" disabled={!canJoin} onClick={() => p.onJoin({ kind: 'route', room: routeRoom(p.routeId) })}>
-              Rouler en ligne sur « {p.routeName} »
-            </button>
-          </div>
-          <div className="row" style={{ marginTop: 8 }}>
+          {p.variant === 'world' && (
+            <div className="row">
+              <button className="btn primary big" disabled={!canJoin} onClick={() => p.onJoin({ kind: 'route', room: routeRoom(p.routeId) })}>
+                Rejoindre le monde libre sur « {p.routeName} »
+              </button>
+            </div>
+          )}
+          {p.variant === 'private' && <div className="row" style={{ marginTop: 8 }}>
             <button className="btn small" disabled={!canJoin} onClick={() => { const c = newGroupCode(); p.onJoin({ kind: 'group', code: c, room: groupRoom(c) }); }}>
               Créer une sortie de groupe
             </button>
@@ -101,7 +105,7 @@ export function OnlineCard(p: Props) {
             <button className="btn small ghost" disabled={!canJoin || code.length !== 5} onClick={() => p.onJoin({ kind: 'group', code, room: groupRoom(code) })}>
               Rejoindre
             </button>
-          </div>
+          </div>}
         </>
       )}
 

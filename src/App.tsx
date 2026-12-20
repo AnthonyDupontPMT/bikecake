@@ -26,7 +26,7 @@ import { summarize } from './ride/recorder';
 import { DeviceCard } from './components/DeviceCard';
 import { GamePanel, Toast } from './components/GamePanel';
 import { NavBar, type Screen } from './components/NavBar';
-import { Home } from './components/Home';
+import { Home, ModeTiles, SOLO } from './components/Home';
 import { Garage } from './components/Garage';
 import { loadLook, saveLook, type Look } from './look';
 import { Settings } from './components/Settings';
@@ -55,6 +55,8 @@ export default function App() {
   // On arrive sur l'accueil ; un lien d'invitation (?groupe=CODE) ouvre directement « En ligne ».
   const [screen, setScreen] = useState<Screen>(() => (typeof location !== 'undefined' && new URLSearchParams(location.search).has('groupe') ? 'online' : 'home'));
   const [look, setLookState] = useState<Look>(loadLook);
+  // En ligne : monde libre (tout le monde, par route) ou salon privé (code)
+  const [onlineKind, setOnlineKind] = useState<'world' | 'private'>('private');
   const setLook = (l: Look) => { setLookState(l); saveLook(l); };
   const go = useCallback((sc: Screen) => {
     setScreen(sc);
@@ -235,9 +237,9 @@ export default function App() {
   }, [vitrine]);
   const vitrineCompanions = vitrine
     ? [
-        { id: 'vt-1', name: 'Praline', color: '#ffb347', off: 7, amp: 3, per: 9 },
-        { id: 'vt-2', name: 'Macaron', color: '#c792ea', off: 16, amp: 5, per: 13 },
-        { id: 'vt-3', name: 'Éclair', color: '#6cb8ff', off: 26, amp: 4, per: 7 },
+        { id: 'vt-1', name: 'Léa', color: '#ffb347', off: 7, amp: 3, per: 9 },
+        { id: 'vt-2', name: 'Sam', color: '#c792ea', off: 16, amp: 5, per: 13 },
+        { id: 'vt-3', name: 'Noé', color: '#6cb8ff', off: 26, amp: 4, per: 7 },
       ].map((c) => ({ id: c.id, name: c.name, color: c.color, d: ride.live.distanceM + c.off + c.amp * Math.sin(now / 1000 / c.per), v: ride.live.speedMs, at: Date.now() }))
     : [];
 
@@ -450,12 +452,18 @@ export default function App() {
         <section className="screen" hidden={screen !== 'home'} aria-label="Accueil">
           <Home name={online.profile.name} color={online.profile.color} xp={game.xp} slices={game.slices} unlocked={game.unlocked}
             rideActive={ride.state !== 'idle' || !!wo.player || !!race.session} connected={connected}
-            onMode={(md) => go(md)} onRide={() => go('ride')} onGarage={() => go('garage')} onVitrine={startVitrine} />
+            onEntry={(e) => { if (e === 'solo') go('solo'); else { setOnlineKind(e); go('online'); } }} onRide={() => go('ride')} onGarage={() => go('garage')} onVitrine={startVitrine} />
+        </section>
+
+        {/* ---------- Solo ---------- */}
+        <section className="screen mode-screen" hidden={screen !== 'solo'} aria-label="Solo">
+          <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button><h2 className="screen-title">Solo</h2><p className="muted">Que veux-tu faire ?</p></div>
+          <ModeTiles items={SOLO} onPick={(id) => go(id)} kind="solo" />
         </section>
 
         {/* ---------- Balade : choisir sa route ---------- */}
         <section className="screen mode-screen" hidden={screen !== 'routes'} aria-label="Balade">
-          <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button><h2 className="screen-title">Balade</h2><p className="muted">Choisis ta route, puis roule.</p></div>
+          <div className="mode-head"><button className="btn ghost back" onClick={() => go('solo')}>‹ Solo</button><h2 className="screen-title">Balade</h2><p className="muted">Choisis ta route, puis roule.</p></div>
           <ErrorBoundary name="Parcours">
             <RoutePicker routes={routes.all} selectedId={routes.selected.id} locked={ride.state !== 'idle'}
               onSelect={(id) => {
@@ -470,7 +478,7 @@ export default function App() {
 
         {/* ---------- Entraînement ---------- */}
         <section className="screen mode-screen" hidden={screen !== 'workouts'} aria-label="Entraînement">
-          <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button><h2 className="screen-title">Entraînement</h2><p className="muted">Une séance guidée : le trainer tient les watts pour toi.</p></div>
+          <div className="mode-head"><button className="btn ghost back" onClick={() => go('solo')}>‹ Solo</button><h2 className="screen-title">Entraînement</h2><p className="muted">Une séance guidée : le trainer tient les watts pour toi.</p></div>
           {wo.player ? (
             <section className="card">
               <p>Séance « {wo.player.workout.name} » en cours.</p>
@@ -481,7 +489,7 @@ export default function App() {
 
         {/* ---------- Course ---------- */}
         <section className="screen mode-screen" hidden={screen !== 'race'} aria-label="Course">
-          <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button><h2 className="screen-title">Course</h2><p className="muted">Contre les pâtissiers, ou une course de groupe en ligne.</p></div>
+          <div className="mode-head"><button className="btn ghost back" onClick={() => go('solo')}>‹ Solo</button><h2 className="screen-title">Course</h2><p className="muted">Contre des cyclistes virtuels, ou une course de groupe en ligne.</p></div>
           <div>
             {race.session ? (
               <section className="card">
@@ -493,14 +501,16 @@ export default function App() {
         </section>
 
         {/* ---------- En ligne : salon ---------- */}
-        <section className="screen mode-screen" hidden={screen !== 'online'} aria-label="En ligne">
-          <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button><h2 className="screen-title">En ligne</h2><p className="muted">Une route ouverte à tous, ou une sortie de groupe avec un code et un salon.</p></div>
+        <section className="screen mode-screen" hidden={screen !== 'online'} aria-label={onlineKind === 'world' ? 'Monde libre' : 'Salon privé'}>
+          <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button>
+            <h2 className="screen-title">{onlineKind === 'world' ? 'Monde libre' : 'Salon privé'}</h2>
+            <p className="muted">{onlineKind === 'world' ? 'Tous les cyclistes en ligne roulent ensemble sur la même route.' : 'Crée un salon et partage le code, ou rejoins celui d’un ami.'}</p></div>
           <div>
             <ErrorBoundary name="En ligne">
               <OnlineCard profile={online.profile} onProfile={online.setProfile} session={online.session} status={online.status} riders={online.riders}
                 routeId={routes.selected.id} routeName={routes.selected.name} routeShareable={routes.selected.source !== 'gpx'}
                 routeMode={road.mode === 'route'} myDistanceM={ride.live.distanceM} routeLengthM={routeLength(ride.route)}
-                onJoin={online.join} onLeave={online.leave}
+                onJoin={online.join} onLeave={online.leave} variant={onlineKind}
                 groupStart={groupStart ? { startAt: groupStart.startAt, by: groupStart.by } : null} now={now}
                 onStartTogether={() => online.announceRace(0, Date.now() + 15_000, 'Sortie de groupe')} />
             </ErrorBoundary>

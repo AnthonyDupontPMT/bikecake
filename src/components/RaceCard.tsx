@@ -35,7 +35,7 @@ const fmtTime = (s: number) => {
 };
 const clock = (t: number) => new Date(t).toLocaleTimeString('fr-CA', { hour: '2-digit', minute: '2-digit' });
 
-/** Courses : contre les pâtissiers, de groupe, programmées ; classement en direct ; résultats. */
+/** Courses : contre des cyclistes virtuels, de groupe, programmées ; classement en direct ; résultats. */
 export function RaceCard(p: Props) {
   const mine = categoryFromFtp(p.ftp, p.weightKg);
   const [level, setLevel] = useState<string>('mine');
@@ -60,7 +60,7 @@ export function RaceCard(p: Props) {
           <div className="countdown">
             <div className="muted small">Dans le sas : départ dans</div>
             <div className="num big-count">{Math.max(0, Math.ceil((s.startAt - now) / 1000))}</div>
-            <div className="muted small">{s.bots.length ? `${s.bots.length} pâtissiers sur la ligne` : 'Pédalez : le départ est lancé'}</div>
+            <div className="muted small">{s.bots.length ? `${s.bots.length} adversaires sur la ligne` : 'Pédalez : le départ est lancé'}</div>
           </div>
         ) : (
           <>
@@ -137,10 +137,10 @@ export function RaceCard(p: Props) {
       {p.routeMode && (
         <div className="race-forms">
           <div className="race-form">
-            <strong>Contre les pâtissiers</strong>
+            <strong>Contre des cyclistes virtuels</strong>
             <span className="muted small">Seul, sur « {p.routeName} », contre 7 cyclistes virtuels.</span>
             <div className="row">
-              <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label="Niveau des pâtissiers">
+              <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label="Niveau des adversaires">
                 <option value="mine">À ma mesure ({mine.id})</option>
                 {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>

@@ -75,7 +75,7 @@ async function decodeFit(bytes) {
   const summary = await p.locator('.summary').innerText();
   check(/Bravo/.test(summary) && /kJ/.test(summary), 'bilan de fin de sortie affiché');
   check(/Fichier FIT », puis strava\.com/.test(await p.locator('.rides').innerText()), 'Strava non configuré : repli « Fichier FIT » proposé avec la sortie');
-  check((await p.locator('.quests .done').allTextContents()).some((t) => /Première fournée/.test(t)), 'quête « Première fournée » débloquée');
+  check((await p.locator('.quests .done').allTextContents()).some((t) => /Première sortie/.test(t)), 'quête « Première sortie » débloquée');
 
   // Fichier FIT téléchargé et valide
   const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('.summary').getByRole('button', { name: 'Fichier FIT' }).click()]);

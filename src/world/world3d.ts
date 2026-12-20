@@ -1,4 +1,4 @@
-// Scène 3D de BikeCake (three.js), chargée à la demande. Style pâtissier, low-poly, sans fichier externe.
+// Scène 3D de BikeCake (three.js), chargée à la demande. Trois qualités : légère, belle, photo.
 
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
@@ -341,12 +341,12 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     : mergeGeometries([0, 1, 2].map((k) => new THREE.ConeGeometry(3.6 - k * 0.9, 5.2 - k * 0.6, atlas ? 14 : 9).translate(0, -3 + k * 2.9, 0)));
   const pine = new THREE.InstancedMesh(pineGeo, low ? new THREE.MeshLambertMaterial({ flatShading: true }) : new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: !atlas }), maxPine);
   const meringue = new THREE.InstancedMesh(low ? new THREE.IcosahedronGeometry(3.6, 0) : new THREE.IcosahedronGeometry(3.6, 1),
-    low ? new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#5a4048' }) : new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), maxMer);
+    low ? new THREE.MeshLambertMaterial({ flatShading: true }) : new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), maxMer);
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.6, 4, low ? 5 : 8), low ? new THREE.MeshLambertMaterial({ color: '#a7774e' }) : new THREE.MeshStandardMaterial({ color: '#6e5238', roughness: 1 }), 1200);
   if (!low) for (const m of [pine, meringue]) m.castShadow = true; // troncs : ombre inutile (cachée sous l'arbre)
   const pineColors = (low ? ['#5fae7c', '#7cc48d', '#4f9a6e'] : atlas ? ['#1e3a26', '#24412b', '#1a3322', '#2b4a2f'] : ['#2f5d3a', '#3b6e44', '#284f33', '#456f3c']).map((c) => new THREE.Color(c));
   // Feuillus : en qualité élevée, de vrais verts d'été (les meringues restent en qualité légère)
-  const meringueColors = (low ? ['#fff1e6', '#ffd1dc', '#ffe9b8', '#f7c6d9'] : ['#4f7d34', '#5f8c3a', '#6d9440', '#7a9c4a', '#c88fa8']).map((c) => new THREE.Color(c));
+  const meringueColors = (low ? ['#6fb35a', '#86c06a', '#5a9e4c', '#9bc77a'] : ['#4f7d34', '#5f8c3a', '#6d9440', '#7a9c4a', '#6a8f3e']).map((c) => new THREE.Color(c));
   const mtx = new THREE.Matrix4();
   let nPine = 0, nMer = 0, nTrunk = 0;
   for (let tries = 0; tries < 6000 && (nPine < maxPine || nMer < maxMer); tries++) {
@@ -417,36 +417,6 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     bush.count = n;
     scene.add(bush);
   }
-
-  // Le Fraisier géant, au sommet de la boucle
-  let topD = 0;
-  for (let d = 0; d < track.length; d += 20) if (track.at(d).y > track.at(topD).y) topD = d;
-  const top = track.at(topD);
-  const cake = new THREE.Group();
-  const layer = (r: number, h: number, y: number, color: string) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 28), new THREE.MeshLambertMaterial({ color }));
-    m.position.y = y;
-    cake.add(m);
-  };
-  layer(16, 6, 3, COLORS.genoise);
-  layer(16.3, 4, 8, COLORS.cream);
-  layer(16, 6, 13, COLORS.genoise);
-  layer(16.4, 1.6, 16.8, COLORS.berry);
-  const berryGeo = new THREE.SphereGeometry(1.6, 10, 8);
-  const berryMat = new THREE.MeshLambertMaterial({ color: COLORS.strawberry });
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2;
-    const s = new THREE.Mesh(berryGeo, berryMat);
-    s.position.set(Math.cos(a) * 13, 18.6, Math.sin(a) * 13);
-    s.scale.y = 1.25;
-    cake.add(s);
-    const half = new THREE.Mesh(berryGeo, berryMat);
-    half.position.set(Math.cos(a) * 16.2, 8, Math.sin(a) * 16.2);
-    cake.add(half);
-  }
-  const side = 42;
-  cake.position.set(top.x - Math.sin(top.heading) * side, top.y - 1, top.z + Math.cos(top.heading) * side);
-  scene.add(cake);
 
   // Arche de départ
   const start = track.at(0);

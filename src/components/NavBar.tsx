@@ -1,4 +1,4 @@
-export type Screen = 'home' | 'ride' | 'routes' | 'workouts' | 'race' | 'online' | 'garage' | 'me';
+export type Screen = 'home' | 'solo' | 'ride' | 'routes' | 'workouts' | 'race' | 'online' | 'garage' | 'me';
 /** Écrans du menu ; les modes (routes, séances, course, en ligne) s'ouvrent depuis l'accueil. */
 type NavId = 'home' | 'ride' | 'garage' | 'me';
 
@@ -25,7 +25,7 @@ const ITEMS: { id: NavId; label: string }[] = [
 ];
 
 /** Les pages de mode s'affichent « sous » l'accueil. */
-const navOf = (s: Screen): NavId => (s === 'routes' || s === 'workouts' || s === 'race' || s === 'online' ? 'home' : s);
+const navOf = (s: Screen): NavId => (s === 'solo' || s === 'routes' || s === 'workouts' || s === 'race' || s === 'online' ? 'home' : s);
 
 /** Navigation principale : barre du bas sur téléphone/tablette en portrait, rail à gauche sinon. */
 export function NavBar({ screen, onChange, badges }: { screen: Screen; onChange: (s: Screen) => void; badges: Partial<Record<Screen, boolean>> }) {

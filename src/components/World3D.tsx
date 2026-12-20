@@ -159,7 +159,7 @@ export function World3D({ route, state, hud, quality, initialView }: Props) {
 
   return (
     <div ref={box} className={`world${immersive ? ' immersive' : ''}`}>
-      <canvas ref={canvas} className="world-canvas" aria-label="Vue 3D de la Boucle du Fraisier" />
+      <canvas ref={canvas} className="world-canvas" aria-label="Vue 3D de la Boucle des Collines" />
       {(progress || failed) && (
         <div className={`world-msg${failed ? ' failed' : ''}`} role={failed ? 'alert' : undefined}>{failed ?? progress}</div>
       )}

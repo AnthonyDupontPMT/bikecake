@@ -1,7 +1,8 @@
-// Aller à un écran de l'app. Menu : Accueil, Rouler, Garage, Profil ; les modes (Balade, Entraînement,
-// Course, En ligne) s'ouvrent depuis l'accueil. Les anciens noms d'écran restent compris.
-const ALIAS = { Moi: 'Profil', Routes: 'Balade', 'Séances': 'Entraînement', Courses: 'Course' };
-const MODES = ['Balade', 'Entraînement', 'Course', 'En ligne'];
+// Aller à un écran de l'app. Menu : Accueil, Rouler, Garage, Profil. Depuis l'accueil : Solo (→ Balade,
+// Entraînement, Course), Monde libre, Salon privé. Les anciens noms d'écran restent compris.
+const ALIAS = { Moi: 'Profil', Routes: 'Balade', 'Séances': 'Entraînement', Courses: 'Course', 'En ligne': 'Salon privé' };
+const SOLO = ['Balade', 'Entraînement', 'Course'];
+const ENTRIES = ['Solo', 'Monde libre', 'Salon privé'];
 async function clickNav(p, label) {
   const b = p.locator('.navbar').getByRole('button', { name: label, exact: true });
   if ((await b.getAttribute('aria-current')) !== 'page' || label === 'Accueil') {
@@ -13,10 +14,13 @@ async function clickNav(p, label) {
 }
 async function nav(p, label) {
   label = ALIAS[label] ?? label;
-  if (MODES.includes(label)) {
+  if (SOLO.includes(label) || ENTRIES.includes(label)) {
     if (await p.locator(`.screen[aria-label="${label}"]`).isVisible()) return;
     await clickNav(p, 'Accueil');
-    await p.locator('.mode-grid').getByRole('button', { name: label, exact: true }).click();
+    if (SOLO.includes(label)) {
+      await p.locator('.screen[aria-label="Accueil"] .mode-grid').getByRole('button', { name: 'Solo', exact: true }).click();
+      await p.locator('.screen[aria-label="Solo"] .mode-grid').getByRole('button', { name: label, exact: true }).click();
+    } else await p.locator('.screen[aria-label="Accueil"] .mode-grid').getByRole('button', { name: label, exact: true }).click();
     await p.waitForTimeout(300);
     return;
   }

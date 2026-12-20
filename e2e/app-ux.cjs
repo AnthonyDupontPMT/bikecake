@@ -8,9 +8,9 @@ const URL0 = process.env.URL ?? 'http://localhost:5173/';
 const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [app] ${label}`); if (!cond) process.exitCode = 1; };
 
 const FORMATS = [
-  ['iPhone SE', devices['iPhone SE'], 'bas'],
-  ['iPhone 14', devices['iPhone 14'], 'bas'],
-  ['iPad portrait', devices['iPad (gen 7)'], 'bas'],
+  ['iPhone SE', devices['iPhone SE'], 'haut'],
+  ['iPhone 14', devices['iPhone 14'], 'haut'],
+  ['iPad portrait', devices['iPad (gen 7)'], 'haut'],
   ['iPad paysage', devices['iPad (gen 7) landscape'], 'côté'],
   ['ordinateur', { viewport: { width: 1440, height: 900 } }, 'côté'],
 ];
@@ -28,14 +28,14 @@ const FORMATS = [
     const items = p.locator('.navbar .nav-item');
     const boxes = await Promise.all((await items.all()).map((i) => i.boundingBox()));
     const navBox = await p.locator('.navbar').boundingBox();
-    const placed = where === 'bas' ? navBox.y + navBox.height >= vp.height - 1 && navBox.width >= vp.width - 1 : navBox.x === 0 && navBox.height >= vp.height - 1;
-    check(boxes.length === 4 && placed, `${name} : menu fixe en ${where === 'bas' ? 'barre du bas' : 'rail à gauche'}, 4 entrées`);
-    check(await p.locator('.screen[aria-label="Accueil"]').isVisible() && (await p.locator('.mode-grid .mode-tile').count()) === 4, `${name} : l’app s’ouvre sur l’accueil et ses 4 modes de jeu`);
+    const placed = where === 'haut' ? navBox.y < 140 && navBox.width >= vp.width - 1 : navBox.x === 0 && navBox.height >= vp.height - 1;
+    check(boxes.length === 4 && placed, `${name} : menu en ${where === 'haut' ? 'onglets en haut (pas de barre en bas)' : 'rail à gauche'}, 4 entrées`);
+    check(await p.locator('.screen[aria-label="Accueil"]').isVisible() && (await p.locator('.screen[aria-label="Accueil"] .mode-tile').count()) === 3, `${name} : l’app s’ouvre sur l’accueil : Solo, Monde libre, Salon privé`);
     check(boxes.every((bx) => bx.height >= 44 && bx.width >= 44), `${name} : cibles tactiles ≥ 44 px (${Math.round(Math.min(...boxes.map((x) => x.height)))} px)`);
 
     // Pas de débordement horizontal, sur chaque écran
     let overflow = [];
-    for (const sc of ['Accueil', 'Rouler', 'Balade', 'Entraînement', 'Course', 'En ligne', 'Garage', 'Profil']) {
+    for (const sc of ['Accueil', 'Rouler', 'Solo', 'Balade', 'Entraînement', 'Course', 'Monde libre', 'Salon privé', 'Garage', 'Profil']) {
       await nav(p, sc);
       const w = await p.evaluate(() => document.documentElement.scrollWidth);
       if (w > vp.width + 1) overflow.push(`${sc} ${w}px`);
@@ -63,11 +63,11 @@ const FORMATS = [
     check(world && world.y < vp.height * 0.6 && world.height >= 200, `${name} : la 3D est en haut de l’écran Rouler (${Math.round(world?.height ?? 0)} px de haut)`);
     await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await p.waitForTimeout(300);
-    check(await p.locator('.navbar').isVisible(), `${name} : la navigation reste visible en bas de page`);
+    check(await p.locator('.navbar').isVisible() && (await p.locator('.navbar').boundingBox()).y < 140, `${name} : le menu reste visible en haut en faisant défiler`);
 
     // Enchaînements automatiques : séance → Rouler ; fin de sortie → Moi
     await nav(p, 'Séances');
-    await p.locator('.wo-list li', { hasText: 'Pain perdu' }).getByRole('button', { name: 'Lancer' }).click();
+    await p.locator('.wo-list li', { hasText: 'Récupération active' }).getByRole('button', { name: 'Lancer' }).click();
     await p.waitForTimeout(800);
     check((await p.locator('.nav-item.active').innerText()).includes('Rouler') && await p.locator('.workout.playing').isVisible(), `${name} : lancer une séance amène sur Rouler, séance visible`);
     await p.waitForTimeout(13_000); // une sortie est enregistrée à partir de 10 s

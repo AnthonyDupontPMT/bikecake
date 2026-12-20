@@ -7,10 +7,10 @@ export interface Category {
 }
 
 export const CATEGORIES: Category[] = [
-  { id: 'A', name: 'A · Pièce montée', minWkg: 4 },
-  { id: 'B', name: 'B · Fraisier', minWkg: 3.2 },
-  { id: 'C', name: 'C · Mille-feuille', minWkg: 2.5 },
-  { id: 'D', name: 'D · Génoise', minWkg: 0 },
+  { id: 'A', name: 'A · Élite', minWkg: 4 },
+  { id: 'B', name: 'B · Confirmé', minWkg: 3.2 },
+  { id: 'C', name: 'C · Intermédiaire', minWkg: 2.5 },
+  { id: 'D', name: 'D · Débutant', minWkg: 0 },
 ];
 
 export function categoryFor(wkg: number): Category {

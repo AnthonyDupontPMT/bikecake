@@ -792,3 +792,32 @@ input.text, .weight input, .ftp input, .block-row input, .block-row select, .rac
   .shell:not(.is-connected).screen-routes .equip, .shell:not(.is-connected).screen-workouts .equip,
   .shell:not(.is-connected).screen-race .equip, .shell:not(.is-connected).screen-online .equip { display: block; }
 }
+
+/* Tuiles : entrées de l'accueil et modes solo */
+.entry-solo, .solo-routes { background: linear-gradient(140deg, #34c38f, #138a6b); }
+.entry-world { background: linear-gradient(140deg, #5b8def, #3a55d6); }
+.entry-private { background: linear-gradient(140deg, #ff6b9a, #e0336a); }
+.solo-workouts { background: linear-gradient(140deg, #ffa940, #f06d22); }
+.solo-race { background: linear-gradient(140deg, #9a6bff, #6a3fd6); }
+.entry-solo, .entry-world, .entry-private { min-height: 220px; }
+
+/* Menu en haut sur téléphone et tablette en portrait (plus de barre en bas) :
+   un ruban d'onglets en pilules, collé sous la barre du haut */
+@media (max-width: 999px) {
+  .navbar {
+    position: sticky; top: calc(var(--top-h) + env(safe-area-inset-top)); bottom: auto; left: auto; right: auto; z-index: 29;
+    display: flex; gap: 6px; padding: 6px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+    background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: none; border-bottom: 1px solid #1d21290d; overflow-x: auto; scrollbar-width: none;
+  }
+  .nav-item { flex: 1 0 auto; flex-direction: row; gap: 7px; min-height: 44px; padding: 0 14px; border-radius: 999px; font-size: 0.86rem; background: #ffffffb0; box-shadow: 0 1px 2px #1d212912; }
+  .nav-item svg { width: 20px; height: 20px; }
+  .nav-item.active { background: var(--brand); color: #fff; box-shadow: 0 4px 12px #ff4f8040; }
+  .nav-item.active svg { stroke: #fff; transform: none; }
+  .nav-badge { top: 6px; right: 8px; }
+  .screens { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .shell .toast { bottom: max(18px, env(safe-area-inset-bottom)); }
+  .equip { margin-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .shell .topbar { border-bottom: none; }
+}
+@media (max-width: 420px) { .nav-item { padding: 0 10px; font-size: 0.8rem; gap: 5px; } }

@@ -33,12 +33,12 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [route
 
   await nav(p, 'Routes');
   const names = await routesCard.locator('.route-info strong').allInnerTexts();
-  check(names.join('|') === 'Boucle du Fraisier|Montée du Macaron|Le Plat Praliné', `3 routes au choix : ${names.join(', ')}`);
+  check(names.join('|') === 'Boucle des Collines|Col du Belvédère|Le Grand Plat', `3 routes au choix : ${names.join(', ')}`);
 
   // Choisir le Macaron
-  await routesCard.locator('li', { hasText: 'Montée du Macaron' }).getByRole('button', { name: 'Choisir' }).click();
+  await routesCard.locator('li', { hasText: 'Col du Belvédère' }).getByRole('button', { name: 'Choisir' }).click();
   await ready();
-  check(/Montée du Macaron/.test(await p.locator('.route-card').innerText()), 'route choisie : profil du Macaron');
+  check(/Col du Belvédère/.test(await p.locator('.route-card').innerText()), 'route choisie : profil du Macaron');
   await p.evaluate(() => window.__bikecakeTeleport(2500));
   await p.waitForTimeout(1500);
   const g = await hudGrade();
@@ -67,7 +67,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [route
   await p.getByRole('button', { name: 'Démarrer la sortie' }).click();
   await p.waitForTimeout(500);
   await nav(p, 'Routes');
-  check(await routesCard.locator('li', { hasText: 'Montée du Macaron' }).getByRole('button', { name: 'Choisir' }).isDisabled(), 'pendant la sortie, on ne change pas de route');
+  check(await routesCard.locator('li', { hasText: 'Col du Belvédère' }).getByRole('button', { name: 'Choisir' }).isDisabled(), 'pendant la sortie, on ne change pas de route');
   await nav(p, 'Rouler');
   // On « roule » par pas de 100 m (comme ~36 km/h accéléré) de 1,2 km à 5,8 km : tout le segment.
   for (let d = 1200; d <= 5800; d += 100) {
@@ -101,7 +101,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [route
   await li.getByRole('button', { name: 'Supprimer' }).click();
   await li.getByRole('button', { name: /Toucher encore/ }).click();
   await p.waitForTimeout(300);
-  check((await p.locator('.routes li', { hasText: 'Ma montée du dimanche' }).count()) === 0 && /Boucle du Fraisier/.test(await p.locator('.routes li.selected').innerText()), 'route importée supprimée, retour à la Boucle du Fraisier');
+  check((await p.locator('.routes li', { hasText: 'Ma montée du dimanche' }).count()) === 0 && /Boucle des Collines/.test(await p.locator('.routes li.selected').innerText()), 'route importée supprimée, retour à la Boucle des Collines');
 
   check(errors.length === 0, `aucune erreur JavaScript ${errors.join(' ')}`);
   if (process.argv[2]) await p.screenshot({ path: `${process.argv[2]}/routes.png`, fullPage: true });

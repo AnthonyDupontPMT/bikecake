@@ -27,7 +27,7 @@ Panneau **Diagnostic** → « Copier le rapport » donne tout ce qu'il faut pour
 ### Ce qu'on peut faire
 Thème clair, structure de jeu. Le menu fixe (à gauche sur iPad en paysage et ordinateur, en bas sinon) a quatre
 entrées : **Accueil**, **Rouler**, **Garage**, **Profil**. L'accueil présente ton niveau et les quatre modes :
-**Balade** (choisir une route), **Entraînement** (séances), **Course** (contre les pâtissiers ou en groupe),
+**Balade** (choisir une route), **Entraînement** (séances), **Course** (contre des cyclistes virtuels ou en groupe),
 **En ligne** (route ouverte ou sortie de groupe avec salon et départ ensemble). Le **Garage** personnalise ton
 cycliste (nom, maillot, cadre, casque, teint) avec un aperçu 3D. Sur grand écran, le panneau **Équipement**
 (trainer, cardio, Click) reste fixe à droite. L'app va d'elle-même au bon écran (séance lancée → Rouler,
@@ -36,7 +36,7 @@ sortie finie → Profil…).
 | Où | Quoi |
 |---|---|
 | **Consigne** | Libre, ERG (watts), Pente, Résistance, ou **Parcours**. Vitesses virtuelles − / + (24, neutre = 12). |
-| **Parcours** | Trois routes d'origine (Boucle du Fraisier, Montée du Macaron, Le Plat Praliné) ou **ta route en GPX**, avec son **vrai relief** alentour (montagnes, vallées). La 3D suit la pente, le trainer aussi. Segments chronométrés et records. Bouton **Immersion** : plein écran. |
+| **Parcours** | Trois routes d'origine (Boucle des Collines, Col du Belvédère, Le Grand Plat) ou **ta route en GPX**, avec son **vrai relief** alentour (montagnes, vallées). La 3D suit la pente, le trainer aussi. Segments chronométrés et records. Bouton **Immersion** : plein écran. |
 | **Sortie** | Démarrer, pause, terminer. Bilan, fichier **FIT**, envoi à **Strava**. |
 | **Entraînements** | Génoise, Mille-feuille, Éclairs, Pain perdu, **La pesée** (test FTP), import **.zwo**, éditeur. |
 | **Courses** | Contre **les pâtissiers** (cyclistes virtuels), course de **groupe**, course **programmée** toutes les 30 min. Catégories A–D par W/kg. |

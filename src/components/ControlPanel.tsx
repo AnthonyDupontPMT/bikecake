@@ -25,7 +25,7 @@ interface Props {
 const MODES: { id: Mode; label: string; help: string; full?: string }[] = [
   { id: 'free', label: 'Libre', help: 'Route plate. Changez de vitesse avec − et +.' },
   { id: 'erg', label: 'ERG', help: 'Le trainer tient la puissance, quelle que soit la cadence.' },
-  { id: 'route', label: 'Parcours', help: 'Boucle du Fraisier : la pente suit le profil de la route. Les vitesses s’y ajoutent.' },
+  { id: 'route', label: 'Parcours', help: 'Boucle des Collines : la pente suit le profil de la route. Les vitesses s’y ajoutent.' },
   { id: 'sim', label: 'Pente', help: 'Le trainer simule une route en montée ou en descente. Les vitesses s’y ajoutent.' },
   { id: 'resistance', label: 'Résist.', full: 'Résistance', help: 'Frein fixe, sur l’échelle du trainer.' },
 ];

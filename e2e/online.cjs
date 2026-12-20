@@ -73,7 +73,7 @@ async function rider(b, name, color, url = URL0) {
   // Un troisième sur une autre route ne peut pas rejoindre ce groupe
   const C = await rider(b, 'Max', '#6cb8ff');
   await nav(C, 'Routes');
-  await C.locator('.routes li', { hasText: 'Montée du Macaron' }).getByRole('button', { name: 'Choisir' }).click();
+  await C.locator('.routes li', { hasText: 'Col du Belvédère' }).getByRole('button', { name: 'Choisir' }).click();
   await nav(C, 'En ligne');
   await C.locator('input[aria-label="Code de groupe"]').fill(code);
   await C.getByRole('button', { name: 'Rejoindre' }).click();
@@ -88,10 +88,12 @@ async function rider(b, name, color, url = URL0) {
 
   // Route ouverte : deux cyclistes sur la même route se retrouvent sans code
   await B.getByRole('button', { name: 'Quitter' }).click();
-  await A.getByRole('button', { name: /Rouler en ligne sur/ }).click();
-  await B.getByRole('button', { name: /Rouler en ligne sur/ }).click();
+  await nav(A, 'Monde libre');
+  await nav(B, 'Monde libre');
+  await A.getByRole('button', { name: /Rejoindre le monde libre sur/ }).click();
+  await B.getByRole('button', { name: /Rejoindre le monde libre sur/ }).click();
   await B.waitForTimeout(2500);
-  check(/Anthony/.test(await B.locator('.riders').innerText()), 'route ouverte : on se retrouve sans code');
+  check(/Anthony/.test(await B.locator('.riders').innerText()), 'monde libre : on se retrouve sans code');
 
   const errs = [...A.errors, ...B.errors, ...C.errors];
   check(errs.length === 0, `aucune erreur JavaScript ${errs.join(' ')}`);

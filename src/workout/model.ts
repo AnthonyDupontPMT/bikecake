@@ -104,8 +104,8 @@ const min = (m: number) => m * 60;
 /** Bibliothèque d'origine BikeCake. */
 export const BUILT_IN: Workout[] = [
   {
-    id: 'genoise', name: 'Génoise', builtIn: true,
-    description: 'Endurance douce, 45 min : la base de toute pâtisserie.',
+    id: 'genoise', name: 'Endurance', builtIn: true,
+    description: 'Endurance douce, 45 min : la base de tout.',
     blocks: [
       { type: 'ramp', durationS: min(8), fromPct: 45, toPct: 65 },
       { type: 'steady', durationS: min(30), pct: 68 },
@@ -113,8 +113,8 @@ export const BUILT_IN: Workout[] = [
     ],
   },
   {
-    id: 'mille-feuille', name: 'Mille-feuille', builtIn: true,
-    description: '5 × 5 min au seuil, couche après couche. 55 min.',
+    id: 'mille-feuille', name: 'Seuil 5 × 5', builtIn: true,
+    description: '5 × 5 min au seuil. 55 min.',
     blocks: [
       { type: 'ramp', durationS: min(10), fromPct: 45, toPct: 75 },
       { type: 'intervals', repeat: 5, onS: min(5), onPct: 96, offS: min(3), offPct: 55 },
@@ -122,8 +122,8 @@ export const BUILT_IN: Workout[] = [
     ],
   },
   {
-    id: 'eclairs', name: 'Éclairs', builtIn: true,
-    description: '2 séries de 8 × 30 s / 30 s à VO2max. Court et piquant. 40 min.',
+    id: 'eclairs', name: 'Intervalles 30/30', builtIn: true,
+    description: '2 séries de 8 × 30 s / 30 s à VO2max. 40 min.',
     blocks: [
       { type: 'ramp', durationS: min(10), fromPct: 45, toPct: 75 },
       { type: 'intervals', repeat: 8, onS: 30, onPct: 120, offS: 30, offPct: 50 },
@@ -133,12 +133,12 @@ export const BUILT_IN: Workout[] = [
     ],
   },
   {
-    id: 'pain-perdu', name: 'Pain perdu', builtIn: true,
+    id: 'pain-perdu', name: 'Récupération active', builtIn: true,
     description: 'Récupération active, 30 min, sans forcer.',
     blocks: [{ type: 'steady', durationS: min(30), pct: 50 }],
   },
   {
-    id: 'pesee', name: 'La pesée (test FTP en rampe)', builtIn: true, absolute: true, ftpTest: true,
+    id: 'pesee', name: 'Test FTP (rampe)', builtIn: true, absolute: true, ftpTest: true,
     description: '5 min d’échauffement, puis +20 W chaque minute dès 100 W, jusqu’à ne plus pouvoir. FTP = 75 % de la meilleure minute.',
     blocks: [
       { type: 'steady', durationS: min(3), pct: 80 },

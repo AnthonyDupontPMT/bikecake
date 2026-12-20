@@ -47,7 +47,7 @@ interface Inputs {
   onFinished: (r: RaceRecord) => void;
 }
 
-/** Course en cours : solo contre les pâtissiers, ou en ligne (groupe, course programmée). */
+/** Course en cours : solo contre des cyclistes virtuels, ou en ligne (groupe, course programmée). */
 export function useRace(inp: Inputs) {
   const [, setTick] = useState(0);
   const [history, setHistory] = useState<RaceRecord[]>(loadRaces);
@@ -64,13 +64,13 @@ export function useRace(inp: Inputs) {
     setTick((t) => t + 1);
   }, []);
 
-  /** Course solo contre `count` pâtissiers autour de `wkg`. */
+  /** Course solo contre `count` cyclistes virtuels autour de `wkg`. */
   const startSolo = useCallback((laps: number, wkg: number, count: number) => {
     const i = inpRef.current;
     const L = routeLength(i.route);
     begin({
       id: `solo-${Date.now()}`,
-      name: `Course des pâtissiers · ${i.route.name}`,
+      name: `Course solo · ${i.route.name}`,
       kind: 'solo',
       routeId: i.route.id,
       routeName: i.route.name,
@@ -100,7 +100,7 @@ export function useRace(inp: Inputs) {
     const wkg = avgW !== undefined ? Math.round((avgW / i.weightKg) * 100) / 100 : undefined;
     let res: RaceResult[];
     if (s.kind === 'solo') {
-      // Les pâtissiers encore en route finissent leur course (simulation accélérée).
+      // Les cyclistes virtuels encore en route finissent leur course (simulation accélérée).
       let now = Date.now();
       for (let k = 0; k < 20_000 && s.bots.some((b) => b.finishedAt === undefined); k++) {
         now += 500;

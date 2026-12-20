@@ -36,7 +36,7 @@ export function Onboarding(p: Props) {
         {step === 0 && (
           <>
             <div className="ob-hero"><Logo size={72} /><h2>Bienvenue dans BikeCake</h2></div>
-            <p>BikeCake transforme ton home trainer en jeu : des parcours en 3D, des séances, des courses contre des pâtissiers ou entre amis. Chaque sortie fait gagner de l’XP et des parts de gâteau.</p>
+            <p>BikeCake transforme ton home trainer en jeu : des parcours en 3D, des séances, des courses contre des cyclistes virtuels ou entre amis. Chaque sortie fait gagner de l’XP et des parts de gâteau.</p>
             <p className="muted small">Tout se règle en 1 minute. Rien à installer.</p>
             {!p.hasBluetooth && (
               <p className="hint">
@@ -63,7 +63,7 @@ export function Onboarding(p: Props) {
               <label htmlFor="ob-ftp">FTP (W)</label>
               <input id="ob-ftp" className="text" type="number" inputMode="numeric" value={ftp} disabled={unknownFtp} onChange={(e) => setFtp(e.target.value)} />
             </div>
-            <label className="check"><input type="checkbox" checked={unknownFtp} onChange={(e) => setUnknownFtp(e.target.checked)} /> Je ne connais pas ma FTP (200 W pour commencer ; « La pesée » la mesure)</label>
+            <label className="check"><input type="checkbox" checked={unknownFtp} onChange={(e) => setUnknownFtp(e.target.checked)} /> Je ne connais pas ma FTP (200 W pour commencer ; le « Test FTP » la mesure)</label>
             <div className="row">
               <button className="btn ghost" onClick={() => setStep(0)}>Retour</button>
               <button className="btn primary" onClick={saveProfile}>Continuer</button>
@@ -90,8 +90,8 @@ export function Onboarding(p: Props) {
             <h2>C’est parti !</h2>
             <ul className="help">
               <li><b>Parcours</b> : choisis une route (ou importe ta montée en GPX), puis « Démarrer la sortie ». La 3D suit la pente.</li>
-              <li><b>Entraînements</b> : « Génoise » pour commencer, ou « La pesée » pour mesurer ta FTP.</li>
-              <li><b>Courses</b> : « Contre les pâtissiers », ou entre amis avec une sortie de groupe.</li>
+              <li><b>Entraînements</b> : « Endurance » pour commencer, ou « Test FTP » pour mesurer ta FTP.</li>
+              <li><b>Courses</b> : « Contre des cyclistes virtuels », ou entre amis avec une sortie de groupe.</li>
               <li><b>Vitesses</b> : boutons − / + (ou touches + / -, ou Zwift Click via BikeControl).</li>
             </ul>
             <p className="muted small">Installe BikeCake comme une app : menu du navigateur → « Installer » ou « Sur l’écran d’accueil » (sur iPad, reste dans Bluefy pour le Bluetooth).</p>
