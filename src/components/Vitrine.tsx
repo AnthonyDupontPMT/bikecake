@@ -45,7 +45,7 @@ export function Vitrine(p: Props) {
   const s = SLIDES[i];
   return (
     <div className="vitrine" role="dialog" aria-modal="true" aria-label="Vitrine BikeCake">
-      <World3D route={p.route} state={p.state} hud={p.hud} quality={p.quality} />
+      <World3D route={p.route} state={p.state} hud={p.hud} quality={p.quality} initialView="cinema" />
       <div className="vt-brand"><Logo size={34} /><span>BikeCake</span><small>Pédale, gagne ta part.</small></div>
       <div className="vt-actions">
         <button className="btn primary" onClick={p.onTryForReal}>Essayer pour de vrai</button>

@@ -1,6 +1,6 @@
 // Phase 3 de bout en bout : import .zwo, séance ERG complète, sortie enregistrée et envoyée (Strava simulé),
 // éditeur de séance, test FTP en rampe. Lancer `npm run dev` puis `node e2e/workout.cjs`.
-const { nav } = require('./nav.cjs');
+const { nav, waitConnected } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 const fs = require('fs');
@@ -37,7 +37,7 @@ const ZWO = `<workout_file><name>Mini-tarte</name><description>Test court</descr
 
   await p.goto(URL0);
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
-  await p.waitForTimeout(2500);
+  await waitConnected(p);
   check((await p.locator('.device').first().innerText()).includes('Connecté'), 'trainer connecté');
 
   // FTP

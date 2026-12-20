@@ -93,40 +93,56 @@ export class Track {
     return Array.from({ length: count }, (_, i) => this.at((i / count) * this.length));
   }
 
-  /** Point de route le plus proche d'un point au sol (recherche par grille, rapide). */
-  nearest(x: number, z: number): { dist: number; d: number } {
+  /**
+   * Point de route le plus proche d'un point au sol (recherche par grille, rapide).
+   * maxDist : au-delà, on s'arrête et on répond dist = Infinity (le relief n'en a pas besoin).
+   */
+  nearest(x: number, z: number, maxDist = Infinity): { dist: number; d: number } {
     const grid = this.grid();
     const cx = Math.floor(x / CELL);
     const cz = Math.floor(z / CELL);
     let best = Infinity;
-    let bestI = 0;
-    for (let r = 0; r < 40 && (best === Infinity || r * CELL < Math.sqrt(best) + CELL); r++) {
-      for (let gx = cx - r; gx <= cx + r; gx++)
-        for (let gz = cz - r; gz <= cz + r; gz++) {
-          if (Math.max(Math.abs(gx - cx), Math.abs(gz - cz)) !== r) continue;
-          const cell = grid.get(`${gx},${gz}`);
-          if (!cell) continue;
-          for (const i of cell) {
-            const dd = (this.xs[i] - x) ** 2 + (this.zs[i] - z) ** 2;
-            if (dd < best) {
-              best = dd;
-              bestI = i;
-            }
+    let bestI = -1;
+    const visit = (gx: number, gz: number) => {
+      const cell = grid.get(key(gx, gz));
+      if (!cell) return;
+      for (const i of cell) {
+        const dx = this.xs[i] - x, dz = this.zs[i] - z;
+        const dd = dx * dx + dz * dz;
+        if (dd < best) {
+          best = dd;
+          bestI = i;
+        }
+      }
+    };
+    // Anneaux de cellules de plus en plus loin ; un anneau à r cellules est à plus de (r − 1)·CELL.
+    for (let r = 0; r < 40; r++) {
+      if ((r - 1) * CELL > maxDist) break;
+      if (best !== Infinity && (r - 1) * CELL > Math.sqrt(best)) break;
+      if (r === 0) visit(cx, cz);
+      else
+        for (let k = -r; k <= r; k++) {
+          visit(cx + k, cz - r);
+          visit(cx + k, cz + r);
+          if (k > -r && k < r) {
+            visit(cx - r, cz + k);
+            visit(cx + r, cz + k);
           }
         }
     }
+    if (bestI < 0 || Math.sqrt(best) > maxDist) return { dist: Infinity, d: 0 };
     return { dist: Math.sqrt(best), d: (bestI / this.n) * this.length };
   }
 
-  private gridCache?: Map<string, number[]>;
-  private grid(): Map<string, number[]> {
+  private gridCache?: Map<number, number[]>;
+  private grid(): Map<number, number[]> {
     if (this.gridCache) return this.gridCache;
-    const g = new Map<string, number[]>();
+    const g = new Map<number, number[]>();
     for (let i = 0; i < this.n; i++) {
-      const key = `${Math.floor(this.xs[i] / CELL)},${Math.floor(this.zs[i] / CELL)}`;
-      const list = g.get(key);
+      const k = key(Math.floor(this.xs[i] / CELL), Math.floor(this.zs[i] / CELL));
+      const list = g.get(k);
       if (list) list.push(i);
-      else g.set(key, [i]);
+      else g.set(k, [i]);
     }
     return (this.gridCache = g);
   }
@@ -142,6 +158,8 @@ export class Track {
 }
 
 const CELL = 100;
+/** Clé numérique d'une cellule de grille (plus rapide qu'une chaîne). */
+const key = (gx: number, gz: number) => (gx + 32768) * 65536 + (gz + 32768);
 
 /** Bruit de valeur lissé, déterministe (relief et décor reproductibles). */
 export function noise2(x: number, z: number): number {
@@ -162,9 +180,11 @@ export function noise2(x: number, z: number): number {
  * La route reste ainsi toujours posée sur le sol, à la bonne altitude.
  */
 export function terrainHeight(track: Track, x: number, z: number): number {
-  const { dist, d } = track.nearest(x, z);
-  const road = track.at(d).y - 0.4;
   const hills = 110 + 70 * noise2(x / 900, z / 900) + 25 * noise2(x / 260 + 7, z / 260 - 3);
+  // Au-delà de 272 m de la route, le relief ne dépend plus d'elle : inutile de chercher le point le plus proche.
+  const { dist, d } = track.nearest(x, z, 272);
+  if (dist >= 272) return hills;
+  const road = track.at(d).y - 0.4;
   const t = Math.min(1, Math.max(0, (dist - 12) / 260));
   const k = t * t * (3 - 2 * t);
   return road + (hills - road) * k;

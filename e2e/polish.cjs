@@ -1,6 +1,6 @@
 // Phase 8 de bout en bout : accueil, réglages, sauvegarde, reprise d'une séance après plantage,
 // installation (PWA) et ouverture hors ligne. Lancer `npm run dev` (et `npm run build && npx vite preview --port 4173`).
-const { nav } = require('./nav.cjs');
+const { nav, waitConnected } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 const fs = require('fs');
@@ -27,7 +27,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [finit
   await ob.getByLabel(/Je ne connais pas ma FTP/).check();
   await ob.getByRole('button', { name: 'Continuer' }).click();
   await ob.getByRole('button', { name: 'Connecter le trainer' }).click();
-  await p.waitForTimeout(2500);
+  await waitConnected(p);
   await ob.getByRole('button', { name: 'À vos pédales' }).click();
   check(!(await ob.isVisible()) && /Connecté/.test(await p.locator('.device').first().innerText()), 'accueil terminé : trainer connecté depuis l’accueil');
   await p.reload();
@@ -64,7 +64,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [finit
 
   // ---------- Plantage en pleine séance ----------
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
-  await p.waitForTimeout(2500);
+  await waitConnected(p);
   await nav(p, 'Séances');
   await p.locator('.wo-list li', { hasText: 'Pain perdu' }).getByRole('button', { name: 'Lancer' }).click();
   await p.waitForTimeout(12_000);
@@ -73,7 +73,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [finit
   const hint = await p.locator('.workout').innerText();
   check(/« Pain perdu » a été interrompue à 0:1\d/.test(hint), `après le plantage : séance retrouvée (« ${(hint.match(/interrompue à [\d:]+/) || [''])[0]} »)`);
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
-  await p.waitForTimeout(2500);
+  await waitConnected(p);
   await nav(p, 'Séances');
   await p.getByRole('button', { name: 'Reprendre la séance' }).click();
   await p.waitForTimeout(500);

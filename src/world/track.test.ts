@@ -82,3 +82,25 @@ describe('Autres routes', () => {
     expect(t.at(3500).y).toBeCloseTo(elevationAt(r, 3500), 6);
   });
 });
+
+describe('recherche du point de route le plus proche', () => {
+  it('donne le même résultat qu’une recherche exhaustive, et s’arrête au-delà de maxDist', () => {
+    const track = new Track(FRAISIER_LOOP);
+    const pts = track.samples(2000);
+    const b = track.bounds();
+    let seed = 3;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let n = 0; n < 300; n++) {
+      const x = b.minX - 1200 + rnd() * (b.maxX - b.minX + 2400);
+      const z = b.minZ - 1200 + rnd() * (b.maxZ - b.minZ + 2400);
+      let best = Infinity;
+      for (const p of pts) best = Math.min(best, Math.hypot(p.x - x, p.z - z));
+      const r = track.nearest(x, z);
+      expect(r.dist).toBeLessThanOrEqual(best + 1e-6); // la grille a des points plus fins que l'échantillon
+      expect(r.dist).toBeGreaterThan(best - 3);
+      const lim = track.nearest(x, z, 272);
+      if (r.dist <= 272) expect(lim.dist).toBeCloseTo(r.dist, 6);
+      else expect(lim.dist).toBe(Infinity);
+    }
+  });
+});

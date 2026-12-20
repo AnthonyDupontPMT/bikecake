@@ -334,6 +334,7 @@ export default function App() {
                       quality={quality}
                       route={ride.route}
                       state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm,
+                        powerW: trainerStale ? undefined : m.powerW, ftpW: wo.ftp,
                         color: online.profile.color,
                         others: [
                           ...online.riders.map((r) => ({ id: r.id, name: r.name, color: r.color, d: r.d, v: r.v, at: r.at })),
@@ -481,7 +482,7 @@ export default function App() {
           <Vitrine
             quality={quality}
             route={ride.route}
-            state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm, color: online.profile.color, others: vitrineCompanions }}
+            state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm, powerW: trainerStale ? undefined : m.powerW, ftpW: wo.ftp, color: online.profile.color, others: vitrineCompanions }}
             hud={{
               powerW: trainerStale ? undefined : m.powerW,
               speedKmh: ride.live.speedMs * 3.6,

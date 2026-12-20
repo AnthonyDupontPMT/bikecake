@@ -38,9 +38,11 @@ avec la route en 3D ; elle va d'elle-même au bon écran (séance lancée → Ro
 | **Courses** | Contre **les pâtissiers** (cyclistes virtuels), course de **groupe**, course **programmée** toutes les 30 min. Catégories A–D par W/kg. |
 | **En ligne** | Rouler sur une route ouverte ou en **sortie de groupe** (code + lien) ; les autres apparaissent en 3D ; **aspiration** dans les roues. |
 | **Atelier** | Quêtes, XP, niveaux pâtissiers, parts de gâteau (1 part = 350 kJ). |
-| **Réglages** | Profil, qualité 3D (légère pour les appareils modestes), **sauvegarde / restauration** de toutes les données, aide. |
+| **Réglages** | Profil, qualité 3D (belle : ciel réaliste, ombres, textures, cycliste détaillé ; légère pour les appareils modestes), **sauvegarde / restauration** de toutes les données, aide. |
 
-**Clavier** : `+` / `-` vitesses, `↑` / `↓` consigne (`Maj` = grand pas), `1`–`5` mode.
+**Clavier** : `+` / `-` vitesses, `↑` / `↓` consigne (`Maj` = grand pas), `1`–`5` mode, `V` vue suivante.
+**Vues** : bouton 🎥 sur la 3D (aussi en immersion) : poursuite, de côté, de face, première personne, vue du ciel,
+ou Cinéma (enchaîne les plans tout seul, comme dans la vitrine). La dernière vue choisie est retenue.
 **Zwift Click** : écran Rouler, carte « Zwift Click » → « Connecter le Click » (Click v1 et v2, en direct, sans autre app). Ses boutons
 changent les vitesses ; en ERG, Pente ou Résistance, ils montent ou baissent la consigne. Un Click v2 doit parfois
 d'abord être « déverrouillé » une fois dans l'app Zwift, sinon il n'apparaît pas.

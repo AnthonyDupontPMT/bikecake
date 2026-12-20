@@ -2,6 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import type { Route } from '../ride/route';
 import type { World, WorldState } from '../world/world3d';
 import { explainWorldError, probeWebGL, setWorld3DState } from '../world/status';
+import { CAMERA_VIEWS, isCameraView, nextView, type CameraView } from '../world/cameras';
+
+const VIEW_KEY = 'bikecake.view.v1';
+function loadView(): CameraView {
+  try {
+    const v = localStorage.getItem(VIEW_KEY);
+    return isCameraView(v) ? v : 'chase';
+  } catch {
+    return 'chase';
+  }
+}
 
 interface Hud {
   powerW?: number;
@@ -22,10 +33,20 @@ interface Props {
   hud: Hud;
   /** Qualité réglée ; « auto » passe en légère si la 3D rame. */
   quality: 'auto' | 'high' | 'low';
+  /** Vue imposée au départ (la vitrine démarre en « Cinéma ») ; sinon la dernière choisie. */
+  initialView?: CameraView;
 }
 
 /** Vue 3D de la boucle, avec tableau de bord par-dessus et mode immersif (plein écran de l'app). */
-export function World3D({ route, state, hud, quality }: Props) {
+export function World3D({ route, state, hud, quality, initialView }: Props) {
+  const [view, setViewState] = useState<CameraView>(() => initialView ?? loadView());
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const changeView = (v: CameraView) => {
+    setViewState(v);
+    world.current?.setView(v);
+    if (!initialView) try { localStorage.setItem(VIEW_KEY, v); } catch { /* stockage plein ou interdit */ }
+  };
   const [autoLow, setAutoLow] = useState(false);
   const effective = quality === 'low' || (quality === 'auto' && autoLow) ? 'low' : 'high';
   const slow = useRef(0);
@@ -63,7 +84,7 @@ export function World3D({ route, state, hud, quality }: Props) {
           if (cancelled) return;
           setProgress(m);
           if (m) setWorld3DState({ state: 'loading', step: m });
-        }, { quality: effective }),
+        }, { quality: effective, view: viewRef.current }),
       )
       .then((w) => {
         if (cancelled) return w.dispose();
@@ -104,6 +125,15 @@ export function World3D({ route, state, hud, quality }: Props) {
       clearInterval(t);
     };
   }, [effective]);
+
+  // Touche V : vue suivante
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.key === 'v' || e.key === 'V') && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)) changeView(nextView(viewRef.current));
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!immersive) return;
@@ -160,6 +190,9 @@ export function World3D({ route, state, hud, quality }: Props) {
       {quality === 'auto' && autoLow && !progress && <div className="world-note">Qualité légère activée pour garder la 3D fluide (Réglages).</div>}
       <div className="world-tools">
         {fps > 0 && <span className="fps">{fps} i/s</span>}
+        <button className="btn small view-btn" onClick={() => changeView(nextView(view))} aria-label={`Vue : ${viewLabel(view)}. Changer de vue`} title="Changer de vue (touche V)">
+          🎥 <span className="view-lbl">{viewLabel(view)}</span>
+        </button>
         <button className="btn small" onClick={() => setImmersive((v) => !v)}>{immersive ? 'Quitter l’immersion' : 'Immersion'}</button>
       </div>
     </div>
@@ -169,6 +202,10 @@ export function World3D({ route, state, hud, quality }: Props) {
 /** Même effet que les touches + / − (clavier, ou Zwift Click via BikeControl). */
 function shiftKey(key: '+' | '-') {
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+}
+
+function viewLabel(v: CameraView) {
+  return CAMERA_VIEWS.find((x) => x.id === v)?.label ?? v;
 }
 
 function fmtS(s: number) {

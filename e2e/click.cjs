@@ -1,5 +1,6 @@
 // Zwift Click : faux Click v1 et v2 (protocole réel : « RideOn », trames 0x37 / 0x23) branchés en
 // Web Bluetooth ; + et − passent les vitesses. Lancer `npm run dev` puis `node e2e/click.cjs`.
+const { waitConnected } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 
@@ -52,7 +53,7 @@ async function run(version) {
   await p.addInitScript(fakeClick, version);
   await p.goto(URL0);
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
-  await p.waitForTimeout(2500);
+  await waitConnected(p);
   await p.getByRole('button', { name: 'Connecter le Click' }).click();
   await p.waitForTimeout(800);
   const card = p.locator('.device', { hasText: 'Zwift Click' });

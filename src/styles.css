@@ -235,6 +235,7 @@ input.text { width: 100%; margin: 4px 0 10px; }
   .hud-row .hud-opt { display: none; }
   .world-tools { right: 8px; top: 8px; }
   .world-tools .fps { display: none; }
+  .world-tools .view-lbl { display: none; }
 }
 /* backdrop-filter ferait de la carte le repère d'un élément fixe : on le retire en immersion. */
 .world-card:has(.immersive) { backdrop-filter: none; -webkit-backdrop-filter: none; overflow: visible; }

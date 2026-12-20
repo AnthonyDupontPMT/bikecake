@@ -1,6 +1,6 @@
 // Phase 5 de bout en bout : choix du parcours, import GPX d'une « montée locale », la rouler,
 // segment chronométré et record. Lancer `npm run dev` puis `node e2e/routes.cjs [dossier]`.
-const { nav } = require('./nav.cjs');
+const { nav, waitConnected } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 const { makeGpx } = require('./fixtures/make-gpx.cjs');
@@ -20,7 +20,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [route
   await p.addInitScript(fake, 'normal');
   await p.goto(URL0);
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
-  await p.waitForTimeout(2500);
+  await waitConnected(p);
   await p.getByRole('tab', { name: 'Parcours' }).click();
   await p.waitForTimeout(500);
 

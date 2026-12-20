@@ -37,6 +37,19 @@ Vérifié pendant le spike : une tuile Terrarium (z12) se télécharge depuis `s
 et se décode en altitudes plausibles (`altitude = R·256 + G + B/256 − 32768`, au mètre près). Le Worker peut
 les relayer et les mettre en cache s'il faut éviter les appels directs.
 
+## Où on en est après l'étape 1 (livrée)
+
+Qualité « belle » : ciel physique, tons filmiques, ombres qui suivent le cycliste, asphalte avec marquages,
+bas-côtés en gravier, herbe texturée, roche sur les pentes raides, sapins en étages, feuillus, buissons.
+Cycliste et vélo de route détaillés (roues à jantes hautes et rayons, pédalier, cintre, casque, lunettes),
+pédalage par cinématique inverse, roue libre quand la puissance tombe, balancement selon l'effort.
+Six vues de caméra (bouton 🎥, touche V). Textures générées en code : rien à télécharger.
+Mesuré en vitrine (4 cyclistes, poursuite) : ~310 appels de dessin, ~360 k triangles en « belle » ;
+~155 appels, ~44 k triangles en « légère » (inchangée visuellement, sauf le nouveau cycliste).
+Fluidité : résolution dynamique (sous 28 i/s, la 3D dessine moins de pixels, jusqu'à 60 %), puis repli
+automatique en qualité légère comme avant. Construction du monde 4 × plus rapide (recherche du point de
+route le plus proche réécrite) : ~0,9 s au lieu de ~3,9 s en rendu logiciel.
+
 ## Recommandation, par étapes
 
 1. **Lumière** (½ journée) : ciel physique, soleil bas, tone mapping AgX, brouillard de la couleur du ciel.

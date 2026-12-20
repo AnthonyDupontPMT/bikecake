@@ -1,6 +1,6 @@
 // Phase 2 de bout en bout : parcours, sortie enregistrée, fichier FIT, Strava (simulé), reprise après plantage.
 // Lancer `npm run dev` puis `node e2e/ride.cjs [dossier-captures]`.
-const { nav } = require('./nav.cjs');
+const { nav, waitConnected } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 
@@ -38,7 +38,7 @@ async function decodeFit(bytes) {
 
   await p.goto(URL0);
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
-  await p.waitForTimeout(2500);
+  await waitConnected(p);
   check((await p.locator('.device').first().innerText()).includes('Connecté'), 'trainer connecté');
   check(/pas encore configuré/.test(await p.locator('.rides').innerText()), 'Strava non configuré : message clair et repli « Fichier FIT »');
 
@@ -64,7 +64,7 @@ async function decodeFit(bytes) {
   await p.waitForTimeout(1000);
   check(/interrompue/.test(await p.locator('.ride').innerText()), 'après rechargement : sortie interrompue retrouvée');
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
-  await p.waitForTimeout(2500);
+  await waitConnected(p);
   await p.getByRole('button', { name: 'Reprendre' }).first().click();
   await p.waitForTimeout(500);
   check(/En pause/.test(await p.locator('.ride').innerText()), 'sortie reprise, en pause');

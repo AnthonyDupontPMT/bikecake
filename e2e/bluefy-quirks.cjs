@@ -86,7 +86,9 @@ async function run(mode, dir) {
     check(await p.locator('.hint').isVisible(), 'liste vide → conseil « Tous les appareils » affiché');
     await p.getByRole('button', { name: 'Tous les appareils', exact: true }).click();
   }
-  await p.waitForTimeout(2500);
+  // la connexion prend ~2 s ; la 3D (rendu logiciel, sans carte graphique) peut la ralentir un peu
+  await p.locator('.device').first().getByText('Connecté', { exact: true }).waitFor({ timeout: 10_000 }).catch(() => {});
+  await p.waitForTimeout(1000);
   const card = await p.locator('.device').first().innerText();
   check(card.includes('Connecté') && card.includes('VANRYSEL-HT-be05') && card.includes('DECATHLON'), 'trainer connecté, infos lues');
   check(await p.evaluate(() => window.__violations.length === 0), 'aucune option refusée par Bluefy (UUID numérique, namePrefix)');
