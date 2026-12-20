@@ -1,11 +1,14 @@
-// Comptes BikeCake sans mot de passe : un code à 6 chiffres envoyé par courriel, puis un jeton de session.
-// Logique pure (stockage clé-valeur injecté) : testable sans Cloudflare. Le Durable Object « Accounts » la sert.
+// Comptes BikeCake sans mot de passe ni courriel : une clé d'accès (passkey : Face ID, Touch ID, Windows Hello…)
+// et, pour les navigateurs sans clé d'accès (Bluefy sur iPad), un code de liaison affiché par un appareil connecté.
+// Logique de stockage pure (clé-valeur injecté) : testable sans Cloudflare. La vérification WebAuthn elle-même
+// (signatures) est faite par le Durable Object avec @simplewebauthn/server.
 //
 // Sécurité :
-// - le code n'est jamais stocké en clair (SHA-256 avec l'adresse), il expire en 10 min, 5 essais au plus ;
-// - envoi limité : 1 code par minute et 5 par heure pour une adresse, 20 par heure pour une adresse IP ;
-// - le jeton de session (256 bits aléatoires) n'est stocké que haché ; il expire en 180 jours ;
-// - même réponse que le compte existe ou non (on ne révèle pas qui a un compte).
+// - défis WebAuthn à usage unique, valables 5 min ;
+// - code de liaison : 8 caractères (≈ 10^12 possibilités), valable 10 min, usage unique, stocké haché ;
+//   essais limités (30 par heure et par adresse IP) ;
+// - jeton de session (256 bits aléatoires) stocké haché, valable 180 jours ;
+// - aucune donnée personnelle obligatoire : ni courriel ni nom réel.
 
 export interface KV {
   get<T>(key: string): Promise<T | undefined>;
@@ -13,110 +16,112 @@ export interface KV {
   delete(key: string): Promise<boolean>;
 }
 
-export const CODE_TTL_MS = 10 * 60_000;
-export const CODE_MAX_TRIES = 5;
-export const RESEND_GAP_MS = 60_000;
-export const SENDS_PER_HOUR = 5;
-export const IP_SENDS_PER_HOUR = 20;
+export const CHALLENGE_TTL_MS = 5 * 60_000;
+export const LINK_TTL_MS = 10 * 60_000;
+export const LINK_TRIES_PER_HOUR = 30;
+export const OPTIONS_PER_HOUR = 120;
 export const SESSION_TTL_MS = 180 * 24 * 3600_000;
 /** Données synchronisées d'un compte (profil, progression…) : au plus 100 Ko. */
 export const DATA_MAX_BYTES = 100_000;
+/** Alphabet des codes de liaison : sans 0/O, 1/I/L, faciles à lire et à taper. */
+const LINK_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-interface CodeRec { hash: string; expires: number; tries: number; sentAt: number; hourStart: number; sends: number }
-interface IpRec { hourStart: number; sends: number }
-export interface AccountRec { id: string; email: string; created: number; data: Record<string, string> | null; updated: number }
+export interface AccountRec { id: string; created: number; data: Record<string, string> | null; updated: number; creds: string[] }
+export interface CredRec { id: string; accountId: string; publicKey: string; counter: number; transports?: string[]; created: number }
+export interface ChallengeRec { challenge: string; kind: 'register' | 'login'; accountId?: string; userId?: string; expires: number }
 interface SessionRec { accountId: string; expires: number }
+interface LinkRec { accountId: string; expires: number }
+interface Counter { hourStart: number; n: number }
 
 export type Fail = { error: string; status: number; retryInS?: number };
-
-export function normalizeEmail(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  const e = raw.trim().toLowerCase();
-  if (e.length > 254 || !/^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[a-z]{2,}$/.test(e)) return null;
-  return e;
-}
+export const isFail = (x: unknown): x is Fail => !!x && typeof x === 'object' && 'error' in x;
 
 const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 export async function sha256(text: string): Promise<string> {
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 }
-/** Comparaison en temps constant de deux empreintes de même longueur. */
-function same(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return d === 0;
-}
-function randomCode(): string {
-  // 6 chiffres sans biais : on rejette les valeurs au-delà du plus grand multiple de 10^6
-  const buf = new Uint32Array(1);
-  for (;;) {
-    crypto.getRandomValues(buf);
-    if (buf[0] < 4_294_000_000) return String(buf[0] % 1_000_000).padStart(6, '0');
-  }
-}
-function randomToken(bytes = 32): string {
+export function randomToken(bytes = 32): string {
   const b = new Uint8Array(bytes);
   crypto.getRandomValues(b);
   return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+function randomLinkCode(): string {
+  const out: string[] = [];
+  const buf = new Uint8Array(1);
+  while (out.length < 8) {
+    crypto.getRandomValues(buf);
+    // rejet des valeurs qui biaiseraient le tirage (248 = 31 × 8)
+    if (buf[0] < 248) out.push(LINK_ALPHABET[buf[0] % LINK_ALPHABET.length]);
+  }
+  return out.join('');
+}
+/** « k7p4-qx2m », « K7P4QX2M »… → « K7P4QX2M » (ou null si ce n'est pas un code possible). */
+export function normalizeLinkCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const c = raw.toUpperCase().replace(/[\s-]/g, '');
+  return c.length === 8 && [...c].every((ch) => LINK_ALPHABET.includes(ch)) ? c : null;
+}
+export const formatLinkCode = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;
 
 export class AccountsCore {
   constructor(private readonly kv: KV, private readonly now: () => number = Date.now) {}
 
-  /** Prépare un code pour cette adresse (à envoyer par courriel). */
-  async start(rawEmail: unknown, ip: string): Promise<{ email: string; code: string } | Fail> {
-    const email = normalizeEmail(rawEmail);
-    if (!email) return { error: 'bad_email', status: 400 };
+  /** Compteur horaire (par IP) : false si la limite est atteinte. */
+  async allow(kind: string, ip: string, max: number): Promise<Fail | null> {
+    const key = `rate:${kind}:${ip || 'inconnue'}`;
     const now = this.now();
-    const ipKey = `ip:${ip || 'inconnue'}`;
-    const ipRec = (await this.kv.get<IpRec>(ipKey)) ?? { hourStart: now, sends: 0 };
-    if (now - ipRec.hourStart > 3600_000) Object.assign(ipRec, { hourStart: now, sends: 0 });
-    if (ipRec.sends >= IP_SENDS_PER_HOUR) return { error: 'too_many', status: 429, retryInS: Math.ceil((ipRec.hourStart + 3600_000 - now) / 1000) };
-    const prev = await this.kv.get<CodeRec>(`code:${email}`);
-    let hourStart = now, sends = 0;
-    if (prev && now - prev.hourStart <= 3600_000) ({ hourStart, sends } = prev);
-    if (prev && now - prev.sentAt < RESEND_GAP_MS) return { error: 'too_soon', status: 429, retryInS: Math.ceil((prev.sentAt + RESEND_GAP_MS - now) / 1000) };
-    if (sends >= SENDS_PER_HOUR) return { error: 'too_many', status: 429, retryInS: Math.ceil((hourStart + 3600_000 - now) / 1000) };
-    const code = randomCode();
-    await this.kv.put(`code:${email}`, { hash: await sha256(`${email}:${code}`), expires: now + CODE_TTL_MS, tries: 0, sentAt: now, hourStart, sends: sends + 1 } satisfies CodeRec);
-    await this.kv.put(ipKey, { hourStart: ipRec.hourStart, sends: ipRec.sends + 1 } satisfies IpRec);
-    return { email, code };
+    const c = (await this.kv.get<Counter>(key)) ?? { hourStart: now, n: 0 };
+    if (now - c.hourStart > 3600_000) Object.assign(c, { hourStart: now, n: 0 });
+    if (c.n >= max) return { error: 'too_many', status: 429, retryInS: Math.ceil((c.hourStart + 3600_000 - now) / 1000) };
+    await this.kv.put(key, { hourStart: c.hourStart, n: c.n + 1 } satisfies Counter);
+    return null;
   }
 
-  /** Vérifie le code ; crée le compte au besoin ; renvoie un jeton de session. */
-  async verify(rawEmail: unknown, rawCode: unknown): Promise<{ token: string; account: AccountRec; created: boolean } | Fail> {
-    const email = normalizeEmail(rawEmail);
-    const code = typeof rawCode === 'string' ? rawCode.replace(/\s/g, '') : '';
-    if (!email || !/^\d{6}$/.test(code)) return { error: 'bad_code', status: 400 };
-    const key = `code:${email}`;
-    const rec = await this.kv.get<CodeRec>(key);
+  // ---------- Défis WebAuthn (à usage unique) ----------
+  async saveChallenge(rec: Omit<ChallengeRec, 'expires'>): Promise<string> {
+    const id = randomToken(16);
+    await this.kv.put(`chal:${id}`, { ...rec, expires: this.now() + CHALLENGE_TTL_MS } satisfies ChallengeRec);
+    return id;
+  }
+  async takeChallenge(id: unknown, kind: ChallengeRec['kind']): Promise<ChallengeRec | Fail> {
+    if (typeof id !== 'string' || !/^[\w-]{10,40}$/.test(id)) return { error: 'bad_challenge', status: 400 };
+    const key = `chal:${id}`;
+    const c = await this.kv.get<ChallengeRec>(key);
+    await this.kv.delete(key);
+    if (!c || c.kind !== kind || this.now() > c.expires) return { error: 'expired', status: 400 };
+    return c;
+  }
+
+  // ---------- Comptes et clés d'accès ----------
+  /** Nouveau compte avec sa première clé d'accès, ou clé ajoutée à un compte existant. */
+  async addCredential(cred: Omit<CredRec, 'accountId' | 'created'>, accountId?: string): Promise<AccountRec | Fail> {
+    if (await this.kv.get(`cred:${cred.id}`)) return { error: 'already_registered', status: 409 };
     const now = this.now();
-    if (!rec || rec.hash === '' || now > rec.expires) return { error: 'expired', status: 400 };
-    if (!same(rec.hash, await sha256(`${email}:${code}`))) {
-      rec.tries += 1;
-      // Trop d'essais : le code est brûlé (on garde le compteur d'envois pour la limite horaire)
-      if (rec.tries >= CODE_MAX_TRIES) Object.assign(rec, { hash: '', expires: 0 });
-      await this.kv.put(key, rec);
-      return { error: rec.hash ? 'wrong_code' : 'expired', status: 400 };
-    }
-    // Code utilisé : un autre appareil peut demander le sien tout de suite (la limite horaire reste)
-    await this.kv.put(key, { ...rec, hash: '', expires: 0, sentAt: 0 });
-    let created = false;
-    let id = await this.kv.get<string>(`email:${email}`);
-    let account = id ? await this.kv.get<AccountRec>(`acct:${id}`) : undefined;
-    if (!account) {
-      id = `a${randomToken(12)}`;
-      account = { id, email, created: now, data: null, updated: 0 };
-      await this.kv.put(`acct:${id}`, account);
-      await this.kv.put(`email:${email}`, id);
-      created = true;
-    }
+    let account = accountId ? await this.kv.get<AccountRec>(`acct:${accountId}`) : undefined;
+    if (accountId && !account) return { error: 'no_session', status: 401 };
+    if (!account) account = { id: `a${randomToken(12)}`, created: now, data: null, updated: 0, creds: [] };
+    if (account.creds.length >= 20) return { error: 'too_many_keys', status: 400 };
+    account = { ...account, creds: [...account.creds, cred.id] };
+    await this.kv.put(`cred:${cred.id}`, { ...cred, accountId: account.id, created: now } satisfies CredRec);
+    await this.kv.put(`acct:${account.id}`, account);
+    return account;
+  }
+  async credential(id: unknown): Promise<CredRec | undefined> {
+    return typeof id === 'string' && id.length <= 512 ? this.kv.get<CredRec>(`cred:${id}`) : undefined;
+  }
+  async bumpCounter(cred: CredRec, counter: number): Promise<void> {
+    await this.kv.put(`cred:${cred.id}`, { ...cred, counter });
+  }
+  async account(id: string): Promise<AccountRec | undefined> {
+    return this.kv.get<AccountRec>(`acct:${id}`);
+  }
+
+  // ---------- Sessions ----------
+  async newSession(accountId: string): Promise<string> {
     const token = randomToken();
-    await this.kv.put(`sess:${await sha256(token)}`, { accountId: account.id, expires: now + SESSION_TTL_MS } satisfies SessionRec);
-    return { token, account, created };
+    await this.kv.put(`sess:${await sha256(token)}`, { accountId, expires: this.now() + SESSION_TTL_MS } satisfies SessionRec);
+    return token;
   }
-
   /** Le compte d'un jeton de session (en-tête « Authorization: Bearer … »), s'il est valide. */
   async session(auth: string | null): Promise<{ account: AccountRec; key: string } | Fail> {
     const token = auth?.startsWith('Bearer ') ? auth.slice(7).trim() : '';
@@ -132,13 +137,36 @@ export class AccountsCore {
     return { account, key };
   }
 
+  // ---------- Codes de liaison (relier un appareil sans clé d'accès, ex. Bluefy) ----------
+  async createLink(account: AccountRec): Promise<{ code: string; expires: number }> {
+    const code = randomLinkCode();
+    const expires = this.now() + LINK_TTL_MS;
+    await this.kv.put(`link:${await sha256(code)}`, { accountId: account.id, expires } satisfies LinkRec);
+    return { code, expires };
+  }
+  async useLink(raw: unknown, ip: string): Promise<{ token: string; account: AccountRec } | Fail> {
+    const limited = await this.allow('link', ip, LINK_TRIES_PER_HOUR);
+    if (limited) return limited;
+    const code = normalizeLinkCode(raw);
+    if (!code) return { error: 'bad_link', status: 400 };
+    const key = `link:${await sha256(code)}`;
+    const l = await this.kv.get<LinkRec>(key);
+    if (!l || this.now() > l.expires) return { error: 'bad_link', status: 400 };
+    await this.kv.delete(key);
+    const account = await this.kv.get<AccountRec>(`acct:${l.accountId}`);
+    if (!account) return { error: 'bad_link', status: 400 };
+    return { token: await this.newSession(account.id), account };
+  }
+
+  // ---------- Données ----------
   async save(account: AccountRec, data: unknown): Promise<{ updated: number } | Fail> {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return { error: 'bad_data', status: 400 };
     const entries = Object.entries(data as Record<string, unknown>);
     if (entries.some(([k, v]) => !k.startsWith('bikecake.') || typeof v !== 'string')) return { error: 'bad_data', status: 400 };
     if (new TextEncoder().encode(JSON.stringify(data)).length > DATA_MAX_BYTES) return { error: 'too_big', status: 413 };
     const updated = this.now();
-    await this.kv.put(`acct:${account.id}`, { ...account, data: data as Record<string, string>, updated } satisfies AccountRec);
+    const fresh = (await this.kv.get<AccountRec>(`acct:${account.id}`)) ?? account;
+    await this.kv.put(`acct:${account.id}`, { ...fresh, data: data as Record<string, string>, updated } satisfies AccountRec);
     return { updated };
   }
 
@@ -146,12 +174,10 @@ export class AccountsCore {
     await this.kv.delete(sessionKey);
   }
 
-  /** Supprime le compte et ses données (les autres sessions deviennent invalides : le compte n'existe plus). */
+  /** Supprime le compte, ses clés et ses données (les autres sessions deviennent invalides : le compte n'existe plus). */
   async remove(account: AccountRec, sessionKey: string): Promise<void> {
+    for (const c of account.creds) await this.kv.delete(`cred:${c}`);
     await this.kv.delete(`acct:${account.id}`);
-    await this.kv.delete(`email:${account.email}`);
     await this.kv.delete(sessionKey);
   }
 }
-
-export const isFail = (x: unknown): x is Fail => !!x && typeof x === 'object' && 'error' in x;

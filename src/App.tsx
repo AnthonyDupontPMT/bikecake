@@ -94,7 +94,7 @@ export default function App() {
   const busyRef = useRef(false);
   useEffect(() => setReloadBlocker(() => busyRef.current), []);
   const routes = useRoutes();
-  // Compte (code par courriel) : jamais de rechargement pendant une sortie
+  // Compte (clé d’accès ou code de liaison) : jamais de rechargement pendant une sortie
   const account = useAccount({ busy: () => busyRef.current });
   const [cdaFactor, setCdaFactor] = useState(1);
   // En ligne ou en course, on roule sur la route : la vitesse suit sa pente, quel que soit le mode du trainer.
@@ -693,7 +693,7 @@ export default function App() {
             </ErrorBoundary>
             <GamePanel xp={game.xp} slices={game.slices} unlocked={game.unlocked} onReset={game.reset} />
           </div>
-          <AccountCard account={account} />
+          <AccountCard account={account} name={online.profile.name} />
           <Diagnostics logs={s.logs} trainer={s.trainer} onClear={s.clearLogs} onCopied={() => game.unlock('mechanic')} />
         </section>
       </main>

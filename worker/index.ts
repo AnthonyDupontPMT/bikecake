@@ -9,7 +9,7 @@ export { Accounts } from './accounts';
 export interface Env {
   ASSETS: { fetch: (req: Request) => Promise<Response> };
   ROOMS?: CfDurableObjectNamespace;
-  /** Comptes (code par courriel) : une seule instance, « main ». */
+  /** Comptes (clés d'accès) : une seule instance, « main ». */
   ACCOUNTS?: CfDurableObjectNamespace;
   STRAVA_CLIENT_ID?: string;
   STRAVA_CLIENT_SECRET?: string;

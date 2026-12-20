@@ -9,7 +9,7 @@
   "compatibility_date": "2026-12-01",
   "keep_vars": true,
   // Sorties en ligne : une « salle » (Durable Object SQLite, inclus dans l'offre gratuite) par route ou groupe.
-  // Comptes (code par courriel) : un Durable Object SQLite lui aussi. Envoi des courriels : voir worker/mail.ts.
+  // Comptes (clés d'accès, codes de liaison) : un Durable Object SQLite lui aussi. Rien à configurer.
   "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "ACCOUNTS", "class_name": "Accounts" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Accounts"] }],
   "assets": {

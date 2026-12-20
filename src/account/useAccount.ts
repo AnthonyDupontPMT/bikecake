@@ -1,16 +1,18 @@
-// Compte BikeCake (code par courriel) : connexion, et progression gardée d'un appareil à l'autre.
+// Compte BikeCake (clé d'accès : Face ID, Touch ID… ; ou code de liaison) : connexion, et progression gardée
+// d'un appareil à l'autre. Ni mot de passe, ni courriel.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser';
 import { apply, collect, merge, sameData, type SyncData } from './sync';
 
 const KEY = 'bikecake.account.v1';
 const PULLED = 'bikecake.accountPulled';
 
-export interface AccountSession { token: string; email: string; id: string }
+export interface AccountSession { token: string; id: string; created?: number }
 
 function loadSession(): AccountSession | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    return s?.token && s?.email ? s : null;
+    return s?.token && s?.id ? s : null;
   } catch {
     return null;
   }
@@ -37,15 +39,24 @@ async function call<T>(path: string, init: RequestInit & { token?: string } = {}
 }
 
 export const ERRORS: Record<string, string> = {
-  bad_email: 'Cette adresse courriel ne semble pas valide.',
-  too_soon: 'Un code vient d’être envoyé : attends une minute avant d’en redemander un.',
-  too_many: 'Trop de codes demandés : réessaie dans une heure.',
-  mail_failed: 'Le courriel n’a pas pu partir. Réessaie dans un moment.',
+  cancelled: 'Opération annulée.',
+  unknown_key: 'Cette clé d’accès ne correspond à aucun compte BikeCake (compte supprimé ?).',
+  not_verified: 'La clé d’accès n’a pas pu être vérifiée. Réessaie.',
+  already_registered: 'Cette clé d’accès est déjà liée à un compte : utilise « Me connecter ».',
+  expired: 'C’était trop long : réessaie.',
+  bad_link: 'Ce code de liaison n’est pas valable (faute de frappe, déjà utilisé ou plus de 10 minutes).',
+  too_many: 'Trop d’essais : réessaie dans une heure.',
+  bad_origin: 'Cette page n’est pas sur le domaine de BikeCake.',
   accounts_disabled: 'Les comptes ne sont pas encore ouverts.',
-  bad_code: 'Le code a 6 chiffres.',
-  wrong_code: 'Ce n’est pas le bon code.',
-  expired: 'Ce code a expiré ou a déjà servi : demandes-en un nouveau.',
+  unsupported: 'Ce navigateur ne gère pas les clés d’accès : utilise un code de liaison.',
   network: 'Pas de connexion au serveur. Vérifie le réseau et réessaie.',
+};
+
+type SessionBody = { token?: string; account?: { id: string; created?: number }; data?: SyncData | null; error?: string };
+type Result = { ok: boolean; error?: string };
+const fromException = (e: unknown): string => {
+  const n = (e as { name?: string })?.name;
+  return n === 'NotAllowedError' || n === 'AbortError' ? 'cancelled' : n === 'InvalidStateError' ? 'already_registered' : 'not_verified';
 };
 
 /**
@@ -137,21 +148,55 @@ export function useAccount(opts: { busy: () => boolean }) {
     };
   }, [session?.token]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const start = useCallback(async (email: string): Promise<{ ok: boolean; error?: string; retryInS?: number }> => {
-    const r = await call<{ error?: string; retryInS?: number }>('/api/auth/start', { method: 'POST', body: JSON.stringify({ email }) });
-    if (r.ok) return { ok: true };
-    return { ok: false, error: r.status === 0 ? 'network' : r.body.error ?? 'network', retryInS: r.body.retryInS };
-  }, []);
-
-  const verify = useCallback(async (email: string, code: string): Promise<{ ok: boolean; error?: string }> => {
-    const r = await call<{ token?: string; account?: { id: string; email: string }; data?: SyncData | null; error?: string }>('/api/auth/verify', { method: 'POST', body: JSON.stringify({ email, code }) });
+  /** Session reçue du serveur : on la garde, puis on fusionne les progressions. */
+  const opened = useCallback(async (r: { ok: boolean; status: number; body: SessionBody }): Promise<Result> => {
     if (!r.ok || !r.body.token || !r.body.account) return { ok: false, error: r.status === 0 ? 'network' : r.body.error ?? 'network' };
-    const s = { token: r.body.token, email: r.body.account.email, id: r.body.account.id };
+    const s = { token: r.body.token, id: r.body.account.id, created: r.body.account.created };
     storeSession(s);
     await pullMerge(s, r.body.data ?? null);
     setSession(s);
     return { ok: true };
   }, [pullMerge]);
+
+  /** Crée un compte (ou, connecté, ajoute une clé d'accès de cet appareil au compte). */
+  const createKey = useCallback(async (name: string): Promise<Result> => {
+    const o = await call<{ challengeId?: string; options?: Parameters<typeof startRegistration>[0]['optionsJSON']; error?: string }>(
+      '/api/auth/register/options', { method: 'POST', token: session?.token, body: JSON.stringify({ name }) });
+    if (!o.ok || !o.body.options) return { ok: false, error: o.status === 0 ? 'network' : o.body.error ?? 'network' };
+    let response;
+    try {
+      response = await startRegistration({ optionsJSON: o.body.options });
+    } catch (e) {
+      return { ok: false, error: fromException(e) };
+    }
+    const r = await call<SessionBody>('/api/auth/register/verify', { method: 'POST', body: JSON.stringify({ challengeId: o.body.challengeId, response }) });
+    if (session) return r.ok ? { ok: true } : { ok: false, error: r.body.error ?? 'network' };
+    return opened(r);
+  }, [session, opened]);
+
+  /** Connexion avec une clé d'accès déjà créée (sur cet appareil, synchronisée, ou par le téléphone à côté). */
+  const signIn = useCallback(async (): Promise<Result> => {
+    const o = await call<{ challengeId?: string; options?: Parameters<typeof startAuthentication>[0]['optionsJSON']; error?: string }>('/api/auth/login/options', { method: 'POST', body: '{}' });
+    if (!o.ok || !o.body.options) return { ok: false, error: o.status === 0 ? 'network' : o.body.error ?? 'network' };
+    let response;
+    try {
+      response = await startAuthentication({ optionsJSON: o.body.options });
+    } catch (e) {
+      return { ok: false, error: fromException(e) };
+    }
+    return opened(await call<SessionBody>('/api/auth/login/verify', { method: 'POST', body: JSON.stringify({ challengeId: o.body.challengeId, response }) }));
+  }, [opened]);
+
+  /** Code de liaison pour relier un autre appareil (connecté seulement). */
+  const linkCode = useCallback(async (): Promise<{ code: string; expires: number } | null> => {
+    if (!session) return null;
+    const r = await call<{ code?: string; expires?: number }>('/api/auth/link', { method: 'POST', token: session.token, body: '{}' });
+    return r.ok && r.body.code ? { code: r.body.code, expires: r.body.expires ?? Date.now() + 600_000 } : null;
+  }, [session]);
+
+  /** Relie cet appareil avec un code affiché par un appareil connecté. */
+  const joinWithCode = useCallback(async (code: string): Promise<Result> =>
+    opened(await call<SessionBody>('/api/auth/link/use', { method: 'POST', body: JSON.stringify({ code }) })), [opened]);
 
   const signOut = useCallback(async () => {
     if (session) {
@@ -170,7 +215,9 @@ export function useAccount(opts: { busy: () => boolean }) {
   }, [session, signOutLocal]);
 
   return {
-    enabled, session, syncedAt, syncError, start, verify, signOut, remove,
+    enabled, session, syncedAt, syncError, signOut, remove, createKey, signIn, linkCode, joinWithCode,
+    /** Clés d'accès possibles sur ce navigateur (pas dans Bluefy, par exemple). */
+    passkeys: typeof window !== 'undefined' && browserSupportsWebAuthn(),
     /** Envoie tout de suite (fin de sortie, garage…). */
     syncNow: useCallback(() => session && void push(session), [session, push]),
   };

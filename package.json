@@ -12,10 +12,12 @@
     "e2e": "node e2e/fake-d100.cjs && node e2e/bluefy-quirks.cjs && node e2e/ride.cjs && node e2e/workout.cjs && node e2e/world.cjs && node e2e/routes.cjs && node e2e/iphone.cjs && node e2e/app-ux.cjs && node e2e/click.cjs && node e2e/vitrine.cjs && node e2e/photo.cjs && node e2e/relief.cjs && node e2e/garage.cjs",
     "dev:worker": "wrangler dev --port 8787 --local",
     "e2e:online": "node e2e/online.cjs && node e2e/race.cjs && node e2e/lobby.cjs && node e2e/module-retry.cjs && node e2e/account.cjs",
-    "dev:worker:test": "wrangler dev --port 8787 --local --var DEV_RELAX_RACE_CHECKS:1 --var DEV_AUTH_ECHO:1",
+    "dev:worker:test": "wrangler dev --port 8787 --local --var DEV_RELAX_RACE_CHECKS:1",
     "e2e:prod": "node e2e/polish.cjs"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.187.0"
