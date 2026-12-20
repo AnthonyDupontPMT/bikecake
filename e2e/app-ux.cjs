@@ -55,7 +55,7 @@ const FORMATS = [
       await p.evaluate(() => window.scrollTo(0, 0));
     }
 
-    // Rouler : la 3D d'abord, la navigation reste visible en défilant
+    // Rouler : vue de jeu (3D plein écran), menu de la sortie par-dessus
     await nav(p, 'Rouler');
     await p.getByRole('button', { name: 'Mode démo' }).click();
     await p.waitForFunction(() => !document.querySelector('.world-msg'), null, { timeout: 60_000 }).catch(() => {});
@@ -63,9 +63,10 @@ const FORMATS = [
     await p.waitForTimeout(400);
     const world = await p.locator('.world').boundingBox();
     check(world && world.y < vp.height * 0.6 && world.height >= 200, `${name} : la 3D est en haut de l’écran Rouler (${Math.round(world?.height ?? 0)} px de haut)`);
-    await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await p.waitForTimeout(300);
-    check(await p.locator('.navbar').isVisible() && (await p.locator('.navbar').boundingBox()).y < 140, `${name} : le menu reste visible en haut en faisant défiler`);
+    check(world && world.width >= vp.width - 1 && world.height >= vp.height - 1, `${name} : vue de jeu, la 3D occupe tout l’écran`);
+    check(await p.locator('.ride-panel').getByRole('button', { name: '‹ Accueil' }).isVisible(), `${name} : le menu de la sortie ramène à l’accueil (la sortie continue)`);
+    const pb = await p.locator('.ride-panel').boundingBox();
+    check(pb && pb.width <= vp.width + 1, `${name} : le menu de la sortie tient dans l’écran`);
 
     // Enchaînements automatiques : séance → Rouler ; fin de sortie → Moi
     await nav(p, 'Séances');

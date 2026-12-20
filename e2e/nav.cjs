@@ -19,7 +19,22 @@ const FLOWS = {
   'Salon privé · Course': ['Salon privé', 'Course', 'route'],
 };
 
+/** Vue de jeu : la 3D couvre tout l'écran ; on en sort par le menu de la sortie (« ‹ Accueil »). */
+async function openPanel(p) {
+  if (!(await p.locator('.ride-panel').isVisible())) {
+    await p.getByRole('button', { name: 'Menu de la sortie' }).click();
+    await p.waitForTimeout(200);
+  }
+}
+async function leaveRide(p) {
+  if (!(await p.locator('.screen[aria-label="Rouler"]').isVisible())) return;
+  await openPanel(p);
+  await p.locator('.ride-panel').getByRole('button', { name: '‹ Accueil' }).click();
+  await p.waitForTimeout(300);
+}
+
 async function clickNav(p, label) {
+  if (label !== 'En selle') await leaveRide(p);
   const b = p.locator('.navbar').getByRole('button', { name: label, exact: true });
   if ((await b.getAttribute('aria-current')) !== 'page' || label === 'Accueil') {
     await b.click({ noWaitAfter: true, timeout: 60_000 });
@@ -75,15 +90,22 @@ async function flow(p, steps) {
   await p.waitForTimeout(300);
 }
 
-/** Rouler : revenir à la sortie en cours, sinon lancer une balade solo sur la route choisie. */
+/**
+ * Rouler : revenir à la sortie en cours, sinon lancer une balade solo sur la route choisie.
+ * Le menu de la sortie (consigne, sortie, séance, équipement…) est ouvert, comme les tests l'attendent.
+ */
 async function enterRide(p) {
-  if (await p.locator('.screen[aria-label="Rouler"]').isVisible()) return;
-  const back = p.locator('.navbar').getByRole('button', { name: 'En selle', exact: true });
-  if (await back.count()) return clickNav(p, 'En selle');
-  await flow(p, ['Solo', 'Balade']);
-  await pickSelectedRoute(p);
-  await passLoading(p);
-  await p.waitForTimeout(300);
+  if (!(await p.locator('.screen[aria-label="Rouler"]').isVisible())) {
+    const back = p.locator('.navbar').getByRole('button', { name: 'En selle', exact: true });
+    if (await back.count()) await clickNav(p, 'En selle');
+    else {
+      await flow(p, ['Solo', 'Balade']);
+      await pickSelectedRoute(p);
+      await passLoading(p);
+      await p.waitForTimeout(300);
+    }
+  }
+  if (await p.locator('.screen[aria-label="Rouler"]').isVisible()) await openPanel(p);
 }
 
 async function nav(p, label) {
@@ -106,10 +128,11 @@ async function waitConnected(p) {
 
 /** Termine la sortie en cours (bouton du haut, puis confirmation) et ferme l'écran de fin s'il s'ouvre. */
 async function endRide(p, { keepFinish = false } = {}) {
+  await openPanel(p);
   await p.locator('.ride-top').getByRole('button', { name: /Terminer|Abandonner/ }).click();
   await p.locator('.confirm').getByRole('button', { name: /Terminer|Abandonner/ }).click();
   await p.waitForTimeout(800);
   if (!keepFinish && (await p.locator('.finish-back').count())) await p.locator('.finish').getByRole('button', { name: 'Retour à l’accueil' }).click();
 }
 
-module.exports = { nav, waitConnected, passLoading, pickSelectedRoute, endRide, enterRide };
+module.exports = { nav, waitConnected, passLoading, pickSelectedRoute, endRide, enterRide, openPanel, leaveRide };

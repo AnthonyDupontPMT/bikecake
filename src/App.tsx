@@ -29,6 +29,8 @@ import { GamePanel, Toast } from './components/GamePanel';
 import { NavBar, type Screen } from './components/NavBar';
 import { ACTIVITY_TITLE, ENTRY_TITLE, Home, ModeTiles, activities, type Activity, type Entry } from './components/Home';
 import { Confirm } from './components/Confirm';
+import { RideOverlay, type NearRider, type OverlayWorkout } from './components/RideOverlay';
+import { gapAhead } from './online/draft';
 import { WorldLoading, type LaunchInfo } from './components/WorldLoading';
 import { FinishScreen, type FinishInfo } from './components/FinishScreen';
 import { ACHIEVEMENTS } from './game/achievements';
@@ -277,7 +279,45 @@ export default function App() {
     }
     return out;
   })();
-  const rideDistance = ride.current ? summarize(ride.current).distanceM : 0;
+  const rideSummary = ride.current ? summarize(ride.current) : null;
+  const rideDistance = rideSummary?.distanceM ?? 0;
+  // Vue de jeu : cyclistes autour de moi (en ligne et virtuels), les plus proches d'abord, et la séance en cours
+  const nearRiders: NearRider[] = (() => {
+    const L = routeLength(ride.route);
+    const others = [
+      ...online.riders.map((r) => ({ id: r.id, name: r.name, color: r.color, d: extrapolate(r, now), detail: `${Math.round(r.p)} W` })),
+      ...raceBots.filter((b) => b.finishedAt === undefined).map((b) => ({ id: b.id, name: b.name, color: b.color, d: b.d, detail: 'virtuel' })),
+    ].map((o) => ({ id: o.id, name: o.name, color: o.color, detail: o.detail, gapM: gapAhead(ride.live.distanceM, o.d, L) }));
+    const close = others.sort((a, b) => Math.abs(a.gapM) - Math.abs(b.gapM)).slice(0, 7);
+    return [...close, { id: 'me', name: online.profile.name, color: online.profile.color, gapM: 0, me: true }].sort((a, b) => b.gapM - a.gapM);
+  })();
+  const overlayWorkout: OverlayWorkout | null = (() => {
+    const p = wo.player;
+    if (!p || p.state === 'done') return null;
+    const next = p.nextStep;
+    return {
+      name: p.workout.name, targetW: p.targetW, stepLeftS: p.stepRemainingS, hasNext: !!next,
+      nextW: next ? targetWatts(p.workout, p.steps, next.startS + 0.5, p.ftp, p.intensity) : null,
+      progress: p.total > 0 ? p.elapsedS / p.total : 0,
+    };
+  })();
+  // Menu de la sortie (vue de jeu) : fermé par défaut, état retenu ; Échap l'ouvre ou le ferme
+  const [panel, setPanelState] = useState(() => { try { return localStorage.getItem('bikecake.ridePanel.v1') === '1'; } catch { return false; } });
+  const setPanel = useCallback((f: boolean | ((o: boolean) => boolean)) => setPanelState((o) => {
+    const v = typeof f === 'function' ? f(o) : f;
+    try { localStorage.setItem('bikecake.ridePanel.v1', v ? '1' : '0'); } catch { /* indisponible */ }
+    return v;
+  }), []);
+  useEffect(() => {
+    if (screen !== 'ride') return;
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.querySelector('[role="dialog"]')) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+      setPanel((o) => !o);
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [screen, setPanel]);
   useEffect(() => {
     if (ride.state !== 'idle' && routes.selected.source === 'gpx' && road.mode === 'route' && rideDistance >= 1000) game.unlock('terroir');
   }, [ride.state, routes.selected.source, road.mode, rideDistance, game.unlock]);
@@ -517,51 +557,63 @@ export default function App() {
       <main className="screens">
         {/* ---------- Rouler ---------- */}
         <section className="screen ride-screen" hidden={screen !== 'ride'} aria-label="Rouler">
+          {!vitrine && (
+            <section className="card world-card">
+              <ErrorBoundary name="Vue 3D">
+                <World3D
+                  game
+                  menuOpen={panel}
+                  onMenu={() => setPanel((o) => !o)}
+                  overlay={<RideOverlay route={ride.route} distanceM={ride.live.distanceM} gradePct={ride.live.routeGradePct} speedMs={ride.live.speedMs}
+                    riders={nearRiders} workout={overlayWorkout} />}
+                  quality={quality}
+                  route={ride.route}
+                  state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm,
+                    powerW: trainerStale ? undefined : m.powerW, ftpW: wo.ftp,
+                    color: online.profile.color, look, markers,
+                    others: [
+                      ...online.riders.map((r) => ({ id: r.id, name: r.name, color: r.color, d: r.d, v: r.v, at: r.at })),
+                      ...raceBots.filter((b) => b.finishedAt === undefined).map((b) => ({ id: b.id, name: b.name, color: b.color, d: b.d, v: b.v, at: Date.now() })),
+                    ] }}
+                  hud={{
+                    powerW: trainerStale ? undefined : m.powerW,
+                    speedKmh: ride.live.speedMs * 3.6,
+                    gradePct: ride.live.routeGradePct,
+                    distanceKm: (ride.current ? rideDistance : ride.live.distanceM) / 1000,
+                    gear,
+                    heartRateBpm: hrStale ? undefined : m.heartRateBpm,
+                    targetW: wo.player?.targetW,
+                    race: race.session ? {
+                      countdown: race.session.state === 'countdown' ? Math.max(0, Math.ceil((race.session.startAt - Date.now()) / 1000)) : undefined,
+                      position: race.live.find((x) => x.isMe)?.position, of: race.live.length,
+                      remainingKm: Math.max(0, (race.session.distanceM - ride.live.distanceM) / 1000),
+                    } : groupCountdown !== null ? { countdown: groupCountdown, of: online.riders.length + 1, remainingKm: 0 } : null,
+                    draft: draft.leader ? { leader: draft.leader.name, pct: Math.round((1 - draft.factor) * 100) } : null,
+                    segment: seg.live && { name: seg.live.segment.name, elapsedS: seg.live.elapsedS, remainingM: seg.live.remainingM, pbS: seg.live.pbS },
+                    alert: hudAlert,
+                    elapsedS: rideSummary?.movingS ?? 0,
+                    cadenceRpm: trainerStale ? undefined : m.cadenceRpm,
+                  }}
+                />
+              </ErrorBoundary>
+            </section>
+          )}
+          {/* Menu de la sortie : tout ce qui n'est pas le tableau de bord (s'ouvre par-dessus la 3D) */}
+          <div className="ride-panel" role="region" aria-label="Menu de la sortie" hidden={!panel}>
           <div className="ride-top">
             <div className="ride-top-text">
-              <span className="ride-top-mode">{ENTRY_TITLE[entry]} · {wo.player ? wo.player.workout.name : race.session ? race.session.name : ACTIVITY_TITLE[activity]}</span>
-              <b>{routes.selected.name}</b>
+              <span className="ride-top-mode">{ENTRY_TITLE[entry]} · {ACTIVITY_TITLE[activity]}</span>
+              <b>{race.session ? race.session.name : `${wo.player ? `${wo.player.workout.name} · ` : ''}${routes.selected.name}`}</b>
             </div>
-            {riding
-              ? <button className="btn stop" onClick={() => setConfirmEnd(true)}>{race.session ? 'Abandonner' : 'Terminer'}</button>
-              : <button className="btn ghost" onClick={() => go('home')}>‹ Accueil</button>}
+            <div className="row ride-top-actions">
+              <button className="btn ghost" onClick={() => go('home')} title="La sortie continue : « En selle » y ramène">‹ Accueil</button>
+              <button className="btn ghost" onClick={() => setShowSettings(true)}>Réglages</button>
+              {riding && <button className="btn stop" onClick={() => setConfirmEnd(true)}>{race.session ? 'Abandonner' : 'Terminer'}</button>}
+              <button className="icon-btn panel-close" onClick={() => setPanel(false)} aria-label="Fermer le menu">✕</button>
+            </div>
           </div>
           <div className="ride-layout">
             <div className="ride-main">
-              {!vitrine && (
-                <section className="card world-card">
-                  <ErrorBoundary name="Vue 3D">
-                    <World3D
-                      quality={quality}
-                      route={ride.route}
-                      state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm,
-                        powerW: trainerStale ? undefined : m.powerW, ftpW: wo.ftp,
-                        color: online.profile.color, look, markers,
-                        others: [
-                          ...online.riders.map((r) => ({ id: r.id, name: r.name, color: r.color, d: r.d, v: r.v, at: r.at })),
-                          ...raceBots.filter((b) => b.finishedAt === undefined).map((b) => ({ id: b.id, name: b.name, color: b.color, d: b.d, v: b.v, at: Date.now() })),
-                        ] }}
-                      hud={{
-                        powerW: trainerStale ? undefined : m.powerW,
-                        speedKmh: ride.live.speedMs * 3.6,
-                        gradePct: ride.live.routeGradePct,
-                        distanceKm: (ride.current ? rideDistance : ride.live.distanceM) / 1000,
-                        gear,
-                        heartRateBpm: hrStale ? undefined : m.heartRateBpm,
-                        targetW: wo.player?.targetW,
-                        race: race.session ? {
-                          countdown: race.session.state === 'countdown' ? Math.max(0, Math.ceil((race.session.startAt - Date.now()) / 1000)) : undefined,
-                          position: race.live.find((x) => x.isMe)?.position, of: race.live.length,
-                          remainingKm: Math.max(0, (race.session.distanceM - ride.live.distanceM) / 1000),
-                        } : groupCountdown !== null ? { countdown: groupCountdown, of: online.riders.length + 1, remainingKm: 0 } : null,
-                        draft: draft.leader ? { leader: draft.leader.name, pct: Math.round((1 - draft.factor) * 100) } : null,
-                        segment: seg.live && { name: seg.live.segment.name, elapsedS: seg.live.elapsedS, remainingM: seg.live.remainingM, pbS: seg.live.pbS },
-                        alert: hudAlert,
-                      }}
-                    />
-                  </ErrorBoundary>
-                </section>
-              )}
               <section className="metrics" aria-live="off">
                 <MetricTile big label="Puissance" value={m.powerW} unit="W" accent="var(--sun)" stale={trainerStale}
                   hint={avg3 !== undefined && !trainerStale ? `moy. 3 s : ${Math.round(avg3)} W` : undefined} />
@@ -610,6 +662,7 @@ export default function App() {
                 </section>
               )}
             </div>
+          </div>
           </div>
         </section>
 

@@ -912,3 +912,92 @@ input.text, .weight input, .ftp input, .block-row input, .block-row select, .rac
 .screen[aria-label="Profil"] > .account { margin-bottom: 16px; }
 .account-link { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .link-code { font-size: 2rem; font-weight: 900; letter-spacing: 0.12em; color: #e0336a; margin: 6px 0; }
+
+/* ---------- v5 : vue de jeu (la sortie en plein écran, tableau de bord par-dessus) ---------- */
+.world.game { position: fixed; inset: 0; height: auto; z-index: 46; border-radius: 0; background: #0e1821; }
+.screen-ride .shell, body:has(.ride-screen:not([hidden]) .world.game) { overflow: hidden; }
+.world.game .hud { left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); align-items: center; gap: 8px; }
+.world.game .hud-main { display: flex; align-items: baseline; gap: 4px; padding: 6px 22px 8px; border-radius: 20px;
+  background: linear-gradient(180deg, #13212dee, #0b141ccc); box-shadow: 0 10px 30px #0006; border: 1px solid #ffffff1a; }
+.world.game .hud-main .num { font-size: 3.4rem; line-height: 1; font-weight: 800; color: #ffd27a; letter-spacing: -0.02em; }
+.world.game .hud-main .unit { font-size: 1.1rem; font-weight: 700; color: #ffd27aaa; }
+.world.game .hud-target { font-size: 1rem; font-weight: 700; color: #fff; background: #f06d22; border-radius: 999px; padding: 2px 10px; margin-left: 12px; align-self: center; }
+.world.game .hud-row { justify-content: center; gap: 4px; padding: 0; background: none; backdrop-filter: none; }
+.world.game .hud-stats > span { display: flex; flex-direction: column; align-items: center; min-width: 74px; padding: 6px 12px; border-radius: 14px;
+  background: #0e1821d9; border: 1px solid #ffffff14; color: #ffffffa6; font-size: 0.72rem; font-weight: 600; }
+.world.game .hud-stats b { font-size: 1.35rem; color: #fff; line-height: 1.1; }
+.world.game .hud-row .steep b { color: #ff7a8a; }
+.world.game .hud-row .down b { color: #7fd1ff; }
+.world.game .hud-race, .world.game .hud-draft, .world.game .hud-seg { background: #0e1821d9; border-radius: 12px; padding: 6px 14px; gap: 12px; }
+.world.game .hud-alert { top: 30%; }
+.world.game .world-tools { left: max(12px, env(safe-area-inset-left)); right: auto; top: max(12px, env(safe-area-inset-top)); }
+.world.game .world-tools .btn { background: #0e1821d9; color: #fff; border: 1px solid #ffffff1f; min-height: 44px; }
+.world.game .menu-btn { font-weight: 800; }
+.world.game .menu-btn.on { background: linear-gradient(135deg, #ff5d8f, #ff8a5c); border-color: transparent; }
+.world.game .world-note { left: max(12px, env(safe-area-inset-left)); bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 54px); }
+.world.game .world-gears { align-items: center; gap: 10px; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
+.world.game .world-gears .gear-btn { width: 72px; height: 72px; font-size: 2.2rem; color: #fff; border: 1px solid #ffffff1f; }
+.gear-now { display: flex; flex-direction: column; align-items: center; min-width: 58px; color: #fff; background: #0e1821d9; border-radius: 14px; padding: 6px 8px; }
+.gear-now b { font-size: 1.6rem; line-height: 1; }
+.gear-now small { font-size: 0.68rem; color: #ffffffa6; }
+/* Tableau de bord ajouté par l'app */
+.ov { position: absolute; color: #fff; background: #0e1821d9; border: 1px solid #ffffff14; border-radius: 16px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.ov-profile { left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom)); width: min(340px, 42vw); padding: 8px 10px 6px; }
+.ov-title { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #ffffffb3; margin-bottom: 2px; }
+.ov-profile svg { width: 100%; height: 74px; display: block; }
+.ov-profile .route-dot { width: 12px; height: 12px; margin: -6px 0 0 -6px; }
+.ov-riders { right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); list-style: none; margin: 0; padding: 6px; width: 230px; display: grid; gap: 2px; }
+.ov-riders li { display: grid; grid-template-columns: 10px 1fr auto; column-gap: 8px; align-items: center; padding: 5px 8px; border-radius: 10px; font-size: 0.85rem; }
+.ov-riders li i { width: 10px; height: 10px; border-radius: 50%; }
+.ov-riders li.me { background: linear-gradient(135deg, #ff5d8f, #ff8a5c); font-weight: 800; }
+.ov-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-gap { font-weight: 700; }
+.ov-riders li.ahead .ov-gap { color: #ffd27a; }
+.ov-riders li.behind .ov-gap { color: #9fe6c9; }
+.ov-detail { grid-column: 2 / 4; font-size: 0.7rem; color: #ffffff8c; }
+.ov-workout { left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom)); width: min(360px, 50vw); padding: 10px 14px 12px; text-align: center; }
+.ov-wo-now { display: flex; justify-content: center; align-items: baseline; gap: 14px; }
+.ov-wo-target { font-size: 2rem; font-weight: 900; color: #ffd27a; }
+.ov-wo-left { font-size: 1.4rem; font-weight: 800; }
+.ov-wo-next { font-size: 0.8rem; color: #ffffffb3; margin: 2px 0 6px; }
+.ov-wo-bar { height: 6px; border-radius: 99px; background: #ffffff26; overflow: hidden; }
+.ov-wo-bar span { display: block; height: 100%; background: linear-gradient(90deg, #ff5d8f, #ffb347); }
+/* Le menu de la sortie : un panneau par-dessus la 3D */
+.ride-panel { position: fixed; z-index: 47; top: 0; right: 0; bottom: 0; width: min(460px, 100vw); overflow: auto; overscroll-behavior: contain;
+  background: #f6f3ee; box-shadow: -20px 0 60px #0005; padding: max(12px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)); animation: panel-in 0.22s ease; }
+@keyframes panel-in { from { opacity: 0; } }
+.ride-panel .ride-top { position: sticky; top: calc(-1 * max(12px, env(safe-area-inset-top))); z-index: 2; }
+.ride-top-actions { gap: 8px; flex-wrap: nowrap; }
+.ride-panel .ride-layout { display: flex; flex-direction: column; gap: 14px; }
+.ride-panel .ride-main, .ride-panel .ride-side { display: flex; flex-direction: column; gap: 14px; position: static; max-height: none; }
+.ride-panel .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.world.game.menu-open .ov-riders, .world.game.menu-open .world-gears { display: none; }
+@media (min-width: 1000px) { .world.game.menu-open .hud { left: calc((100vw - 460px) / 2); } .world.game.menu-open .ov-workout { left: calc((100vw - 460px) / 2); } }
+.shell .toast { z-index: 90; }
+@media (max-width: 700px) {
+  .world.game .hud-main .num { font-size: 2.4rem; }
+  .world.game .hud-stats > span { min-width: 56px; padding: 4px 7px; }
+  .world.game .hud-stats b { font-size: 1.05rem; }
+  .world.game .hud { top: calc(max(12px, env(safe-area-inset-top)) + 52px); }
+  .ov-riders { top: auto; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 84px); width: 170px; }
+  .ov-riders li { font-size: 0.75rem; padding: 3px 6px; }
+  .ov-riders .ov-detail { display: none; }
+  .ov-profile { width: 46vw; }
+  .ov-profile svg { height: 54px; }
+  .ov-workout { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 150px); width: 70vw; }
+  .world.game .world-gears .gear-btn { width: 60px; height: 60px; }
+}
+.ov-profile .route-head { margin-bottom: 4px; gap: 2px 8px; }
+.ov-profile .route-head strong { color: #fff; font-size: 0.95rem; }
+.ov-profile .route-head .muted { color: #ffffff99; font-size: 0.72rem; }
+.ride-panel .ride-top { flex-direction: column; align-items: stretch; gap: 8px; }
+.ride-panel .ride-top-text b { white-space: normal; }
+.ride-panel .ride-top-actions { justify-content: flex-start; }
+.ride-panel .panel-close { margin-left: auto; }
+@media (max-width: 700px) {
+  .ov-profile .route-head .muted { display: none; }
+  .ov-riders li:nth-child(n + 6) { display: none; }
+}
+@media (max-width: 700px) { .world.game .hud-stats { flex-wrap: nowrap; } .world.game .hud-stats > span { min-width: 0; padding: 4px 8px; } .world.game .hud-stats .hud-opt { display: none; } }
+/* En selle : la vue de jeu prend tout l'écran (menu de l'app et barre du haut masqués ; le menu de la sortie les remplace) */
+.shell.screen-ride:not(.vitrine-on) > .topbar, .shell.screen-ride:not(.vitrine-on) > .navbar { display: none; }

@@ -54,7 +54,7 @@ async function rideTo(p, from, to, step = 100, pause = 250) {
   check(/Dans le sas/.test(sas) && /7 adversaires/.test(sas), `sas de départ : compte à rebours, 7 pâtissiers (${sas.replace(/\s+/g, ' ').slice(0, 80)})`);
   await A.evaluate(() => window.__bikecakeTeleport(500));
   await A.waitForTimeout(600);
-  check(/Départ dans \d+ s/.test(await A.locator('.hud').innerText()) && /0\.0\d km/.test(await A.locator('.hud').innerText()), 'dans le sas, on reste sur la ligne (impossible de partir avant)');
+  check(/Départ dans \d+ s/.test(await A.locator('.hud').innerText()) && /0\.0\d\s*km/.test(await A.locator(".hud").innerText()), 'dans le sas, on reste sur la ligne (impossible de partir avant)');
   await A.waitForTimeout(9500);
   check(/Enregistrement/.test(await A.locator('.ride').innerText()), 'au départ, l’enregistrement démarre');
   const st = await card.locator('.standings li').count();

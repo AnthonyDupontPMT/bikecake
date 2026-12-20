@@ -129,7 +129,9 @@ async function run(mode, dir) {
   check(!(await p.locator('.gears').isVisible()), 'pas de vitesses en ERG');
   check(await allOk(), 'aucune commande refusée par le trainer');
   await p.evaluate(() => window.__drop());
-  await p.waitForTimeout(3500);
+  await p.waitForTimeout(1500);
+  // reconnexion automatique (quelques secondes ; plus si la 3D en plein écran charge la machine de test)
+  await p.waitForFunction(() => document.querySelector('.device')?.innerText.includes('Connecté') && (window.__writes.slice(-1)[0] || [])[0] === 0x05, null, { timeout: 20_000 }).catch(() => {});
   const after = await p.evaluate(() => window.__writes.slice(-1)[0]);
   check((await p.locator('.device').first().innerText()).includes('Connecté') && after[0] === 0x05, 'reconnexion + consigne ERG réappliquée');
   const diag = await p.evaluate(() => document.querySelector('.log')?.textContent || '');

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Route } from '../ride/route';
 import type { World, WorldState } from '../world/world3d';
 import { importWithRetry, reloadForModule } from '../lazyModule';
@@ -37,6 +37,9 @@ interface Hud {
   race?: { countdown?: number; position?: number; of: number; remainingKm: number } | null;
   /** Annonce du moment : dernier tour, dernier kilomètre, sprint… */
   alert?: string | null;
+  /** Temps de la sortie (s), en vue de jeu. */
+  elapsedS?: number;
+  cadenceRpm?: number;
 }
 
 interface Props {
@@ -47,10 +50,17 @@ interface Props {
   quality: 'auto' | 'photo' | 'high' | 'low';
   /** Vue imposée au départ (la vitrine démarre en « Cinéma ») ; sinon la dernière choisie. */
   initialView?: CameraView;
+  /** Vue de jeu : la 3D occupe tout l'écran, tableau de bord et commandes par-dessus. */
+  game?: boolean;
+  /** Ce qui s'ajoute au tableau de bord en vue de jeu (profil, cyclistes proches, séance…). */
+  overlay?: ReactNode;
+  /** Bouton « Menu » (vue de jeu) : ouvre le panneau de la sortie. */
+  onMenu?: () => void;
+  menuOpen?: boolean;
 }
 
 /** Vue 3D de la boucle, avec tableau de bord par-dessus et mode immersif (plein écran de l'app). */
-export function World3D({ route, state, hud, quality, initialView }: Props) {
+export function World3D({ route, state, hud, quality, initialView, game, overlay, onMenu, menuOpen }: Props) {
   const [view, setViewState] = useState<CameraView>(() => initialView ?? loadView());
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -162,7 +172,7 @@ export function World3D({ route, state, hud, quality, initialView }: Props) {
   }, [immersive]);
 
   return (
-    <div ref={box} className={`world${immersive ? ' immersive' : ''}`}>
+    <div ref={box} className={`world${immersive ? ' immersive' : ''}${game ? ' game' : ''}${game && menuOpen ? ' menu-open' : ''}`}>
       <canvas ref={canvas} className="world-canvas" aria-label="Vue 3D de la Boucle des Collines" />
       {(progress || failed) && (
         <div className={`world-msg${failed ? ' failed' : ''}`} role={failed ? 'alert' : undefined}>
@@ -179,12 +189,14 @@ export function World3D({ route, state, hud, quality, initialView }: Props) {
           <span className="num">{hud.powerW !== undefined ? Math.round(hud.powerW) : '—'}</span><span className="unit">W</span>
           {hud.targetW ? <span className="hud-target">cible {hud.targetW} W</span> : null}
         </div>
-        <div className="hud-row">
-          <span><b className="num">{hud.speedKmh.toFixed(1)}</b> km/h</span>
-          <span className={hud.gradePct >= 4 ? 'steep' : ''}><b className="num">{hud.gradePct > 0 ? '+' : ''}{hud.gradePct.toFixed(1)}</b> %</span>
-          <span><b className="num">{hud.distanceKm.toFixed(2)}</b> km</span>
+        <div className="hud-row hud-stats">
+          <span className="hud-speed"><b className="num">{hud.speedKmh.toFixed(1)}</b> km/h</span>
+          <span className={`hud-grade${hud.gradePct >= 4 ? ' steep' : hud.gradePct <= -3 ? ' down' : ''}`}><b className="num">{hud.gradePct > 0 ? '+' : ''}{hud.gradePct.toFixed(1)}</b> %</span>
+          <span className="hud-dist"><b className="num">{hud.distanceKm.toFixed(2)}</b> km</span>
+          {game && hud.elapsedS !== undefined ? <span className="hud-time"><b className="num">{fmtS(hud.elapsedS)}</b></span> : null}
           {hud.heartRateBpm ? <span className="hud-opt"><b className="num">{hud.heartRateBpm}</b> bpm</span> : null}
-          {hud.gear ? <span className="hud-opt">vitesse <b className="num">{hud.gear}</b></span> : null}
+          {game && hud.cadenceRpm ? <span className="hud-opt"><b className="num">{Math.round(hud.cadenceRpm)}</b> rpm</span> : null}
+          {hud.gear && !game ? <span className="hud-opt">vitesse <b className="num">{hud.gear}</b></span> : null}
         </div>
         {hud.alert && <div key={hud.alert} className="hud-alert" role="status">{hud.alert}</div>}
         {hud.race && (
@@ -208,22 +220,40 @@ export function World3D({ route, state, hud, quality, initialView }: Props) {
           </div>
         )}
       </div>
-      {immersive && (
+      {game && overlay}
+      {(immersive || game) && (
         <div className="world-gears">
           <button className="btn gear-btn" aria-label="Vitesse plus facile" onClick={() => shiftKey('-')}>−</button>
+          {game && hud.gear ? <span className="gear-now" aria-label={`Vitesse ${hud.gear}`}><b className="num">{hud.gear}</b><small>vitesse</small></span> : null}
           <button className="btn gear-btn" aria-label="Vitesse plus dure" onClick={() => shiftKey('+')}>+</button>
         </div>
       )}
       {autoLow && !progress && <div className="world-note">Qualité {effective === 'low' ? 'légère' : 'belle'} activée pour garder la 3D fluide (Réglages).</div>}
       <div className="world-tools">
+        {game && onMenu && (
+          <button className={`btn small menu-btn${menuOpen ? ' on' : ''}`} onClick={onMenu} aria-expanded={!!menuOpen} aria-label="Menu de la sortie" title="Menu (touche Échap)">
+            ☰ <span className="view-lbl">Menu</span>
+          </button>
+        )}
         {fps > 0 && <span className="fps">{fps} i/s</span>}
         <button className="btn small view-btn" onClick={() => changeView(nextView(view))} aria-label={`Vue : ${viewLabel(view)}. Changer de vue`} title="Changer de vue (touche V)">
           🎥 <span className="view-lbl">{viewLabel(view)}</span>
         </button>
-        <button className="btn small" onClick={() => setImmersive((v) => !v)}>{immersive ? 'Quitter l’immersion' : 'Immersion'}</button>
+        {game
+          ? canFullscreen() && <button className="btn small" onClick={() => toggleFullscreen()}>Plein écran</button>
+          : <button className="btn small" onClick={() => setImmersive((v) => !v)}>{immersive ? 'Quitter l’immersion' : 'Immersion'}</button>}
       </div>
     </div>
   );
+}
+
+/** Plein écran du navigateur (ordinateur, Android ; pas sur iPhone). */
+function canFullscreen() {
+  return typeof document !== 'undefined' && !!document.fullscreenEnabled;
+}
+function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  else void document.documentElement.requestFullscreen().catch(() => undefined);
 }
 
 /** Même effet que les touches + / − (clavier, ou Zwift Click via BikeControl). */

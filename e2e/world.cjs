@@ -53,16 +53,20 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [3D] $
   await p.waitForTimeout(1500);
   check((await lastSim()) === -3, `descente : ${await hudGrade()} % affichés, ${await lastSim()} % envoyés`);
 
-  // Immersion + vitesses à l'écran
-  await p.getByRole('button', { name: 'Immersion' }).click();
-  await p.waitForTimeout(500);
+  // Vue de jeu : la 3D occupe tout l'écran ; le menu de la sortie se ferme ; vitesses à l'écran
+  await p.getByRole('button', { name: 'Menu de la sortie' }).click();
+  await p.waitForTimeout(400);
+  check(!(await p.locator('.ride-panel').isVisible()), 'menu de la sortie fermé : il ne reste que la route et le tableau de bord');
   const box = await p.locator('.world').boundingBox();
-  check(box.width >= 1170 && box.height >= 810, 'immersion : la 3D occupe tout l’écran');
+  check(box.width >= 1170 && box.height >= 810, 'vue de jeu : la 3D occupe tout l’écran');
+  const hudTxt = await p.locator('.hud').innerText();
+  check(/W/.test(hudTxt) && /km\/h/.test(hudTxt) && /%/.test(hudTxt) && /\d:\d\d/.test(hudTxt), 'tableau de bord : puissance, vitesse, pente, distance et temps');
+  check(await p.locator('.ov-profile').isVisible(), 'tableau de bord : profil de la route et position');
   await p.locator('.world-gears').getByRole('button', { name: 'Vitesse plus dure' }).tap();
   await p.locator('.world-gears').getByRole('button', { name: 'Vitesse plus dure' }).tap();
   await p.waitForTimeout(800);
-  check((await lastSim()) === -1 && /vitesse 14/.test(await p.locator('.hud-row').innerText()), 'immersion : 2 × « + » → vitesse 14, pente envoyée −3 + 2 = −1 %');
-  // Vues de caméra : le bouton est là aussi en immersion, et chaque vue change l'image
+  check((await lastSim()) === -1 && /14/.test(await p.locator('.gear-now').innerText()), 'vitesses à l’écran : 2 × « + » → vitesse 14, pente envoyée −3 + 2 = −1 %');
+  // Vues de caméra : chaque vue change l'image
   const viewBtn = p.locator('.view-btn');
   check(/Poursuite/.test(await viewBtn.innerText()), 'vue par défaut : Poursuite');
   const shots = [await p.locator('.world-canvas').screenshot()];
@@ -81,9 +85,9 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [3D] $
   await p.keyboard.press('v');
   await p.waitForTimeout(300);
   check(await p.evaluate(() => localStorage.getItem('bikecake.view.v1')) === 'side', 'la vue choisie est retenue pour la prochaine fois');
-  await p.getByRole('button', { name: 'Quitter l’immersion' }).click();
+  await p.keyboard.press('Escape');
   await p.waitForTimeout(300);
-  check(((await p.locator('.world').boundingBox()).height) < 820 - 100, 'sortie de l’immersion (la 3D ne prend plus tout l’écran)');
+  check(await p.locator('.ride-panel').isVisible(), 'touche Échap : le menu de la sortie s’ouvre');
 
   // Libre : on reste sur la route en 3D (seule la pente n'est plus envoyée au trainer), sans fuite d'erreur
   await p.getByRole('tab', { name: 'Libre' }).click();
