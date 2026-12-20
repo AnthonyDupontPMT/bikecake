@@ -29,7 +29,7 @@ export function probeWebGL(): GlProbe {
 export type World3DState =
   | { state: 'inactive' }
   | { state: 'loading'; step: string }
-  | { state: 'ok'; quality: 'high' | 'low'; fps: number }
+  | { state: 'ok'; quality: 'photo' | 'high' | 'low'; fps: number }
   | { state: 'error'; message: string };
 
 let current: World3DState = { state: 'inactive' };
@@ -50,7 +50,7 @@ export function describeWorld3D(s: World3DState, probe: GlProbe): string {
   const st =
     s.state === 'inactive' ? 'pas encore affichée (mode Parcours)'
       : s.state === 'loading' ? `en construction (${s.step || '…'})`
-        : s.state === 'ok' ? `affichée, qualité ${s.quality === 'low' ? 'légère' : 'belle'}, ${s.fps} i/s`
+        : s.state === 'ok' ? `affichée, qualité ${s.quality === 'low' ? 'légère' : s.quality === 'photo' ? 'photo' : 'belle'}, ${s.fps} i/s`
           : `erreur : ${s.message}`;
   return `${gl} · 3D ${st}${probe.renderer ? ` · ${probe.renderer}` : ''}`;
 }

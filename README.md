@@ -38,7 +38,7 @@ avec la route en 3D ; elle va d'elle-même au bon écran (séance lancée → Ro
 | **Courses** | Contre **les pâtissiers** (cyclistes virtuels), course de **groupe**, course **programmée** toutes les 30 min. Catégories A–D par W/kg. |
 | **En ligne** | Rouler sur une route ouverte ou en **sortie de groupe** (code + lien) ; les autres apparaissent en 3D ; **aspiration** dans les roues. |
 | **Atelier** | Quêtes, XP, niveaux pâtissiers, parts de gâteau (1 part = 350 kJ). |
-| **Réglages** | Profil, qualité 3D (belle : ciel réaliste, ombres, textures, cycliste détaillé ; légère pour les appareils modestes), **sauvegarde / restauration** de toutes les données, aide. |
+| **Réglages** | Profil, qualité 3D (**photo** : textures photographiées, vrais arbres, lumière du ciel ; belle : ciel réaliste, ombres, cycliste détaillé ; légère pour les appareils modestes), **sauvegarde / restauration** de toutes les données, aide. |
 
 **Clavier** : `+` / `-` vitesses, `↑` / `↓` consigne (`Maj` = grand pas), `1`–`5` mode, `V` vue suivante.
 **Vues** : bouton 🎥 sur la 3D (aussi en immersion) : poursuite, de côté, de face, première personne, vue du ciel,
@@ -80,6 +80,9 @@ salles en ligne (Durable Objects). Aucun autre service.
    Une nouvelle application Strava est d'abord limitée à son propriétaire.
 
 Rien de secret n'est dans le dépôt.
+
+Crédits : textures et arbres de la qualité Photo sous licence CC0, de Poly Haven (détail dans
+`src/world/photo/CREDITS.md`).
 
 ---
 

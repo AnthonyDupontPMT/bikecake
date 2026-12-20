@@ -99,7 +99,14 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [finit
   check(manifest.name === 'BikeCake' && manifest.display === 'standalone' && manifest.icons && manifest.n === 3, 'manifeste d’app valide (nom, plein écran, 3 icônes)');
   const sw = await q.evaluate(async () => { const r = await navigator.serviceWorker.ready; return r.active?.scriptURL ?? ''; });
   check(/sw\.js\?v=\w/.test(sw), `service worker actif, propre à cette version (${sw.split('/').pop()})`);
-  await q.waitForTimeout(3000); // l'app range ses fichiers pour l'ouverture hors ligne
+  // l'app range ses fichiers pour l'ouverture hors ligne : on attend que son code principal y soit
+  await q.waitForFunction(async () => {
+    const k = await caches.keys();
+    if (!k.length) return false;
+    const urls = (await (await caches.open(k[0])).keys()).map((r) => r.url);
+    return urls.some((u) => /\/assets\/index-[\w-]+\.js$/.test(u)) && urls.some((u) => /\/assets\/index-[\w-]+\.css$/.test(u));
+  }, null, { timeout: 20_000, polling: 500 }).catch(() => {});
+  await q.waitForTimeout(500);
   await ctx2.setOffline(true);
   await q.reload();
   await q.waitForTimeout(1500);

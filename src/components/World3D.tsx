@@ -4,6 +4,15 @@ import type { World, WorldState } from '../world/world3d';
 import { explainWorldError, probeWebGL, setWorld3DState } from '../world/status';
 import { CAMERA_VIEWS, isCameraView, nextView, type CameraView } from '../world/cameras';
 
+type Level = 'photo' | 'high' | 'low';
+const LEVELS: Level[] = ['photo', 'high', 'low'];
+function isTouchDevice() {
+  return typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 0 || /iPhone|iPad|Android/.test(navigator.userAgent));
+}
+
+/** Développement : ?nofallback garde la qualité choisie même si la 3D rame (captures en rendu logiciel). */
+const NO_FALLBACK = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofallback');
+
 const VIEW_KEY = 'bikecake.view.v1';
 function loadView(): CameraView {
   try {
@@ -32,7 +41,7 @@ interface Props {
   state: WorldState;
   hud: Hud;
   /** Qualité réglée ; « auto » passe en légère si la 3D rame. */
-  quality: 'auto' | 'high' | 'low';
+  quality: 'auto' | 'photo' | 'high' | 'low';
   /** Vue imposée au départ (la vitrine démarre en « Cinéma ») ; sinon la dernière choisie. */
   initialView?: CameraView;
 }
@@ -47,8 +56,14 @@ export function World3D({ route, state, hud, quality, initialView }: Props) {
     world.current?.setView(v);
     if (!initialView) try { localStorage.setItem(VIEW_KEY, v); } catch { /* stockage plein ou interdit */ }
   };
-  const [autoLow, setAutoLow] = useState(false);
-  const effective = quality === 'low' || (quality === 'auto' && autoLow) ? 'low' : 'high';
+  // Niveau de départ : celui choisi ; « auto » = Photo sur ordinateur, Belle sur tablette et téléphone.
+  // Auto et Photo descendent d'un cran après 8 s sous 24 i/s (Photo → Belle → Légère pour Auto).
+  const start: Level = quality === 'auto' ? (isTouchDevice() ? 'high' : 'photo') : quality;
+  const [stepsDown, setStepsDown] = useState(0);
+  const floor: Level = quality === 'auto' ? 'low' : quality === 'photo' ? 'high' : start;
+  const effective = LEVELS[Math.min(LEVELS.indexOf(start) + stepsDown, LEVELS.indexOf(floor))];
+  const autoLow = effective !== start;
+  useEffect(() => setStepsDown(0), [quality]);
   const slow = useRef(0);
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -112,11 +127,11 @@ export function World3D({ route, state, hud, quality, initialView }: Props) {
       const f = world.current?.fps() ?? 0;
       setFps(f);
       if (world.current) setWorld3DState({ state: 'ok', quality: effective, fps: f });
-      // « Auto » : 8 secondes sous 24 i/s, et on allège la scène.
+      // 8 secondes sous 24 i/s, et on allège la scène d'un cran (si le réglage le permet)
       slow.current = f > 0 && f < 24 ? slow.current + 1 : 0;
-      if (slow.current >= 8) {
+      if (slow.current >= 8 && !NO_FALLBACK) {
         slow.current = 0;
-        setAutoLow(true);
+        setStepsDown((n) => n + 1);
       }
     }, 1000);
     return () => {
@@ -187,7 +202,7 @@ export function World3D({ route, state, hud, quality, initialView }: Props) {
           <button className="btn gear-btn" aria-label="Vitesse plus dure" onClick={() => shiftKey('+')}>+</button>
         </div>
       )}
-      {quality === 'auto' && autoLow && !progress && <div className="world-note">Qualité légère activée pour garder la 3D fluide (Réglages).</div>}
+      {autoLow && !progress && <div className="world-note">Qualité {effective === 'low' ? 'légère' : 'belle'} activée pour garder la 3D fluide (Réglages).</div>}
       <div className="world-tools">
         {fps > 0 && <span className="fps">{fps} i/s</span>}
         <button className="btn small view-btn" onClick={() => changeView(nextView(view))} aria-label={`Vue : ${viewLabel(view)}. Changer de vue`} title="Changer de vue (touche V)">

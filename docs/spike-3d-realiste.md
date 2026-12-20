@@ -50,6 +50,22 @@ Fluidité : résolution dynamique (sous 28 i/s, la 3D dessine moins de pixels, j
 automatique en qualité légère comme avant. Construction du monde 4 × plus rapide (recherche du point de
 route le plus proche réécrite) : ~0,9 s au lieu de ~3,9 s en rendu logiciel.
 
+## Étape 2 (livrée) : qualité « Photo »
+
+Au-dessus de « Belle », choisie par « Automatique » sur ordinateur (tablette et téléphone : Belle) ;
+repli vers Belle après 8 s sous 24 i/s.
+- **Textures photo CC0** (Poly Haven) : herbe, asphalte (lignes peintes par l'app), gravier, avec relief
+  (normal map) et rugosité/occlusion. Herbe : couleur prise d'une vue aérienne (70 m), grain de l'herbe photo,
+  pour qu'aucune répétition ne se voie, de près comme d'en haut.
+- **Vrais arbres** : modèles 3D CC0 (des millions de polygones) rendus une fois en images (imposteurs),
+  plantés par milliers ; cartes tournées vers la caméra, et vers le soleil pour l'ombre.
+- **Lumière du ciel** (éclairage par l'image, calculé depuis le ciel : aucun HDRI à télécharger).
+- Poids : ~1,6 Mo en tout, téléchargé seulement en Photo, puis gardé hors ligne.
+- Mesuré (vitrine, 4 cyclistes) : ~310 appels, ~145 k triangles (moins qu'en Belle) ; coût surtout par pixel.
+
+Pas encore : post-traitement (occlusion ambiante, profondeur de champ), coûteux sur iPhone ; cycliste
+plus réaliste (vêtements texturés) ; relief réel des routes GPX.
+
 ## Recommandation, par étapes
 
 1. **Lumière** (½ journée) : ciel physique, soleil bas, tone mapping AgX, brouillard de la couleur du ciel.

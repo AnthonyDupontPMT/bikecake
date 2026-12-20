@@ -12,7 +12,7 @@ interface Props {
   route: Route;
   state: WorldState;
   hud: Hud;
-  quality: 'auto' | 'high' | 'low';
+  quality: 'auto' | 'photo' | 'high' | 'low';
   onExit: () => void;
   onTryForReal: () => void;
 }

@@ -27,7 +27,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && window.isSecureConte
         .filter((u) => u.startsWith(location.origin) && u.includes('/assets/'));
       caches.open(`bikecake-${decodeURIComponent(v)}`).then((c) => Promise.all(urls.map((u) => c.match(u).then((hit) => (hit ? undefined : c.add(u)))))).catch(() => undefined);
     };
-    setTimeout(keep, 2000);
+    navigator.serviceWorker.ready.then(keep).catch(() => undefined);
+    setTimeout(keep, 10_000);
     setTimeout(keep, 30_000);
   });
 }

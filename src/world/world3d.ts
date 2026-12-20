@@ -8,6 +8,8 @@ import { Track, noise2, rng, terrainHeight } from './track';
 import { makeRider3D, type Rider3D } from './rider3d';
 import { cameraShot, cinemaShot, type CameraView } from './cameras';
 import { asphaltTexture, grassTexture, gravelTexture } from './textures';
+import { loadPhotoKit, type PhotoKit } from './photoMaterials';
+import { loadImpostorAtlas, makeImpostors, type Planting } from './impostors';
 
 export interface OtherRider3D {
   id: string;
@@ -68,12 +70,14 @@ const REAL = {
 
 export interface WorldOptions {
   /** « low » pour les appareils modestes : moins de pixels, de relief et d'arbres. */
-  quality?: 'high' | 'low';
+  /** « photo » : textures photo, lumière du ciel ; « high » : belle ; « low » : légère. */
+  quality?: 'photo' | 'high' | 'low';
   view?: CameraView;
 }
 
 export async function createWorld(canvas: HTMLCanvasElement, route: Route, getState: () => WorldState, onProgress?: (msg: string) => void, opts: WorldOptions = {}): Promise<World> {
   const low = opts.quality === 'low';
+  const photo = opts.quality === 'photo';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !low, powerPreference: low ? 'low-power' : 'high-performance' });
   // Résolution dynamique (qualité élevée) : sous 28 i/s, on dessine moins de pixels avant de tout simplifier.
   const maxRatio = low ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
@@ -83,26 +87,32 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   if (!low) {
     // Qualité élevée : rendu « photo » (tons filmiques, ombres douces)
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.95;
+    renderer.toneMappingExposure = photo ? 0.85 : 0.95;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap; // r187 : PCFSoft retiré, PCF est filtré
   }
 
+  const textures: THREE.Texture[] = [];
+  const disposers: (() => void)[] = [];
+  // Textures photo : téléchargées pendant que le reste se construit ; en cas d'échec, matériaux « belle »
+  const kitP: Promise<PhotoKit | null> = photo ? loadPhotoKit(renderer).catch(() => null) : Promise.resolve(null);
+  const atlasP: Promise<THREE.Texture | null> = photo ? loadImpostorAtlas(renderer).catch(() => null) : Promise.resolve(null);
   const scene = new THREE.Scene();
   const haze = new THREE.Color(low ? COLORS.fog : '#cfd9e2');
-  scene.fog = low ? new THREE.Fog(haze, 250, 1600) : new THREE.Fog(haze, 300, 3200);
+  scene.fog = low ? new THREE.Fog(haze, 250, 1600) : photo ? new THREE.Fog(haze, 220, 3000) : new THREE.Fog(haze, 300, 3200);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 6000);
 
   // Soleil de fin d'après-midi, assez haut pour éclairer les montées
   const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 32), THREE.MathUtils.degToRad(215));
-  scene.add(new THREE.HemisphereLight(low ? '#fff6ec' : '#dfeaff', low ? '#7fae7a' : '#6f8f55', low ? 1.6 : 1.15));
-  const sun = new THREE.DirectionalLight(low ? '#fff1d6' : '#fff0d8', low ? 1.8 : 2.6);
+  scene.add(new THREE.HemisphereLight(low ? '#fff6ec' : '#dfeaff', low ? '#7fae7a' : '#6f8f55', low ? 1.6 : photo ? 0.2 : 1.15));
+  const sun = new THREE.DirectionalLight(low ? '#fff1d6' : '#fff0d8', low ? 1.8 : photo ? 3.2 : 2.6);
   sun.position.copy(low ? new THREE.Vector3(-1, 1.2, 0.6) : sunDir);
   scene.add(sun, sun.target);
   if (!low) {
     sun.castShadow = true;
     const big = (window.devicePixelRatio || 1) <= 1.5 && !/iPhone|iPad|Android/.test(navigator.userAgent);
-    sun.shadow.mapSize.set(big ? 2048 : 1024, big ? 2048 : 1024);
+    const ms = big || photo ? 2048 : 1024;
+    sun.shadow.mapSize.set(ms, ms);
     const sc = sun.shadow.camera;
     sc.left = -30; sc.right = 30; sc.top = 30; sc.bottom = -30; sc.near = 1; sc.far = 260;
     sun.shadow.bias = -0.0004;
@@ -121,6 +131,22 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     u.mieDirectionalG.value = 0.85;
     u.sunPosition.value.copy(sunDir);
     sky = s;
+    if (photo) {
+      // Lumière d'ambiance et reflets calculés à partir du même ciel (aucun fichier HDRI à télécharger)
+      const pm = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      const s2 = new Sky();
+      s2.scale.setScalar(1000);
+      for (const k of Object.keys(u)) s2.material.uniforms[k].value = u[k].value;
+      envScene.add(s2);
+      const env = pm.fromScene(envScene, 0, 1, 2000);
+      scene.environment = env.texture;
+      scene.environmentIntensity = 0.35;
+      textures.push(env.texture);
+      pm.dispose();
+      s2.geometry.dispose();
+      s2.material.dispose();
+    }
   } else sky = new THREE.Mesh(
     new THREE.SphereGeometry(5000, 24, 12),
     new THREE.ShaderMaterial({
@@ -133,7 +159,6 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     }),
   );
   scene.add(sky);
-  const textures: THREE.Texture[] = [];
 
   onProgress?.('Tracé de la route…');
   await nextFrame();
@@ -167,14 +192,16 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
       tmp.lerp(REAL.lush, v * 0.35);
       // champs et prés plus ou moins verts, à l'échelle de quelques dizaines de mètres
       const f = noise2(x / 70 + 13, z / 70 - 5) * 2 - 1;
-      if (f > 0.15) tmp.lerp(REAL.lush, Math.min(1, (f - 0.15) * 1.6) * 0.45);
-      else if (f < -0.25) tmp.lerp(REAL.dry, Math.min(1, (-0.25 - f) * 1.6) * 0.4);
+      if (f > 0.15) tmp.lerp(REAL.lush, Math.min(1, (f - 0.15) * 1.6) * (photo ? 0.6 : 0.45));
+      else if (f < -0.2) tmp.lerp(REAL.dry, Math.min(1, (-0.2 - f) * 1.6) * (photo ? 0.7 : 0.4));
     }
     colors.set([tmp.r, tmp.g, tmp.b], i * 3);
     if (i % 2000 === 0) await nextFrame();
   }
   tg.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   tg.computeVertexNormals();
+  const kit = await kitP;
+  if (photo) onProgress?.(kit ? 'Textures photo…' : 'Textures photo indisponibles : qualité belle');
   if (!low) {
     // Les pentes raides deviennent rocheuses
     const nrm = tg.attributes.normal as THREE.BufferAttribute;
@@ -185,12 +212,23 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
         colors.set([tmp.r, tmp.g, tmp.b], i * 3);
       }
     }
-    // Coordonnées de texture en mètres : l'herbe se répète tous les 9 m
+    // Photo : la photo porte déjà la couleur de l'herbe ; les couleurs de sommets ne font que nuancer
+    if (kit) {
+      const white = new THREE.Color(1, 1, 1);
+      for (let i = 0; i < pos.count; i++) {
+        tmp.fromArray(colors, i * 3).multiplyScalar(1.2);
+        tmp.lerp(white, 0.45);
+        colors.set([tmp.r, tmp.g, tmp.b], i * 3);
+      }
+    }
+    // Coordonnées de texture en mètres : l'herbe se répète tous les 9 m (2,5 m en photo, avec anti-répétition)
+    const tile = kit ? kit.grassTileM : 9;
     const uv = tg.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 9, pos.getZ(i) / 9);
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / tile, pos.getZ(i) / tile);
   }
   let groundMat: THREE.Material;
   if (low) groundMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  else if (kit) groundMat = kit.ground;
   else {
     const gt = grassTexture();
     textures.push(gt);
@@ -239,6 +277,10 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     ribbon(3.6, 0, 0.45, COLORS.road);
     ribbon(0.25, 3.4, 0.5, COLORS.roadEdge);
     ribbon(0.25, -3.4, 0.5, COLORS.roadEdge);
+  } else if (kit) {
+    ribbon(1.1, 4.4, 0.4, kit.shoulder, kit.gravelTileM);
+    ribbon(1.1, -4.4, 0.4, kit.shoulder, kit.gravelTileM);
+    ribbon(3.6, 0, 0.45, kit.road, kit.roadTileM);
   } else {
     const at = asphaltTexture();
     const gv = gravelTexture();
@@ -253,19 +295,23 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   // Arbres : sapins pistache et arbres-meringues
   onProgress?.('Plantation des arbres…');
   await nextFrame();
+  // Photo : feuillus et arbustes = vrais arbres rendus en images (imposteurs)
+  const atlas = await atlasP;
+  if (atlas) textures.push(atlas);
+  const plantings: Planting[] = [];
   const rand = rng(42);
   const maxPine = low ? 300 : 700;
-  const maxMer = low ? 200 : 500;
+  const maxMer = low ? 200 : photo ? 1100 : 500;
   // Qualité élevée : sapins en étages, feuillus ronds, ombres portées ; légère : formes simples
   const pineGeo = low
     ? new THREE.ConeGeometry(3.2, 11, 6)
-    : mergeGeometries([0, 1, 2].map((k) => new THREE.ConeGeometry(3.6 - k * 0.9, 5.2 - k * 0.6, 9).translate(0, -3 + k * 2.9, 0)));
-  const pine = new THREE.InstancedMesh(pineGeo, low ? new THREE.MeshLambertMaterial({ flatShading: true }) : new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), maxPine);
+    : mergeGeometries([0, 1, 2].map((k) => new THREE.ConeGeometry(3.6 - k * 0.9, 5.2 - k * 0.6, atlas ? 14 : 9).translate(0, -3 + k * 2.9, 0)));
+  const pine = new THREE.InstancedMesh(pineGeo, low ? new THREE.MeshLambertMaterial({ flatShading: true }) : new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: !atlas }), maxPine);
   const meringue = new THREE.InstancedMesh(low ? new THREE.IcosahedronGeometry(3.6, 0) : new THREE.IcosahedronGeometry(3.6, 1),
     low ? new THREE.MeshLambertMaterial({ flatShading: true, emissive: '#5a4048' }) : new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), maxMer);
   const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.6, 4, low ? 5 : 8), low ? new THREE.MeshLambertMaterial({ color: '#a7774e' }) : new THREE.MeshStandardMaterial({ color: '#6e5238', roughness: 1 }), 1200);
   if (!low) for (const m of [pine, meringue]) m.castShadow = true; // troncs : ombre inutile (cachée sous l'arbre)
-  const pineColors = (low ? ['#5fae7c', '#7cc48d', '#4f9a6e'] : ['#2f5d3a', '#3b6e44', '#284f33', '#456f3c']).map((c) => new THREE.Color(c));
+  const pineColors = (low ? ['#5fae7c', '#7cc48d', '#4f9a6e'] : atlas ? ['#1e3a26', '#24412b', '#1a3322', '#2b4a2f'] : ['#2f5d3a', '#3b6e44', '#284f33', '#456f3c']).map((c) => new THREE.Color(c));
   // Feuillus : en qualité élevée, de vrais verts d'été (les meringues restent en qualité légère)
   const meringueColors = (low ? ['#fff1e6', '#ffd1dc', '#ffe9b8', '#f7c6d9'] : ['#4f7d34', '#5f8c3a', '#6d9440', '#7a9c4a', '#c88fa8']).map((c) => new THREE.Color(c));
   const mtx = new THREE.Matrix4();
@@ -278,11 +324,17 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     if (near > 250 && rand() < 0.6) continue; // plus dense près de la route
     const y = terrainHeight(track, x, z);
     const s = 0.7 + rand() * 0.8;
-    const isPine = rand() < 0.58;
+    const isPine = !atlas && rand() < 0.58; // photo : uniquement des arbres « vrais »
     if (isPine && nPine < maxPine) {
       mtx.compose(new THREE.Vector3(x, y + 7 * s, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s));
       pine.setMatrixAt(nPine, mtx);
       pine.setColorAt(nPine++, pineColors[Math.floor(rand() * pineColors.length)]);
+    } else if (!isPine && nMer < maxMer && atlas) {
+      // feuillu photo : 8 à 15 m, légère variation de teinte, sans tronc séparé (il est dans l'image)
+      const g = 1.25 + rand() * 0.3;
+      plantings.push({ sprite: Math.floor(rand() * 3), x, y: y - 0.2, z, h: 8 + s * 5 + rand() * 2, tint: new THREE.Color(g, g * (0.97 + rand() * 0.06), g * 0.9) });
+      nMer++;
+      continue;
     } else if (!isPine && nMer < maxMer) {
       mtx.compose(new THREE.Vector3(x, y + 5.5 * s, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rand() * 6, 0)), new THREE.Vector3(s, s * 1.15, s));
       meringue.setMatrixAt(nMer, mtx);
@@ -298,7 +350,21 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   trunk.count = nTrunk;
   scene.add(pine, meringue, trunk);
   // Qualité élevée : buissons et touffes le long de la route (détail de près)
-  if (!low) {
+  if (atlas) {
+    // Photo : arbustes (imposteurs) le long de la route
+    const rb = rng(99);
+    for (let k = 0; k < 500; k++) {
+      const p = track.at(rb() * track.length);
+      const side = rb() < 0.5 ? -1 : 1;
+      const off = side * (8 + rb() * rb() * 50);
+      const x = p.x - Math.sin(p.heading) * off, z = p.z + Math.cos(p.heading) * off;
+      const g = 1.15 + rb() * 0.3;
+      plantings.push({ sprite: 3, x, y: terrainHeight(track, x, z) - 0.1, z, h: 1.6 + rb() * 1.8, tint: new THREE.Color(g, g, g * 0.9) });
+    }
+    const forest = makeImpostors(atlas, plantings, true);
+    scene.add(forest.group);
+    disposers.push(forest.dispose);
+  } else if (!low) {
     const nB = 1400;
     const bush = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), nB);
     const bushColors = ['#3f6b2c', '#4e7a33', '#5d8838', '#6f8a3c'].map((c) => new THREE.Color(c));
@@ -556,6 +622,8 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
         (Array.isArray(mat) ? mat : mat ? [mat] : []).forEach((x) => x.dispose());
       });
       textures.forEach((t) => t.dispose());
+      kit?.dispose();
+      disposers.forEach((d) => d());
       rider.dispose();
       others.forEach((e) => e.r.dispose());
       renderer.dispose();

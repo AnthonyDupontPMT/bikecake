@@ -1,6 +1,6 @@
 // Réglages simples et sauvegarde de toutes les données BikeCake (localStorage).
 
-export type Quality = 'auto' | 'high' | 'low';
+export type Quality = 'auto' | 'photo' | 'high' | 'low';
 
 const QUALITY = 'bikecake.quality.v1';
 const ONBOARDED = 'bikecake.onboarded.v1';
@@ -24,7 +24,7 @@ const set = (k: string, v: string | null) => {
 
 export const loadQuality = (): Quality => {
   const q = get(QUALITY);
-  return q === 'high' || q === 'low' ? q : 'auto';
+  return q === 'photo' || q === 'high' || q === 'low' ? q : 'auto';
 };
 export const saveQuality = (q: Quality) => set(QUALITY, q);
 
