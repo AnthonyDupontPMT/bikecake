@@ -103,6 +103,7 @@ export function parseGpx(xml: string, id = `gpx-${Date.now()}`): Route {
     loop: startEnd < 150,
     points,
     shape,
+    geo: { lat0, lon0 },
   };
   const climb = mainClimb(route);
   if (climb) route.segments = [climb];

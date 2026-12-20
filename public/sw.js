@@ -3,6 +3,7 @@
 // - Fichiers /assets/* (noms avec empreinte, donc immuables) : copie gardée d'abord.
 // - /api/* (Strava, en ligne) : jamais mis en cache.
 // Un cache par version de l'app (?v=… à l'enregistrement) : une nouvelle version efface l'ancienne.
+// Sauf « bikecake-dem » : les tuiles de relief réel des routes GPX (indépendantes de la version).
 const CACHE = `bikecake-${new URL(self.location.href).searchParams.get('v') || 'v1'}`;
 
 self.addEventListener('install', (e) => {
@@ -11,7 +12,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== 'bikecake-dem').map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 

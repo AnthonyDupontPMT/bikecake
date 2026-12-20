@@ -9,6 +9,7 @@ const { makeGpx } = require('../../e2e/fixtures/make-gpx.cjs');
 
 describe('Import GPX', () => {
   const r = parseGpx(makeGpx(), 'g1');
+    expect(r.geo && Number.isFinite(r.geo.lat0) && Number.isFinite(r.geo.lon0)).toBe(true); // origine gardée pour le relief réel
 
   it('mesure la distance réelle et garde le nom', () => {
     expect(r.name).toBe('Ma montée du dimanche');

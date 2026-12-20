@@ -5,6 +5,7 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Route } from '../ride/route';
 import { Track, noise2, rng, terrainHeight } from './track';
+import { loadDem } from './dem';
 import { makeRider3D, type Rider3D } from './rider3d';
 import { cameraShot, cinemaShot, type CameraView } from './cameras';
 import { asphaltTexture, grassTexture, gravelTexture } from './textures';
@@ -65,6 +66,8 @@ const COLORS = {
   jersey: '#ff5d8f',
   skin: '#f1c7a5',
 };
+
+const SNOW = new THREE.Color('#f4f6f8');
 
 /** Couleurs « réalistes » (qualité élevée). La texture d'herbe, grise, les assombrit d'environ 20 %. */
 const REAL = {
@@ -174,12 +177,27 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   await nextFrame();
   const track = new Track(route);
   const b = track.bounds();
-  const margin = 1100;
+  // Route GPX : relief réel téléchargé (zone de la route + 1,8 km), sinon relief inventé
+  let realRelief = false;
+  if (route.geo) {
+    onProgress?.('Relief réel de la route…');
+    const m = 1800 / track.shapeScale;
+    const s = track.shapeScale;
+    realRelief = await Promise.race([
+      loadDem(route.geo, (b.minX / s) - m, (b.maxX / s) + m, (b.minZ / s) - m, (b.maxZ / s) + m).then((dem) => track.setDem(dem)),
+      new Promise<boolean>((r) => setTimeout(() => r(false), 15_000)),
+    ]).catch(() => false);
+  }
+  const margin = realRelief ? 1700 : 1100;
+  // Altitudes « réelles » (centaines de mètres) ramenées à l'échelle des couleurs du relief inventé
+  let roadMin = Infinity;
+  for (let d = 0; d < track.length; d += 50) roadMin = Math.min(roadMin, track.at(d).y);
+  const colorBase = realRelief ? roadMin - 100 : 0;
 
   // Terrain
   onProgress?.('Modelage du relief…');
   await nextFrame();
-  const N = low ? 72 : 200;
+  const N = low ? (realRelief ? 96 : 72) : realRelief ? 240 : 200;
   const W = b.maxX - b.minX + margin * 2;
   const D = b.maxZ - b.minZ + margin * 2;
   const tg = new THREE.PlaneGeometry(W, D, N, N);
@@ -193,10 +211,11 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     const z = pos.getZ(i);
     const y = terrainHeight(track, x, z);
     pos.setY(i, y);
-    if (low) tmp.copy(COLORS.grassLow).lerp(COLORS.grassHigh, Math.min(1, Math.max(0, (y - 110) / 90)));
+    const yc = y - colorBase;
+    if (low) tmp.copy(COLORS.grassLow).lerp(COLORS.grassHigh, Math.min(1, Math.max(0, (yc - 110) / 90)));
     else {
       // prairie au fond, herbe plus sèche en hauteur, avec des taches (variations de 1 à 2 km et de 150 m)
-      const k = Math.min(1, Math.max(0, (y - 90) / 140));
+      const k = Math.min(1, Math.max(0, (yc - 90) / 140));
       tmp.copy(REAL.meadow).lerp(REAL.dry, k * 0.8);
       const v = 0.5 + 0.5 * Math.sin(x / 140 + Math.cos(z / 170) * 2) * Math.cos(z / 120 - x / 300);
       tmp.lerp(REAL.lush, v * 0.35);
@@ -205,6 +224,8 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
       if (f > 0.15) tmp.lerp(REAL.lush, Math.min(1, (f - 0.15) * 1.6) * (photo ? 0.6 : 0.45));
       else if (f < -0.2) tmp.lerp(REAL.dry, Math.min(1, (-0.2 - f) * 1.6) * (photo ? 0.7 : 0.4));
     }
+    // relief réel : neige au-dessus de 2 300 m
+    if (realRelief && y > 2300) tmp.lerp(SNOW, Math.min(1, (y - 2300) / 250));
     colors.set([tmp.r, tmp.g, tmp.b], i * 3);
     if (i % 2000 === 0) await nextFrame();
   }
@@ -641,7 +662,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     renderer.info.reset(); // une image = toutes les passes (rendu, occlusion, sortie)
     if (composer) composer.render();
     else renderer.render(scene, camera);
-    if (import.meta.env.DEV) (window as unknown as { __bikecake3d?: object }).__bikecake3d = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, view: shotView, ao: !!ao?.enabled, post: !!composer };
+    if (import.meta.env.DEV) (window as unknown as { __bikecake3d?: object }).__bikecake3d = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, view: shotView, ao: !!ao?.enabled, post: !!composer, relief: realRelief ? 'réel' : 'inventé' };
   };
   // Hauteur du sol sous la caméra (pour qu'elle ne passe jamais sous le relief), mise en cache.
   const hCache = new Map<string, number>();

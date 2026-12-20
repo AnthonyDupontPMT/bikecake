@@ -3,6 +3,7 @@
 // que la physique et le trainer utilisent.
 
 import { elevationAt, routeLength, type Route } from '../ride/route';
+import type { DemSampler } from './dem';
 
 export interface TrackPoint {
   x: number;
@@ -30,6 +31,13 @@ export class Track {
 
   /** Boucle fermée (sinon aller simple). */
   readonly closed: boolean;
+  /** Facteur appliqué au tracé d'origine (≈ 1 pour une route GPX). */
+  shapeScale = 1;
+  /** Relief réel (routes GPX) : altitude du sol, et décalage pour l'aligner sur l'altitude de la route. */
+  private dem?: DemSampler;
+  private demOffsets?: Float32Array;
+  private demOffset = 0;
+  private static readonly OFFSET_STEP = 50;
 
   constructor(readonly route: Route, n = 4000) {
     this.length = routeLength(route);
@@ -59,6 +67,7 @@ export class Track {
     for (let i = 1; i <= fine; i++) cum[i] = cum[i - 1] + Math.hypot(px[i] - px[i - 1], pz[i] - pz[i - 1]);
     // 2) Mise à l'échelle : la boucle mesure exactement la longueur du parcours.
     const scale = this.length / cum[fine];
+    this.shapeScale = scale;
     // 3) Rééchantillonnage à pas constant le long de la route.
     this.xs = new Float64Array(n);
     this.zs = new Float64Array(n);
@@ -147,6 +156,47 @@ export class Track {
     return (this.gridCache = g);
   }
 
+  /**
+   * Branche le relief réel. Les altitudes GPS de la route et celles des tuiles ne coïncident jamais :
+   * on mesure l'écart le long de la route (tous les 50 m) pour y raccorder le terrain.
+   */
+  setDem(dem: DemSampler) {
+    const n = Math.max(2, Math.ceil(this.length / Track.OFFSET_STEP) + 1);
+    const offs = new Float32Array(n);
+    const ok: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const p = this.at(Math.min(this.length, i * Track.OFFSET_STEP));
+      const g = dem(p.x / this.shapeScale, p.z / this.shapeScale);
+      offs[i] = Number.isFinite(g) ? p.y - 0.4 - g : NaN;
+      if (Number.isFinite(offs[i])) ok.push(offs[i]);
+    }
+    if (ok.length < n / 2) return false; // zone mal couverte : on garde le relief inventé
+    ok.sort((a, b) => a - b);
+    this.demOffset = ok[Math.floor(ok.length / 2)];
+    for (let i = 0; i < n; i++) if (!Number.isFinite(offs[i])) offs[i] = this.demOffset;
+    this.dem = dem;
+    this.demOffsets = offs;
+    return true;
+  }
+
+  get hasDem() {
+    return !!this.dem;
+  }
+
+  /** Altitude du sol réel, raccordée à la route ; NaN hors de la zone téléchargée. */
+  demGround(x: number, z: number, dist: number, d: number): number {
+    const raw = this.dem!(x / this.shapeScale, z / this.shapeScale);
+    if (!Number.isFinite(raw)) return NaN;
+    if (dist >= 400) return raw + this.demOffset;
+    const offs = this.demOffsets!;
+    const f = Math.min(offs.length - 1, d / Track.OFFSET_STEP);
+    const i = Math.floor(f);
+    const local = offs[i] + (offs[Math.min(offs.length - 1, i + 1)] - offs[i]) * (f - i);
+    const t = Math.min(1, Math.max(0, (dist - 30) / 370));
+    const k = t * t * (3 - 2 * t);
+    return raw + local + (this.demOffset - local) * k;
+  }
+
   bounds() {
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (let i = 0; i < this.n; i++) {
@@ -180,6 +230,17 @@ export function noise2(x: number, z: number): number {
  * La route reste ainsi toujours posée sur le sol, à la bonne altitude.
  */
 export function terrainHeight(track: Track, x: number, z: number): number {
+  if (track.hasDem) {
+    // Relief réel : talus de 12 m le long de la route, raccord sur 40 m, puis le vrai terrain
+    const { dist, d } = track.nearest(x, z, 400);
+    const ground = track.demGround(x, z, dist, d);
+    if (Number.isFinite(ground)) {
+      if (dist >= 40) return ground;
+      const road = track.at(d).y - 0.4;
+      const t = Math.min(1, Math.max(0, (dist - 12) / 28));
+      return road + (ground - road) * t * t * (3 - 2 * t);
+    }
+  }
   const hills = 110 + 70 * noise2(x / 900, z / 900) + 25 * noise2(x / 260 + 7, z / 260 - 3);
   // Au-delà de 272 m de la route, le relief ne dépend plus d'elle : inutile de chercher le point le plus proche.
   const { dist, d } = track.nearest(x, z, 272);

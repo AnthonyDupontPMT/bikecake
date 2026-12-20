@@ -32,7 +32,7 @@ avec la route en 3D ; elle va d'elle-même au bon écran (séance lancée → Ro
 | Où | Quoi |
 |---|---|
 | **Consigne** | Libre, ERG (watts), Pente, Résistance, ou **Parcours**. Vitesses virtuelles − / + (24, neutre = 12). |
-| **Parcours** | Trois routes d'origine (Boucle du Fraisier, Montée du Macaron, Le Plat Praliné) ou **ta route en GPX**. La 3D suit la pente, le trainer aussi. Segments chronométrés et records. Bouton **Immersion** : plein écran. |
+| **Parcours** | Trois routes d'origine (Boucle du Fraisier, Montée du Macaron, Le Plat Praliné) ou **ta route en GPX**, avec son **vrai relief** alentour (montagnes, vallées). La 3D suit la pente, le trainer aussi. Segments chronométrés et records. Bouton **Immersion** : plein écran. |
 | **Sortie** | Démarrer, pause, terminer. Bilan, fichier **FIT**, envoi à **Strava**. |
 | **Entraînements** | Génoise, Mille-feuille, Éclairs, Pain perdu, **La pesée** (test FTP), import **.zwo**, éditeur. |
 | **Courses** | Contre **les pâtissiers** (cyclistes virtuels), course de **groupe**, course **programmée** toutes les 30 min. Catégories A–D par W/kg. |
@@ -60,6 +60,9 @@ même sans réseau. **Sur iPad, reste dans Bluefy** : une icône d'écran d'accu
 Tout reste **dans ton navigateur** (sorties, séances, routes, records, progression). Réglages → « Télécharger
 une sauvegarde » pour les garder ou les retrouver sur un autre appareil. En ligne, seuls ton nom, ta couleur et
 ta position sur le parcours sont partagés, le temps de la sortie.
+Pour le vrai relief d'une route GPX, l'app télécharge les tuiles d'altitude publiques de la zone (AWS Terrain
+Tiles, données libres) : la zone est donc connue de ce service ; le tracé lui-même n'est envoyé nulle part.
+Les routes importées avant cette version gardent un relief inventé : les réimporter pour avoir le vrai.
 
 ---
 

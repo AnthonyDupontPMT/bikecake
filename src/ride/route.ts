@@ -16,6 +16,8 @@ export interface Route {
   loop?: boolean;
   /** Tracé réel au sol [x, z] en mètres (routes GPX) ; sinon une forme générée. */
   shape?: [number, number][];
+  /** Origine géographique du tracé (routes GPX) : sert à télécharger le relief réel alentour. */
+  geo?: { lat0: number; lon0: number };
   segments?: Segment[];
   description?: string;
   source?: 'builtin' | 'gpx';

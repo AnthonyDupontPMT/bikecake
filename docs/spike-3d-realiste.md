@@ -89,6 +89,17 @@ plus réaliste (vêtements texturés) ; relief réel des routes GPX.
 - **Fluidité** : sous 28 i/s, l'occlusion est coupée d'abord, puis la résolution baisse ; à la plus petite
   résolution, plus de post-traitement du tout ; enfin, repli vers Belle comme avant.
 
+## Étape 5 (livrée) : vrai relief des routes GPX
+
+- L'import GPX garde l'origine géographique du tracé. À l'affichage, l'app télécharge les tuiles Terrarium
+  (AWS Open Data ; SRTM, GMTED, ETOPO1, USGS NED…) de la zone de la route + 1,8 km, au zoom le plus fin qui tient
+  en 16 tuiles (~19 m par pixel au mieux), et bâtit le terrain dessus. Neige au-dessus de 2 300 m.
+- Les altitudes GPS de la route et celles des tuiles ne coïncident jamais : l'écart est mesuré tous les 50 m le
+  long de la route ; le terrain s'y raccorde près d'elle (talus de 12 m, raccord sur 40 m), avec l'écart médian au
+  loin. La pente ressentie reste celle du GPX (règle : la 3D = le trainer).
+- Tuiles gardées dans un cache à part (hors ligne, et d'une version de l'app à l'autre). Hors ligne la première
+  fois, ou zone mal couverte : relief inventé, sans erreur. Toutes qualités (Légère comprise).
+
 ## Recommandation, par étapes
 
 1. **Lumière** (½ journée) : ciel physique, soleil bas, tone mapping AgX, brouillard de la couleur du ciel.
