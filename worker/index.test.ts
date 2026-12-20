@@ -25,6 +25,19 @@ describe('Worker Strava', () => {
     expect((await call('/assets/world3d-NOUVEAU.js')).status).toBe(200);
   });
 
+  it('comptes : désactivés tant que le Durable Object n’est pas lié', async () => {
+    expect(await (await call('/api/auth/config')).json()).toEqual({ enabled: false });
+    expect((await call('/api/auth/start', { method: 'POST', body: '{}' })).status).toBe(503);
+  });
+
+  it('comptes : relayés au Durable Object « main »', async () => {
+    const seen: string[] = [];
+    const ns = { idFromName: (n: string) => n, get: (id: unknown) => ({ fetch: async (r: Request) => { seen.push(`${String(id)} ${new URL(r.url).pathname}`); return Response.json({ ok: true }); } }) };
+    const r = await worker.fetch(new Request('https://bikecake.example/api/account'), { ...env(), ACCOUNTS: ns });
+    expect(r.status).toBe(200);
+    expect(seen).toEqual(['main /api/account']);
+  });
+
   it('dit si Strava est configuré, sans jamais renvoyer le secret', async () => {
     const on = await (await call('/api/strava/config')).json();
     expect(on).toEqual({ enabled: true, clientId: '12345' });

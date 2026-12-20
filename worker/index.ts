@@ -4,10 +4,13 @@
 //   STRAVA_CLIENT_ID, STRAVA_CLIENT_SECRET
 
 export { Room } from './room';
+export { Accounts } from './accounts';
 
 export interface Env {
   ASSETS: { fetch: (req: Request) => Promise<Response> };
   ROOMS?: CfDurableObjectNamespace;
+  /** Comptes (code par courriel) : une seule instance, « main ». */
+  ACCOUNTS?: CfDurableObjectNamespace;
   STRAVA_CLIENT_ID?: string;
   STRAVA_CLIENT_SECRET?: string;
 }
@@ -44,6 +47,10 @@ async function exchange(env: Env, params: Record<string, string>): Promise<Respo
 
 async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname;
+  if (path.startsWith('/api/auth/') || path === '/api/account') {
+    if (!env.ACCOUNTS) return path === '/api/auth/config' ? json({ enabled: false }) : json({ error: 'accounts_disabled' }, 503);
+    return env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main')).fetch(req);
+  }
   const room = path.match(/^\/api\/room\/([a-z0-9-]{3,40})$/);
   if (room) {
     if (!env.ROOMS) return json({ error: 'online_unavailable' }, 503);

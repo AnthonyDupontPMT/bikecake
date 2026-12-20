@@ -5,6 +5,7 @@ export type Quality = 'auto' | 'photo' | 'high' | 'low';
 const QUALITY = 'bikecake.quality.v1';
 const ONBOARDED = 'bikecake.onboarded.v1';
 const PREFIX = 'bikecake.';
+const ACCOUNT = 'bikecake.account.v1';
 
 const get = (k: string) => {
   try {
@@ -43,7 +44,8 @@ export function exportBackup(storage: Storage = localStorage): Backup {
   const data: Record<string, string> = {};
   for (let i = 0; i < storage.length; i++) {
     const k = storage.key(i);
-    if (k?.startsWith(PREFIX)) data[k] = storage.getItem(k) ?? '';
+    // La session du compte reste sur l'appareil (on se reconnecte avec un code, pas avec un fichier)
+    if (k?.startsWith(PREFIX) && k !== ACCOUNT) data[k] = storage.getItem(k) ?? '';
   }
   return { app: 'BikeCake', version: 1, savedAt: new Date().toISOString(), data };
 }

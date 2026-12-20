@@ -51,6 +51,8 @@ import { levelFor } from './game/achievements';
 import type { Workout } from './workout/model';
 import type { Target } from './ble/types';
 import { rememberScreen, resumeScreen, setReloadBlocker } from './lazyModule';
+import { useAccount } from './account/useAccount';
+import { AccountCard } from './components/AccountCard';
 
 const STALE_MS = 3000;
 
@@ -92,6 +94,8 @@ export default function App() {
   const busyRef = useRef(false);
   useEffect(() => setReloadBlocker(() => busyRef.current), []);
   const routes = useRoutes();
+  // Compte (code par courriel) : jamais de rechargement pendant une sortie
+  const account = useAccount({ busy: () => busyRef.current });
   const [cdaFactor, setCdaFactor] = useState(1);
   // En ligne ou en course, on roule sur la route : la vitesse suit sa pente, quel que soit le mode du trainer.
   const onRoute = useRef(false);
@@ -367,6 +371,8 @@ export default function App() {
     if (ride.state === 'recording' && !snap.current) snap.current = { xp: game.xp, slices: game.slices, at: Date.now() };
     if (ride.state === 'idle') snap.current = null;
   }, [ride.state, ride.finished?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Fin de sortie : la progression part tout de suite vers le compte
+  useEffect(() => { if (finishFor) account.syncNow(); }, [finishFor?.rideId]); // eslint-disable-line react-hooks/exhaustive-deps
   const finishRef = useRef(finishFor);
   finishRef.current = finishFor;
   // En selle : une sortie en cours, une séance, une course, le monde en ligne, ou une sortie interrompue à reprendre
@@ -687,6 +693,7 @@ export default function App() {
             </ErrorBoundary>
             <GamePanel xp={game.xp} slices={game.slices} unlocked={game.unlocked} onReset={game.reset} />
           </div>
+          <AccountCard account={account} />
           <Diagnostics logs={s.logs} trainer={s.trainer} onClear={s.clearLogs} onCopied={() => game.unlock('mechanic')} />
         </section>
       </main>

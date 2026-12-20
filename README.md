@@ -73,6 +73,14 @@ Pour le vrai relief d'une route GPX, l'app télécharge les tuiles d'altitude pu
 Tiles, données libres) : la zone est donc connue de ce service ; le tracé lui-même n'est envoyé nulle part.
 Les routes importées avant cette version gardent un relief inventé : les réimporter pour avoir le vrai.
 
+**Compte (facultatif)** : Profil → « Compte » → ton courriel → un **code à 6 chiffres** arrive par courriel
+(pas de mot de passe). Ton niveau, tes quêtes, ton garage, ta FTP, ton poids, tes records, tes courses et tes
+séances créées te suivent alors sur tous tes appareils ; en te connectant sur un nouvel appareil, les deux
+progressions sont **fusionnées** (rien n'est perdu). Les sorties détaillées et les routes GPX restent sur chaque
+appareil (et dans la sauvegarde) ; les jetons Strava ne passent jamais par le compte. « Supprimer mon compte »
+efface tout ce que le serveur garde. Le serveur ne garde que ton adresse et ces données ; le code est haché,
+expire en 10 minutes, et les envois sont limités.
+
 ---
 
 ## 2. Pour héberger sa propre copie
@@ -90,6 +98,12 @@ salles en ligne (Durable Objects). Aucun autre service.
    Puis Cloudflare → Worker → Settings → Variables and Secrets → deux **secrets** :
    `STRAVA_CLIENT_ID` et `STRAVA_CLIENT_SECRET`. Sans eux, « Fichier FIT » puis strava.com → Téléverser.
    Une nouvelle application Strava est d'abord limitée à son propriétaire.
+4. **Comptes** (facultatif) : il faut un service d'envoi de courriels et un **nom de domaine à soi** (l'adresse
+   `workers.dev` ne permet pas d'envoyer). Créer un compte sur https://resend.com (offre gratuite :
+   3 000 courriels par mois), y ajouter son domaine et poser les enregistrements DNS demandés. Puis, dans
+   Cloudflare → Worker → Settings → Variables and Secrets : un **secret** `RESEND_API_KEY` (la clé API Resend) et
+   une **variable** `MAIL_FROM` (ex. `BikeCake <connexion@mondomaine.ca>`). Sans eux, la carte « Compte » ne
+   s'affiche pas. Les comptes vivent dans un Durable Object (offre gratuite), créé tout seul au déploiement.
 
 Rien de secret n'est dans le dépôt.
 
@@ -107,7 +121,7 @@ npm run dev:worker       # Worker local (Strava, salles en ligne) ; npm run dev 
 npm test                 # tests unitaires (Vitest)
 npm run e2e              # navigateur + faux trainer (dont un faux Bluefy) — avec npm run dev lancé
 npm run dev:worker:test  # Worker local pour les tests en ligne (contrôle « temps impossible » assoupli)
-npm run e2e:online       # en ligne, courses à plusieurs et chargement du module 3D — avec dev et dev:worker:test lancés (npm run build avant)
+npm run e2e:online       # en ligne, courses à plusieurs, chargement du module 3D, comptes — avec dev et dev:worker:test lancés (npm run build avant)
 npm run build            # version publiée dans dist/
 ```
 Le test des finitions (`npm run e2e:prod`) vérifie aussi l'installation et l'ouverture hors ligne sur la version
