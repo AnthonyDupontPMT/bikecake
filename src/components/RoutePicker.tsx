@@ -3,6 +3,7 @@ import { WORLDS, climbPerLap, routeLength, worldOf, type Route } from '../ride/r
 import { Track } from '../world/track';
 import { loadPbs } from '../ride/segments';
 import { fmtDuration } from './RidePanel';
+import { WorldArt } from './WorldArt';
 
 interface Props {
   routes: Route[];
@@ -108,8 +109,20 @@ export function RoutePicker({ routes, selectedId, locked, onSelect, onImport, on
         <h2>Parcours</h2>
         {locked && <span className="muted small">Terminez la sortie pour changer de route</span>}
       </header>
+      {groups.length > 1 && (
+        <div className="world-cards" role="list" aria-label="Mondes">
+          {groups.map((g) => (
+            <button key={g.id} role="listitem" className={`world-card-btn world-${g.id}`} aria-label={`Monde ${g.name}`}
+              onClick={() => document.getElementById(`monde-${g.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+              <WorldArt world={g.id as never} />
+              <span className="wc-name">{g.name}</span>
+              <span className="wc-count">{g.routes.length} route{g.routes.length > 1 ? 's' : ''}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {groups.map((g) => (
-        <div key={g.id} className={`world-group world-${g.id}`}>
+        <div key={g.id} id={`monde-${g.id}`} className={`world-group world-${g.id}`}>
           <h3 className="world-name">{g.name}</h3>
           <p className="muted small world-desc">{g.desc}</p>
           <ul className="route-list">

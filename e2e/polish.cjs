@@ -116,7 +116,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [finit
   const keys = await q.evaluate(async () => caches.keys());
   check(keys.length === 1 && keys[0].startsWith('bikecake-') && keys[0] !== 'bikecake-v1', `un seul cache, celui de la version (${keys.join(', ')})`);
   await q.getByRole('button', { name: 'Mode démo' }).click();
-  await q.waitForTimeout(1500);
+  await q.waitForFunction(() => document.querySelector('.device')?.innerText.includes('Connecté'), null, { timeout: 10_000 }).catch(() => {});
   check(/Connecté/.test(await q.locator('.device').first().innerText()), 'hors connexion : mode démo utilisable');
   await b.close();
 })();

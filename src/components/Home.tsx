@@ -57,6 +57,8 @@ interface Props {
   onRide: () => void;
   onGarage: () => void;
   onVitrine: () => void;
+  /** Départ rapide : balade solo sur la route choisie. */
+  quick: { route: string; world: string; onGo: () => void; onChange: () => void };
 }
 
 /** Accueil : le joueur, les modes de jeu, et ce qui l'attend. */
@@ -79,6 +81,16 @@ export function Home(p: Props) {
         </div>
         {p.rideActive && <button className="btn primary big" onClick={p.onRide}>Reprendre ma sortie</button>}
       </section>
+
+      {!p.rideActive && (
+        <section className="quick-ride">
+          <button className="quick-go" onClick={p.quick.onGo} aria-label={`Rouler : balade sur ${p.quick.route}`}>
+            <span className="qg-label">Rouler</span>
+            <span className="qg-sub">Balade sur {p.quick.route}{p.quick.world ? ` · ${p.quick.world}` : ''}</span>
+          </button>
+          <button className="btn ghost quick-change" onClick={p.quick.onChange}>Changer de route</button>
+        </section>
+      )}
 
       <h2 className="home-title">Comment veux-tu rouler ?</h2>
       <ModeTiles items={ENTRIES} onPick={p.onEntry} kind="entry" />

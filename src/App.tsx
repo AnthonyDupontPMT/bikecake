@@ -29,6 +29,8 @@ import { GamePanel, Toast } from './components/GamePanel';
 import { NavBar, type Screen } from './components/NavBar';
 import { ACTIVITY_TITLE, ENTRY_TITLE, Home, ModeTiles, activities, type Activity, type Entry } from './components/Home';
 import { Confirm } from './components/Confirm';
+import { Stepper } from './components/Stepper';
+import { WORLDS, worldOf } from './ride/route';
 import { RideOverlay, type NearRider, type OverlayWorkout } from './components/RideOverlay';
 import { gapAhead } from './online/draft';
 import { WorldLoading, type LaunchInfo } from './components/WorldLoading';
@@ -532,6 +534,24 @@ export default function App() {
     </ErrorBoundary>
   );
 
+  // Étapes de la préparation (accueil → activité → départ → détails), comme les écrans d'un jeu
+  const hasDetails = !(activity === 'ride' && entry !== 'private');
+  const stepper = (cur: number) => (
+    <Stepper steps={[ENTRY_TITLE[entry], ACTIVITY_TITLE[activity], 'Départ', activity === 'workout' ? 'Séance' : activity === 'race' ? 'Course' : 'Salon']
+      .slice(0, cur === 1 ? 4 : hasDetails ? 4 : 3)
+      .map((label, i) => ({ label: i === 1 && cur === 1 ? 'Activité' : label, state: i < cur ? 'done' : i === cur ? 'current' : 'todo', onClick: [() => go('home'), () => go('mode'), () => go('route')][i] }))} />
+  );
+  // Départ rapide (bouton « Rouler » de l'accueil) : balade solo sur la route choisie
+  const quickRide = () => {
+    setEntry('solo');
+    setActivity('ride');
+    ride.resetDistance();
+    routeModeOn();
+    setLaunch({ mode: 'Solo · Balade', online: false, startRide: true });
+    go('ride');
+  };
+  const lvl = levelFor(game.xp);
+
   const trainerPill =
     s.trainerState === 'connected' ? { cls: 'on', text: caps?.source === 'demo' ? 'Démo' : s.trainer?.info.name ?? 'Trainer' }
       : s.trainerState === 'disconnected' ? { cls: 'off', text: 'Non connecté' }
@@ -544,6 +564,11 @@ export default function App() {
         <div className="brand">
           <h1>BikeCake</h1>
         </div>
+        <button className="player-chip" onClick={() => go('me')} aria-label={`Profil : niveau ${lvl.index}, ${game.xp} XP`}>
+          <span className="pc-avatar" style={{ background: online.profile.color }}>{online.profile.name.slice(0, 1).toUpperCase()}</span>
+          <span className="pc-text"><b>Niv. {lvl.index}</b><span className="pc-bar"><i style={{ width: `${lvl.progress * 100}%` }} /></span></span>
+          <span className="pc-slices" title="Parts de gâteau brûlées">🍰 {game.slices.toFixed(1)}</span>
+        </button>
         <button className={`pill pill-${trainerPill.cls}`} onClick={() => setShowEquip(true)} title="Appareils">
           <i aria-hidden="true" />{trainerPill.text}
         </button>
@@ -671,11 +696,13 @@ export default function App() {
           <SupportBanner />
           <Home name={online.profile.name} color={online.profile.color} xp={game.xp} slices={game.slices} unlocked={game.unlocked}
             rideActive={riding} connected={connected}
-            onEntry={(e) => { setEntry(e); go('mode'); }} onRide={() => go('ride')} onGarage={() => go('garage')} onVitrine={startVitrine} />
+            onEntry={(e) => { setEntry(e); go('mode'); }} onRide={() => go('ride')} onGarage={() => go('garage')} onVitrine={startVitrine}
+            quick={{ route: routes.selected.name, world: routes.selected.source === 'gpx' ? 'Ta route' : WORLDS.find((w) => w.id === worldOf(routes.selected))?.name ?? '', onGo: quickRide, onChange: () => { setEntry('solo'); setActivity('ride'); go('route'); } }} />
         </section>
 
         {/* ---------- 1. Seul ou avec d'autres : que faire ? ---------- */}
         <section className="screen mode-screen" hidden={screen !== 'mode'} aria-label={ENTRY_TITLE[entry]}>
+          {stepper(1)}
           <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button>
             <h2 className="screen-title">{ENTRY_TITLE[entry]}</h2>
             <p className="muted">{entry === 'solo' ? 'Que veux-tu faire ?' : entry === 'world' ? 'Tous les cyclistes en ligne, sur la route de ton choix. Que veux-tu faire ?' : 'Ton salon, avec les amis à qui tu donnes le code. Que voulez-vous faire ?'}</p></div>
@@ -686,6 +713,7 @@ export default function App() {
 
         {/* ---------- 2. D'où pars-tu ? ---------- */}
         <section className="screen mode-screen" hidden={screen !== 'route'} aria-label="Départ">
+          {stepper(2)}
           <div className="mode-head"><button className="btn ghost back" onClick={() => go('mode')}>‹ {ENTRY_TITLE[entry]}</button>
             <h2 className="screen-title">D’où pars-tu ?</h2>
             <p className="muted">{ENTRY_TITLE[entry]} · {ACTIVITY_TITLE[activity]}{entry !== 'solo' ? ' · les routes GPX importées restent sur cet appareil : en ligne, choisis une route BikeCake.' : ''}</p></div>
@@ -697,6 +725,7 @@ export default function App() {
 
         {/* ---------- 3. Les détails : séance, course, salon ---------- */}
         <section className="screen mode-screen" hidden={screen !== 'details'} aria-label={ACTIVITY_TITLE[activity]}>
+          {!invited && stepper(3)}
           <div className="mode-head"><button className="btn ghost back" onClick={() => go(invited && !online.session ? 'home' : 'route')}>‹ Départ</button>
             <h2 className="screen-title">{ACTIVITY_TITLE[activity]}</h2>
             <p className="muted">{ENTRY_TITLE[entry]} · {routes.selected.name}</p></div>
