@@ -26,6 +26,9 @@ import { summarize } from './ride/recorder';
 import { DeviceCard } from './components/DeviceCard';
 import { GamePanel, Toast } from './components/GamePanel';
 import { NavBar, type Screen } from './components/NavBar';
+import { Home } from './components/Home';
+import { Garage } from './components/Garage';
+import { loadLook, saveLook, type Look } from './look';
 import { Settings } from './components/Settings';
 import { Onboarding } from './components/Onboarding';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -49,7 +52,10 @@ export default function App() {
   const [target, setTarget] = useState<Target>({ kind: 'free' });
   const [gear, setGear] = useState<number | undefined>(undefined);
   const [quality, setQualityState] = useState<Quality>(loadQuality);
-  const [screen, setScreen] = useState<Screen>('ride');
+  // On arrive sur l'accueil ; un lien d'invitation (?groupe=CODE) ouvre directement « En ligne ».
+  const [screen, setScreen] = useState<Screen>(() => (typeof location !== 'undefined' && new URLSearchParams(location.search).has('groupe') ? 'online' : 'home'));
+  const [look, setLookState] = useState<Look>(loadLook);
+  const setLook = (l: Look) => { setLookState(l); saveLook(l); };
   const go = useCallback((sc: Screen) => {
     setScreen(sc);
     window.scrollTo({ top: 0 });
@@ -364,7 +370,7 @@ export default function App() {
                       route={ride.route}
                       state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm,
                         powerW: trainerStale ? undefined : m.powerW, ftpW: wo.ftp,
-                        color: online.profile.color,
+                        color: online.profile.color, look,
                         others: [
                           ...online.riders.map((r) => ({ id: r.id, name: r.name, color: r.color, d: r.d, v: r.v, at: r.at })),
                           ...raceBots.filter((b) => b.finishedAt === undefined).map((b) => ({ id: b.id, name: b.name, color: b.color, d: b.d, v: b.v, at: Date.now() })),
@@ -430,17 +436,26 @@ export default function App() {
               <ControlPanel trainer={s.trainer} capabilities={caps} enabled={connected} onTargetChange={setTarget} onResult={game.onCommand}
                 routeGradePct={ride.live.routeGradePct} onRoadChange={(grade, mode) => setRoad({ grade, mode })}
                 override={wo.player ? { label: wo.player.workout.name, watts: wo.player.targetW } : undefined} onGearChange={setGear} modeRequest={modeRequest} />
-              <section className="devices-panel">
-                <h2 className="section-label">Appareils</h2>
-                {deviceCards}
-              </section>
+              {screen === 'ride' && (
+                <section className="devices-panel">
+                  <h2 className="section-label">Équipement</h2>
+                  {deviceCards}
+                </section>
+              )}
             </div>
           </div>
         </section>
 
-        {/* ---------- Routes ---------- */}
-        <section className="screen" hidden={screen !== 'routes'} aria-label="Routes">
-          <h2 className="screen-title">Routes</h2>
+        {/* ---------- Accueil ---------- */}
+        <section className="screen" hidden={screen !== 'home'} aria-label="Accueil">
+          <Home name={online.profile.name} color={online.profile.color} xp={game.xp} slices={game.slices} unlocked={game.unlocked}
+            rideActive={ride.state !== 'idle' || !!wo.player || !!race.session} connected={connected}
+            onMode={(md) => go(md)} onRide={() => go('ride')} onGarage={() => go('garage')} onVitrine={startVitrine} />
+        </section>
+
+        {/* ---------- Balade : choisir sa route ---------- */}
+        <section className="screen mode-screen" hidden={screen !== 'routes'} aria-label="Balade">
+          <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button><h2 className="screen-title">Balade</h2><p className="muted">Choisis ta route, puis roule.</p></div>
           <ErrorBoundary name="Parcours">
             <RoutePicker routes={routes.all} selectedId={routes.selected.id} locked={ride.state !== 'idle'}
               onSelect={(id) => {
@@ -453,9 +468,9 @@ export default function App() {
           </ErrorBoundary>
         </section>
 
-        {/* ---------- Séances ---------- */}
-        <section className="screen" hidden={screen !== 'workouts'} aria-label="Séances">
-          <h2 className="screen-title">Séances</h2>
+        {/* ---------- Entraînement ---------- */}
+        <section className="screen mode-screen" hidden={screen !== 'workouts'} aria-label="Entraînement">
+          <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button><h2 className="screen-title">Entraînement</h2><p className="muted">Une séance guidée : le trainer tient les watts pour toi.</p></div>
           {wo.player ? (
             <section className="card">
               <p>Séance « {wo.player.workout.name} » en cours.</p>
@@ -464,16 +479,23 @@ export default function App() {
           ) : workoutCard}
         </section>
 
-        {/* ---------- Courses ---------- */}
-        <section className="screen" hidden={screen !== 'race'} aria-label="Courses">
-          <h2 className="screen-title">Courses et sorties en ligne</h2>
-          <div className="two-col">
+        {/* ---------- Course ---------- */}
+        <section className="screen mode-screen" hidden={screen !== 'race'} aria-label="Course">
+          <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button><h2 className="screen-title">Course</h2><p className="muted">Contre les pâtissiers, ou une course de groupe en ligne.</p></div>
+          <div>
             {race.session ? (
               <section className="card">
                 <p>{race.session.name} : course en cours.</p>
                 <button className="btn primary" onClick={() => go('ride')}>Revenir à la course</button>
               </section>
             ) : raceCard}
+          </div>
+        </section>
+
+        {/* ---------- En ligne : salon ---------- */}
+        <section className="screen mode-screen" hidden={screen !== 'online'} aria-label="En ligne">
+          <div className="mode-head"><button className="btn ghost back" onClick={() => go('home')}>‹ Accueil</button><h2 className="screen-title">En ligne</h2><p className="muted">Une route ouverte à tous, ou une sortie de groupe avec un code et un salon.</p></div>
+          <div>
             <ErrorBoundary name="En ligne">
               <OnlineCard profile={online.profile} onProfile={online.setProfile} session={online.session} status={online.status} riders={online.riders}
                 routeId={routes.selected.id} routeName={routes.selected.name} routeShareable={routes.selected.source !== 'gpx'}
@@ -485,8 +507,17 @@ export default function App() {
           </div>
         </section>
 
-        {/* ---------- Moi ---------- */}
-        <section className="screen" hidden={screen !== 'me'} aria-label="Moi">
+        {/* ---------- Garage ---------- */}
+        <section className="screen" hidden={screen !== 'garage'} aria-label="Garage">
+          <h2 className="screen-title">Garage</h2>
+          <ErrorBoundary name="Garage">
+            <Garage profile={online.profile} onProfile={online.setProfile} look={look} onLook={setLook} active={screen === 'garage'}
+              realistic={quality === 'photo' || (quality === 'auto' && !(navigator.maxTouchPoints > 0))} />
+          </ErrorBoundary>
+        </section>
+
+        {/* ---------- Profil ---------- */}
+        <section className="screen" hidden={screen !== 'me'} aria-label="Profil">
           <div className="me-head card">
             <span className="avatar" style={{ background: online.profile.color }} aria-hidden="true">{online.profile.name.slice(0, 1).toUpperCase()}</span>
             <div>
@@ -494,7 +525,7 @@ export default function App() {
               <div className="muted small">Niveau {levelFor(game.xp).index} · {levelFor(game.xp).name} · {ride.weightKg} kg · FTP {wo.ftp} W</div>
             </div>
             <div className="row me-actions">
-              <button className="btn small" onClick={startVitrine}>Mode vitrine</button>
+              <button className="btn small" onClick={() => go('garage')}>Garage</button>
               <button className="btn small ghost" onClick={() => setShowSettings(true)}>Réglages</button>
             </div>
           </div>
@@ -509,13 +540,21 @@ export default function App() {
         </section>
       </main>
 
+      {/* Équipement : panneau fixe à droite (grand écran), sur tous les écrans sauf Rouler qui a le sien */}
+      {screen !== 'ride' && (
+        <aside className="equip" aria-label="Équipement">
+          <h2 className="section-label">Équipement</h2>
+          {deviceCards}
+        </aside>
+      )}
+
       <Toast item={game.toasts[0]} onDone={game.dismissToast} />
       {vitrine && (
         <ErrorBoundary name="Vitrine">
           <Vitrine
             quality={quality}
             route={ride.route}
-            state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm, powerW: trainerStale ? undefined : m.powerW, ftpW: wo.ftp, color: online.profile.color, others: vitrineCompanions }}
+            state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm, powerW: trainerStale ? undefined : m.powerW, ftpW: wo.ftp, color: online.profile.color, look, others: vitrineCompanions }}
             hud={{
               powerW: trainerStale ? undefined : m.powerW,
               speedKmh: ride.live.speedMs * 3.6,

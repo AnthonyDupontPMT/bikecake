@@ -40,6 +40,8 @@ export interface WorldState {
   others?: OtherRider3D[];
   /** Couleur du maillot du cycliste local. */
   color?: string;
+  /** Apparence du cycliste local (Garage). */
+  look?: { frame: string; helmet: string; skin: string };
 }
 
 export interface World {
@@ -569,11 +571,16 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     disposers.push(() => composer?.dispose());
   }
 
+  let sizeKey = '';
   const resize = () => {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return;
-    if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
+    // On compare à la dernière taille appliquée (pas à canvas.width : three arrondit à l'entier inférieur,
+    // et une résolution fractionnaire donnait un redimensionnement à chaque image, qui figeait la page).
+    const key = `${w}x${h}@${renderer.getPixelRatio()}`;
+    if (key !== sizeKey) {
+      sizeKey = key;
       renderer.setSize(w, h, false);
       if (composer) {
         composer.setPixelRatio(renderer.getPixelRatio());
@@ -626,6 +633,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     const effort = Math.min(1, Math.max(0, (st.powerW ?? 150) / Math.max(100, st.ftpW ?? 220) - 0.4));
     rider.pose(crank, (st.speedMs * dt) / 0.335, effort);
     if (st.color) rider.setColor(st.color);
+    if (st.look) rider.setLook(st.look);
 
     // Caméra
     if (view === 'cinema') {
@@ -676,6 +684,12 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     }
     return h;
   };
+  // Shaders compilés d'avance, en arrière-plan quand le navigateur le permet : sinon tout se compile
+  // à la première image affichée, d'un bloc (saccade, voire page figée sans carte graphique).
+  onProgress?.('Préparation de l’affichage…');
+  camera.aspect = 16 / 9;
+  camera.updateProjectionMatrix();
+  await Promise.race([renderer.compileAsync(scene, camera).catch(() => undefined), new Promise((r) => setTimeout(r, 20_000))]);
   raf = requestAnimationFrame(frame);
   onProgress?.('');
 

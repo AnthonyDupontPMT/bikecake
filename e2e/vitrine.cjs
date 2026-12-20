@@ -36,11 +36,11 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [vitri
   await p.waitForTimeout(500);
   check(!(await v.isVisible()) && /Démo/.test(await p.locator('.pill').innerText()) && await p.locator('.world').isVisible(), 'Quitter : retour à l’app, en mode démo, 3D sur Rouler');
 
-  // 2. Depuis l'écran Moi
-  await nav(p, 'Moi');
+  // 2. Depuis l'accueil
+  await nav(p, 'Accueil');
   await p.getByRole('button', { name: 'Mode vitrine' }).click();
   await p.waitForTimeout(800);
-  check(await v.isVisible(), 'Moi → « Mode vitrine »');
+  check(await v.isVisible(), 'Accueil → « Mode vitrine »');
   await v.getByRole('button', { name: 'Quitter' }).click();
   check(errors.length === 0, `aucune erreur JavaScript ${errors.join(' ')}`);
   await ctx.close();

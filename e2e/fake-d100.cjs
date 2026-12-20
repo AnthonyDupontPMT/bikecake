@@ -53,6 +53,7 @@ const fake = () => {
   await p.goto(url);
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
   await p.waitForTimeout(1500);
+  await nav(p, 'Rouler');
   await p.getByRole('tab', { name: 'Pente' }).click();
   for (let i = 0; i < 12; i++) await p.keyboard.press('ArrowUp');
   await p.waitForTimeout(1500);

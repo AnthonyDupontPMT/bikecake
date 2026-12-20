@@ -25,9 +25,13 @@ fabricant (un trainer n'accepte souvent qu'une seule connexion), puis « Tous le
 Panneau **Diagnostic** → « Copier le rapport » donne tout ce qu'il faut pour comprendre un souci.
 
 ### Ce qu'on peut faire
-L'app a cinq écrans : **Rouler**, **Routes**, **Séances**, **Courses**, **Moi** (barre du bas sur téléphone et
-iPad en portrait, rail à gauche sur iPad en paysage et ordinateur). Elle s'ouvre sur Rouler, en mode Parcours,
-avec la route en 3D ; elle va d'elle-même au bon écran (séance lancée → Rouler, sortie finie → Moi…).
+Thème clair, structure de jeu. Le menu fixe (à gauche sur iPad en paysage et ordinateur, en bas sinon) a quatre
+entrées : **Accueil**, **Rouler**, **Garage**, **Profil**. L'accueil présente ton niveau et les quatre modes :
+**Balade** (choisir une route), **Entraînement** (séances), **Course** (contre les pâtissiers ou en groupe),
+**En ligne** (route ouverte ou sortie de groupe avec salon et départ ensemble). Le **Garage** personnalise ton
+cycliste (nom, maillot, cadre, casque, teint) avec un aperçu 3D. Sur grand écran, le panneau **Équipement**
+(trainer, cardio, Click) reste fixe à droite. L'app va d'elle-même au bon écran (séance lancée → Rouler,
+sortie finie → Profil…).
 
 | Où | Quoi |
 |---|---|

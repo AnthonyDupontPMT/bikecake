@@ -17,7 +17,7 @@ async function rider(b, name, color, url = URL0) {
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
   await waitConnected(p);
   await p.getByRole('tab', { name: 'Parcours' }).click();
-  await nav(p, 'Courses');
+  await nav(p, 'En ligne');
   await p.locator('#pseudo').fill(name);
   await p.locator('#pseudo').blur();
   await p.getByRole('radio', { name: `Maillot ${color}` }).click();
@@ -74,7 +74,7 @@ async function rider(b, name, color, url = URL0) {
   const C = await rider(b, 'Max', '#6cb8ff');
   await nav(C, 'Routes');
   await C.locator('.routes li', { hasText: 'Montée du Macaron' }).getByRole('button', { name: 'Choisir' }).click();
-  await nav(C, 'Courses');
+  await nav(C, 'En ligne');
   await C.locator('input[aria-label="Code de groupe"]').fill(code);
   await C.getByRole('button', { name: 'Rejoindre' }).click();
   await C.waitForTimeout(2000);

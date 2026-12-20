@@ -19,7 +19,7 @@ async function rider(b, name, color, url = URL0) {
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
   await waitConnected(p);
   await p.getByRole('tab', { name: 'Parcours' }).click();
-  await nav(p, 'Courses');
+  await nav(p, 'En ligne');
   await p.locator('#pseudo').fill(name);
   await p.locator('#pseudo').blur();
   await p.getByRole('radio', { name: `Maillot ${color}` }).click();
@@ -40,6 +40,7 @@ async function rideTo(p, from, to, step = 100, pause = 250) {
 
   // ---------- Solo contre les pâtissiers ----------
   const A = await rider(b, 'Anthony', '#ff5d8f');
+  await nav(A, 'Course');
   const card = A.locator('.race');
   check(/Votre catégorie : /.test(await card.innerText()), 'catégorie W/kg affichée');
   await A.getByLabel('Niveau des pâtissiers').selectOption('C');
@@ -74,13 +75,14 @@ async function rideTo(p, from, to, step = 100, pause = 250) {
   // ---------- Course de groupe en ligne ----------
   await A.getByRole('button', { name: 'Rechercher le trainer' }).click();
   await waitConnected(A);
-  await nav(A, 'Courses');
+  await nav(A, 'En ligne');
   await A.getByRole('button', { name: 'Créer une sortie de groupe' }).click();
   await A.waitForTimeout(1500);
   const code = (await A.locator('.online b.num').first().innerText()).trim();
   const B = await rider(b, 'Léa', '#4fd1a5', `${URL0}?groupe=${code}`);
   await B.getByRole('button', { name: 'Rejoindre' }).click();
   await B.waitForTimeout(2000);
+  await nav(A, 'Course');
   await A.getByLabel('Départ dans').selectOption('30');
   await A.locator('.race').getByRole('button', { name: 'Lancer' }).click();
   await B.waitForTimeout(1500);

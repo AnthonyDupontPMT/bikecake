@@ -18,7 +18,7 @@ async function rider(b, name, url = URL0) {
   await p.goto(url);
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
   await waitConnected(p);
-  await nav(p, 'Courses');
+  await nav(p, 'En ligne');
   await p.locator('#pseudo').fill(name);
   await p.locator('#pseudo').blur();
   return p;
@@ -39,7 +39,7 @@ const km = async (p) => parseFloat((await p.locator('.hud-row').first().innerTex
   await nav(B, 'Rouler');
   await B.getByRole('tab', { name: 'ERG' }).click();
   await B.waitForTimeout(3000);
-  await nav(B, 'Courses');
+  await nav(B, 'En ligne');
 
   await A.getByRole('button', { name: 'Partir ensemble dans 15 s' }).click();
   await A.waitForTimeout(1500);

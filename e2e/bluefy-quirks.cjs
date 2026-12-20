@@ -1,5 +1,6 @@
 // Imite les défauts connus de Bluefy (iPad) et déroule le parcours complet avec un faux D100.
 // Lancer `npm run dev` puis `node e2e/bluefy-quirks.cjs [dossier-captures]`.
+const { nav } = require('./nav.cjs');
 const { chromium } = require('playwright');
 
 const fake = (mode) => {
@@ -89,6 +90,7 @@ async function run(mode, dir) {
   // la connexion prend ~2 s ; la 3D (rendu logiciel, sans carte graphique) peut la ralentir un peu
   await p.locator('.device').first().getByText('Connecté', { exact: true }).waitFor({ timeout: 10_000 }).catch(() => {});
   await p.waitForTimeout(1000);
+  await nav(p, 'Rouler');
   const card = await p.locator('.device').first().innerText();
   check(card.includes('Connecté') && card.includes('VANRYSEL-HT-be05') && card.includes('DECATHLON'), 'trainer connecté, infos lues');
   check(await p.evaluate(() => window.__violations.length === 0), 'aucune option refusée par Bluefy (UUID numérique, namePrefix)');

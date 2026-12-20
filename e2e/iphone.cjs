@@ -1,5 +1,6 @@
 // iPhone : la 3D est trouvable et visible ; version et état de la 3D lisibles ; message clair sans WebGL 2.
 // Lancer `npm run dev` puis `node e2e/iphone.cjs [dossier]`.
+const { nav } = require('./nav.cjs');
 const { chromium, devices } = require('playwright');
 
 const URL0 = process.env.URL ?? 'http://localhost:5173/';
@@ -38,6 +39,7 @@ const settingsText = async (p) => {
 
   // iPhone avec WebGL 2 (l'app s'ouvre en Parcours ; on passe en Libre pour voir la carte « Vue 3D »)
   const p = await phone(b);
+  await nav(p, 'Rouler');
   await p.getByRole('tab', { name: 'Libre' }).click();
   await p.waitForTimeout(300);
   const hint = p.locator('.world-hint');

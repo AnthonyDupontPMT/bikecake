@@ -77,13 +77,14 @@ export interface Human3D {
   pose(t: HumanTargets): void;
   setColor(c: string): void;
   setHeadVisible(v: boolean): void;
+  setLook(l: { helmet: string; skin: string }): void;
   dispose(): void;
 }
 
 const X = new THREE.Vector3(1, 0, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 
-export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boolean }): Human3D {
+export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boolean; helmet?: string; skin?: string }): Human3D {
   const model = cloneSkinned(t.scene) as THREE.Group;
   // Le modèle regarde vers +z, sa gauche vers +x : on le tourne pour qu'il regarde vers +x (avant du vélo)
   const root = new THREE.Group();
@@ -94,7 +95,7 @@ export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boo
 
   const mats: THREE.Material[] = [];
   const tex = sharedTextures();
-  const skin = new THREE.MeshPhysicalMaterial({ color: '#b97c5a', roughness: 0.5, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color('#ff9f80'), normalMap: tex.pores, normalScale: new THREE.Vector2(0.35, 0.35) });
+  const skin = new THREE.MeshPhysicalMaterial({ color: opts.skin ?? '#b97c5a', roughness: 0.5, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color('#ff9f80'), normalMap: tex.pores, normalScale: new THREE.Vector2(0.35, 0.35) });
   const jersey = new THREE.MeshPhysicalMaterial({ color: opts.jersey, roughness: 0.7, sheen: 0.25, sheenRoughness: 0.8, sheenColor: new THREE.Color('#ffffff'), normalMap: tex.knit, normalScale: new THREE.Vector2(0.45, 0.45) });
   const shorts = new THREE.MeshPhysicalMaterial({ color: '#121317', roughness: 0.38, sheen: 0.6, sheenRoughness: 0.35, sheenColor: new THREE.Color('#7a8090'), normalMap: tex.knit, normalScale: new THREE.Vector2(0.2, 0.2) });
   const sock = new THREE.MeshStandardMaterial({ color: '#efefea', roughness: 0.9, normalMap: tex.knit, normalScale: new THREE.Vector2(0.6, 0.6) });
@@ -154,7 +155,7 @@ export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boo
   const hb = t.headBox;
   const hc = hb.getCenter(new THREE.Vector3()).sub(restHead('head'));
   const hs = hb.getSize(new THREE.Vector3());
-  const helmetM = new THREE.MeshPhysicalMaterial({ color: '#f4f1ea', roughness: 0.25, clearcoat: 0.8 });
+  const helmetM = new THREE.MeshPhysicalMaterial({ color: opts.helmet ?? '#f4f1ea', roughness: 0.25, clearcoat: 0.8 });
   const darkM = new THREE.MeshStandardMaterial({ color: '#1d2027', roughness: 0.5 });
   const lensM = new THREE.MeshPhysicalMaterial({ color: '#10161c', roughness: 0.05, metalness: 0.6, clearcoat: 1 });
   const shoeM = new THREE.MeshStandardMaterial({ color: '#f2f2ef', roughness: 0.35 });
@@ -295,6 +296,10 @@ export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boo
     },
     setHeadVisible(v: boolean) {
       B.head.scale.setScalar(v ? 1 : 0.001);
+    },
+    setLook(l) {
+      skin.color.set(l.skin);
+      helmetM.color.set(l.helmet);
     },
     dispose() {
       mats.forEach((m) => m.dispose());

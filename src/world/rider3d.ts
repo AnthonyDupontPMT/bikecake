@@ -14,6 +14,7 @@ export interface RiderOptions {
   jersey: string;
   /** Couleur du cadre. */
   frame?: string;
+  helmet?: string;
   skin?: string;
   /** Qualité Photo : un vrai corps humain posé sur le vélo à la place du cycliste dessiné. */
   human?: HumanTemplate;
@@ -24,6 +25,8 @@ export interface Rider3D {
   /** angle : position des manivelles (rad) ; wheelTurn : rotation des roues depuis la dernière image (rad) ; effort 0–1. */
   pose(angle: number, wheelTurn: number, effort: number): void;
   setColor(jersey: string): void;
+  /** Apparence (Garage) : cadre, casque, teint. */
+  setLook(l: { frame: string; helmet: string; skin: string }): void;
   /** Masque la tête (vue à la première personne). */
   setHeadVisible(v: boolean): void;
   /** Position de la tête dans le repère du cycliste. */
@@ -123,7 +126,7 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
   const shortsM = mat('#1b1d24', 0.75);
   const skinM = mat(opts.skin ?? '#c98d68', 0.65);
   const whiteM = mat('#f4f1ea', 0.6);
-  const helmetM = mat('#fff4e2', 0.35, 0.1);
+  const helmetM = mat(opts.helmet ?? '#fff4e2', 0.35, 0.1);
   const lensM = mat('#20303f', 0.1, 0.6);
 
   const add = (g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D = group) => {
@@ -377,7 +380,7 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
 
   const eye = new THREE.Vector3(headC.x + 0.08, headC.y + 0.02, 0);
   // Photo : vrai corps ; le cycliste dessiné reste construit mais caché (même cinématique de vélo)
-  const human = opts.human ? makeHuman(opts.human, { jersey: opts.jersey, shadows: hi }) : null;
+  const human = opts.human ? makeHuman(opts.human, { jersey: opts.jersey, shadows: hi, helmet: opts.helmet, skin: opts.skin }) : null;
   const ht: HumanTargets | null = human
     ? { saddle: new THREE.Vector3(SADDLE.x + 0.01, SADDLE.y + 0.075, 0), ankles: [new THREE.Vector3(), new THREE.Vector3()], toes: [new THREE.Vector3(), new THREE.Vector3()], hoods: [new THREE.Vector3(HOOD.x - 0.01, HOOD.y + 0.03, HOOD.z), new THREE.Vector3(HOOD.x - 0.01, HOOD.y + 0.03, -HOOD.z)], rock: 0 }
     : null;
@@ -448,6 +451,7 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
   pose(0, 0, 0);
 
   let current = opts.jersey;
+  let lookKey = { frame: '', helmet: '', skin: '' };
   return {
     group,
     pose,
@@ -457,6 +461,14 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
       current = c;
       jerseyM.color.set(c);
       human?.setColor(c);
+    },
+    setLook(l) {
+      if (l.frame === lookKey.frame && l.helmet === lookKey.helmet && l.skin === lookKey.skin) return;
+      lookKey = { ...l };
+      (frameM as THREE.MeshStandardMaterial).color.set(l.frame);
+      (helmetM as THREE.MeshStandardMaterial).color.set(l.helmet);
+      (skinM as THREE.MeshStandardMaterial).color.set(l.skin);
+      human?.setLook(l);
     },
     setHeadVisible(v: boolean) {
       head.visible = v;

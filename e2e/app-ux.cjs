@@ -29,18 +29,29 @@ const FORMATS = [
     const boxes = await Promise.all((await items.all()).map((i) => i.boundingBox()));
     const navBox = await p.locator('.navbar').boundingBox();
     const placed = where === 'bas' ? navBox.y + navBox.height >= vp.height - 1 && navBox.width >= vp.width - 1 : navBox.x === 0 && navBox.height >= vp.height - 1;
-    check(boxes.length === 5 && placed, `${name} : navigation en ${where === 'bas' ? 'barre du bas' : 'rail à gauche'}, 5 écrans`);
+    check(boxes.length === 4 && placed, `${name} : menu fixe en ${where === 'bas' ? 'barre du bas' : 'rail à gauche'}, 4 entrées`);
+    check(await p.locator('.screen[aria-label="Accueil"]').isVisible() && (await p.locator('.mode-grid .mode-tile').count()) === 4, `${name} : l’app s’ouvre sur l’accueil et ses 4 modes de jeu`);
     check(boxes.every((bx) => bx.height >= 44 && bx.width >= 44), `${name} : cibles tactiles ≥ 44 px (${Math.round(Math.min(...boxes.map((x) => x.height)))} px)`);
 
     // Pas de débordement horizontal, sur chaque écran
     let overflow = [];
-    for (const sc of ['Rouler', 'Routes', 'Séances', 'Courses', 'Moi']) {
+    for (const sc of ['Accueil', 'Rouler', 'Balade', 'Entraînement', 'Course', 'En ligne', 'Garage', 'Profil']) {
       await nav(p, sc);
       const w = await p.evaluate(() => document.documentElement.scrollWidth);
       if (w > vp.width + 1) overflow.push(`${sc} ${w}px`);
       check(await p.locator(`.screen[aria-label="${sc}"]`).isVisible(), `${name} : écran « ${sc} » affiché`);
     }
     check(overflow.length === 0, `${name} : aucun débordement horizontal ${overflow.join(', ')}`);
+    if (name === 'ordinateur') {
+      // Panneaux fixes : l'Équipement reste en place quand on fait défiler l'accueil
+      await nav(p, 'Accueil');
+      const e1 = await p.locator('.equip').boundingBox();
+      await p.evaluate(() => window.scrollTo(0, 400));
+      await p.waitForTimeout(200);
+      const e2 = await p.locator('.equip').boundingBox();
+      check(e1 && e2 && e1.x > vp.width / 2 && Math.abs(e1.y - e2.y) < 2, `${name} : le panneau Équipement reste fixe à droite`);
+      await p.evaluate(() => window.scrollTo(0, 0));
+    }
 
     // Rouler : la 3D d'abord, la navigation reste visible en défilant
     await nav(p, 'Rouler');
@@ -62,7 +73,7 @@ const FORMATS = [
     await p.waitForTimeout(13_000); // une sortie est enregistrée à partir de 10 s
     await p.locator('.ride').getByRole('button', { name: 'Terminer' }).click();
     await p.waitForTimeout(800);
-    check((await p.locator('.nav-item.active').innerText()).includes('Moi') && await p.locator('.rides .summary').isVisible(), `${name} : fin de sortie → écran Moi avec le bilan`);
+    check((await p.locator('.nav-item.active').innerText()).includes('Profil') && await p.locator('.rides .summary').isVisible(), `${name} : fin de sortie → écran Profil avec le bilan`);
     check(errors.length === 0, `${name} : aucune erreur JavaScript ${errors.join(' ')}`);
     await ctx.close();
   }
