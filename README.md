@@ -36,7 +36,7 @@ sortie finie → Profil…).
 | Où | Quoi |
 |---|---|
 | **Consigne** | Libre, ERG (watts), Pente, Résistance, ou **Parcours**. Vitesses virtuelles − / + (24, neutre = 12). |
-| **Parcours** | Trois routes d'origine (Boucle des Collines, Col du Belvédère, Le Grand Plat) ou **ta route en GPX**, avec son **vrai relief** alentour (montagnes, vallées). La 3D suit la pente, le trainer aussi. Segments chronométrés et records. Bouton **Immersion** : plein écran. |
+| **Parcours** | Trois routes d'origine (Boucle des Collines, Col du Belvédère, Le Grand Plat) ou **ta route en GPX**, avec son **vrai relief** alentour (montagnes, vallées). Le relief des routes BikeCake est accentué à l'affichage (×2,2) pour que les côtes se voient ; la pente ressentie reste exacte. Des **arches virtuelles**, visibles par toi seul, marquent le prochain bloc d'une séance, chaque km et l'arrivée d'une course, le début et la fin d'un segment. La 3D suit la pente, le trainer aussi. Segments chronométrés et records. Bouton **Immersion** : plein écran. |
 | **Sortie** | Démarrer, pause, terminer. Bilan, fichier **FIT**, envoi à **Strava**. |
 | **Entraînements** | Génoise, Mille-feuille, Éclairs, Pain perdu, **La pesée** (test FTP), import **.zwo**, éditeur. |
 | **Courses** | Contre **les pâtissiers** (cyclistes virtuels), course de **groupe**, course **programmée** toutes les 30 min. Catégories A–D par W/kg. |

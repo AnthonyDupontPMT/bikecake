@@ -28,6 +28,14 @@ export interface OtherRider3D {
   at: number;
 }
 
+export interface Marker3D {
+  id: string;
+  /** Distance sur la route (m). */
+  d: number;
+  label: string;
+  color?: string;
+}
+
 export interface WorldState {
   /** Distance parcourue (m), position sur la boucle. */
   distanceM: number;
@@ -40,6 +48,8 @@ export interface WorldState {
   others?: OtherRider3D[];
   /** Couleur du maillot du cycliste local. */
   color?: string;
+  /** Repères visibles par soi seul : arches virtuelles (bloc suivant, km de course, arrivée, segment). */
+  markers?: Marker3D[];
   /** Apparence du cycliste local (Garage). */
   look?: { frame: string; helmet: string; skin: string };
 }
@@ -491,6 +501,78 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
       }
   };
 
+  // Arches virtuelles (repères personnels) : créées à la demande, réutilisées, visibles jusqu'à 900 m devant
+  const markers = new Map<string, { group: THREE.Group; tex: THREE.CanvasTexture; label: string; color: string }>();
+  const archPost = new THREE.CylinderGeometry(0.18, 0.18, 7, 10);
+  const archBeam = new THREE.BoxGeometry(0.3, 0.3, 9.4);
+  const archPanel = new THREE.PlaneGeometry(8.6, 1.5);
+  const drawLabel = (tex: THREE.CanvasTexture, label: string, color: string) => {
+    const c = tex.image as HTMLCanvasElement;
+    const g = c.getContext('2d')!;
+    g.clearRect(0, 0, c.width, c.height);
+    g.fillStyle = color;
+    g.globalAlpha = 0.88;
+    g.fillRect(0, 0, c.width, c.height);
+    g.globalAlpha = 1;
+    g.fillStyle = '#ffffff';
+    g.font = 'bold 64px system-ui, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(label.slice(0, 28), c.width / 2, c.height / 2 + 3, c.width - 40);
+    tex.needsUpdate = true;
+  };
+  const syncMarkers = (list: Marker3D[]) => {
+    const seen = new Set<string>();
+    for (const mk of list) {
+      seen.add(mk.id);
+      const color = mk.color ?? '#ff4f80';
+      let e = markers.get(mk.id);
+      if (!e) {
+        const c = document.createElement('canvas');
+        c.width = 1024;
+        c.height = 180;
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const group = new THREE.Group();
+        const postMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 });
+        for (const s of [-1, 1]) {
+          const post = new THREE.Mesh(archPost, postMat);
+          post.position.set(0, 3.5, s * 4.6);
+          group.add(post);
+        }
+        const beam = new THREE.Mesh(archBeam, postMat);
+        beam.position.y = 7;
+        group.add(beam);
+        const panel = new THREE.Mesh(archPanel, new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+        panel.position.y = 6.1;
+        panel.rotation.y = -Math.PI / 2;
+        group.add(panel);
+        scene.add(group);
+        e = { group, tex, label: '', color: '' };
+        markers.set(mk.id, e);
+      }
+      if (e.label !== mk.label || e.color !== color) {
+        e.label = mk.label;
+        e.color = color;
+        drawLabel(e.tex, mk.label, color);
+        (e.group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material.color.set(color);
+      }
+      const ahead = mk.d - shownD;
+      e.group.visible = ahead > -15 && ahead < 900;
+      if (e.group.visible) {
+        const p = track.at(mk.d);
+        e.group.position.set(p.x, p.y + 0.45, p.z);
+        e.group.rotation.y = -p.heading;
+      }
+    }
+    for (const [id, e] of markers)
+      if (!seen.has(id)) {
+        scene.remove(e.group);
+        e.tex.dispose();
+        markers.delete(id);
+      }
+  };
+
   // Boucle de rendu
   let active = true;
   let raf = 0;
@@ -630,6 +712,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     }
     rider.setHeadVisible(shotView !== 'pov');
     syncOthers(st.others ?? [], Date.now(), dt);
+    syncMarkers(st.markers ?? []);
     // L'ombre suit le cycliste : une petite zone nette autour de lui
     if (!low) {
       sun.target.position.copy(rider.group.position);
@@ -640,7 +723,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     renderer.info.reset(); // une image = toutes les passes (rendu, occlusion, sortie)
     if (composer) composer.render();
     else renderer.render(scene, camera);
-    if (import.meta.env.DEV) (window as unknown as { __bikecake3d?: object }).__bikecake3d = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, view: shotView, ao: !!ao?.enabled, post: !!composer, relief: realRelief ? 'réel' : 'inventé' };
+    if (import.meta.env.DEV) (window as unknown as { __bikecake3d?: object }).__bikecake3d = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, view: shotView, ao: !!ao?.enabled, post: !!composer, relief: realRelief ? 'réel' : 'inventé', arches: [...markers.values()].filter((e) => e.group.visible).map((e) => e.label) };
   };
   // Hauteur du sol sous la caméra (pour qu'elle ne passe jamais sous le relief), mise en cache.
   const hCache = new Map<string, number>();

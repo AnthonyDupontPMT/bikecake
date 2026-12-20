@@ -28,11 +28,13 @@ describe('Tracé 3D de la boucle', () => {
     }
   });
 
-  it('les montées en 3D sont celles envoyées au trainer', () => {
+  it('les montées en 3D suivent le profil envoyé au trainer, accentuées à l’affichage (×2,2)', () => {
+    const base = Math.min(...FRAISIER_LOOP.points.map((p) => p[1]));
+    expect(track.vScale).toBe(2.2);
     for (const d of [100, 1800, 2800, 3200, 4500, 8400]) {
-      expect(track.at(d).y).toBeCloseTo(elevationAt(FRAISIER_LOOP, d), 6);
+      expect(track.at(d).y).toBeCloseTo(base + (elevationAt(FRAISIER_LOOP, d) - base) * 2.2, 6);
       const pente3d = ((track.at(d + 5).y - track.at(d).y) / 5) * 100;
-      expect(pente3d).toBeCloseTo(gradeAt(FRAISIER_LOOP, d), 1);
+      expect(pente3d / 2.2).toBeCloseTo(gradeAt(FRAISIER_LOOP, d), 1);
     }
   });
 

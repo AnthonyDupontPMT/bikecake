@@ -31,6 +31,13 @@ export class Track {
 
   /** Boucle fermée (sinon aller simple). */
   readonly closed: boolean;
+  /**
+   * Exagération verticale de l'affichage : sur nos routes, 80 m de dénivelé sur 10 km ne se voient presque pas
+   * à l'échelle réelle (comme dans les jeux de vélo, on accentue). Les pentes ressenties et affichées, elles,
+   * restent celles de la route. Routes GPX : échelle réelle (le relief réel les entoure).
+   */
+  readonly vScale: number;
+  private readonly baseY: number;
   /** Facteur appliqué au tracé d'origine (≈ 1 pour une route GPX). */
   shapeScale = 1;
   /** Relief réel (routes GPX) : altitude du sol, et décalage pour l'aligner sur l'altitude de la route. */
@@ -41,6 +48,8 @@ export class Track {
 
   constructor(readonly route: Route, n = 4000) {
     this.length = routeLength(route);
+    this.vScale = route.source === 'gpx' ? 1 : 2.2;
+    this.baseY = Math.min(...route.points.map((p) => p[1]));
     this.closed = route.loop !== false;
     // Une boucle « réelle » (GPX) garde son tracé ; une boucle générée est fermée par construction.
     this.n = n;
@@ -94,7 +103,7 @@ export class Track {
     const x = this.xs[i] + (this.xs[k] - this.xs[i]) * u;
     const z = this.zs[i] + (this.zs[k] - this.zs[i]) * u;
     const h = k === i ? Math.atan2(this.zs[i] - this.zs[back], this.xs[i] - this.xs[back]) : Math.atan2(this.zs[k] - this.zs[i], this.xs[k] - this.xs[i]);
-    return { x, z, y: elevationAt(this.route, d), heading: h };
+    return { x, z, y: this.baseY + (elevationAt(this.route, d) - this.baseY) * this.vScale, heading: h };
   }
 
   /** Points régulièrement espacés (pour construire la route en 3D). */

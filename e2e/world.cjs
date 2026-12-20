@@ -41,6 +41,8 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [3D] $
   const sent = await lastSim();
   check(Math.abs(g - 5.25) < 0.2, `3D : pente affichée dans la montée ${g} %`);
   check(sent === Math.round(g * 2) / 2, `critère du plan : la pente 3D (${g} %) est celle envoyée au trainer (${sent} %)`);
+  const arches = await p.evaluate(() => window.__bikecake3d?.arches ?? []);
+  check(arches.includes('Fin du segment'), `arche virtuelle du segment devant soi (${arches.join(', ')})`);
   const prof = await p.locator('.route-card').innerText();
   check(/2\.8\d km/.test(prof), 'le profil 2D suit la même position');
   const climb = await p.locator('.world-canvas').screenshot();

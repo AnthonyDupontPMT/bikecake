@@ -19,7 +19,7 @@ import { RoutePicker } from './components/RoutePicker';
 import { SegmentTracker, type SegmentResult } from './ride/segments';
 import type { Route } from './ride/route';
 import { useWorkout } from './hooks/useWorkout';
-import { totalDuration } from './workout/model';
+import { targetWatts, totalDuration } from './workout/model';
 import { WorkoutCard } from './components/WorkoutCard';
 import { routeLength } from './ride/route';
 import { summarize } from './ride/recorder';
@@ -198,6 +198,36 @@ export default function App() {
     if (online.status.status === 'online' && online.riders.length > 0) game.unlock('peloton');
   }, [online.status.status, online.riders.length, game.unlock]);
   const seg = useSegments(routes.selected, ride.live.distanceM, ride.state === 'recording', () => game.unlock('pb'));
+  // Arches virtuelles (visibles par soi seul) : repères de la séance, de la course et des segments
+  const markers = (() => {
+    const out: { id: string; d: number; label: string; color?: string }[] = [];
+    const d0 = ride.live.distanceM;
+    const L = routeLength(ride.route);
+    const p = wo.player;
+    if (p && p.state !== 'done') {
+      const v = Math.max(ride.live.speedMs, 4);
+      const left = p.stepRemainingS;
+      const next = p.nextStep;
+      const w = next ? targetWatts(p.workout, p.steps, next.startS + 0.5, p.ftp, p.intensity) : null;
+      out.push({ id: 'wo-next', d: d0 + v * left, label: next ? `Dans ${Math.ceil(left)} s · ${w !== null ? `${w} W` : 'roue libre'}` : `Fin de séance dans ${Math.ceil(left)} s`, color: next ? '#f06d22' : '#16a37a' });
+    }
+    const rs = race.session;
+    if (rs && rs.state !== 'finished') {
+      const done = Math.max(0, d0);
+      for (let k = Math.floor(done / 1000) + 1; k <= Math.floor(done / 1000) + 2; k++)
+        if (k * 1000 < rs.distanceM) out.push({ id: `race-km-${k}`, d: k * 1000, label: `Km ${k} · reste ${((rs.distanceM - k * 1000) / 1000).toFixed(1)} km`, color: '#6a3fd6' });
+      out.push({ id: 'race-finish', d: rs.distanceM, label: 'Arrivée', color: '#e0336a' });
+    }
+    for (const sg of ride.route.segments ?? []) {
+      // le prochain passage du segment (boucles : tour en cours ou suivant)
+      const lap = Math.floor(d0 / L) * L;
+      for (const base of [lap, lap + L]) {
+        if (base + sg.startM > d0 - 10 && base + sg.startM < d0 + 900) out.push({ id: `seg-start-${sg.id}-${base}`, d: base + sg.startM, label: `Segment · ${sg.name}`, color: '#2f7fe0' });
+        if (base + sg.endM > d0 - 10 && base + sg.endM < d0 + 900) out.push({ id: `seg-end-${sg.id}-${base}`, d: base + sg.endM, label: 'Fin du segment', color: '#2f7fe0' });
+      }
+    }
+    return out;
+  })();
   const rideDistance = ride.current ? summarize(ride.current).distanceM : 0;
   useEffect(() => {
     if (ride.state !== 'idle' && routes.selected.source === 'gpx' && road.mode === 'route' && rideDistance >= 1000) game.unlock('terroir');
@@ -372,7 +402,7 @@ export default function App() {
                       route={ride.route}
                       state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm,
                         powerW: trainerStale ? undefined : m.powerW, ftpW: wo.ftp,
-                        color: online.profile.color, look,
+                        color: online.profile.color, look, markers,
                         others: [
                           ...online.riders.map((r) => ({ id: r.id, name: r.name, color: r.color, d: r.d, v: r.v, at: r.at })),
                           ...raceBots.filter((b) => b.finishedAt === undefined).map((b) => ({ id: b.id, name: b.name, color: b.color, d: b.d, v: b.v, at: Date.now() })),
