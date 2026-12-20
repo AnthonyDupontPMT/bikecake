@@ -65,7 +65,7 @@ const fake = () => {
   await p.waitForTimeout(2500);
   const writes = await p.evaluate(() => window.__writes);
   await nav(p, 'Moi');
-  await p.locator('summary').click();
+  await p.locator('.diag summary').click();
   if (dir) await p.screenshot({ path: dir + '/2-ftms-ipad.png', fullPage: true });
   console.log('writes after grade:', JSON.stringify(afterGrade));
   console.log('all writes:', JSON.stringify(writes));

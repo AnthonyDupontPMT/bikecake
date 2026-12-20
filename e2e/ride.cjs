@@ -40,7 +40,7 @@ async function decodeFit(bytes) {
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
   await waitConnected(p);
   check((await p.locator('.device').first().innerText()).includes('Connecté'), 'trainer connecté');
-  check(/pas encore configuré/.test(await p.locator('.rides').innerText()), 'Strava non configuré : message clair et repli « Fichier FIT »');
+  check(!/README|serveur/.test(await p.locator('.rides').innerText()), 'Strava non configuré : aucun message technique tant qu’il n’y a pas de sortie');
 
   // Parcours
   await p.getByRole('tab', { name: 'Parcours' }).click();
@@ -74,7 +74,8 @@ async function decodeFit(bytes) {
   await p.waitForTimeout(500);
   const summary = await p.locator('.summary').innerText();
   check(/Bravo/.test(summary) && /kJ/.test(summary), 'bilan de fin de sortie affiché');
-  check((await p.locator('.quests .done').allInnerTexts()).some((t) => /Première fournée/.test(t)), 'quête « Première fournée » débloquée');
+  check(/Fichier FIT », puis strava\.com/.test(await p.locator('.rides').innerText()), 'Strava non configuré : repli « Fichier FIT » proposé avec la sortie');
+  check((await p.locator('.quests .done').allTextContents()).some((t) => /Première fournée/.test(t)), 'quête « Première fournée » débloquée');
 
   // Fichier FIT téléchargé et valide
   const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('.summary').getByRole('button', { name: 'Fichier FIT' }).click()]);
@@ -99,7 +100,7 @@ async function decodeFit(bytes) {
   check(await p.getByRole('link', { name: 'Voir sur Strava' }).first().isVisible(), 'envoi à Strava : lien vers l’activité');
   const body = uploads[0] ? uploads[0].toString('latin1') : '';
   check(/name="file"/.test(body) && body.includes('.FIT'), 'le fichier envoyé à Strava est un FIT');
-  check((await p.locator('.quests .done').allInnerTexts()).some((t) => /Vitrine/.test(t)), 'quête « Vitrine » débloquée');
+  check((await p.locator('.quests .done').allTextContents()).some((t) => /Vitrine/.test(t)), 'quête « Vitrine » débloquée');
 
   // Refus de l'autorisation sur Strava
   await p.goto(URL0 + '?state=bikecake&error=access_denied');

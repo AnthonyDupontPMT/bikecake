@@ -63,9 +63,9 @@ async function rideTo(p, from, to, step = 100, pause = 250) {
   check(rows === 8 && /Anthony/.test(res), `résultats : ${rows} classés`);
   check(await A.locator('.race table.results tbody tr.me td').first().innerText() === '1', 'vous êtes 1er (plus rapide que les pâtissiers)');
   check(/virtuel/.test(res) && /\+\d+:\d\d\.\d/.test(res), 'écarts au vainqueur et cyclistes virtuels indiqués');
-  const q = (await A.locator('.quests .done').allInnerTexts()).join(' ');
+  const q = (await A.locator('.quests .done').allTextContents()).join(' ');
   check(/Dossard/.test(q) && /Sur le plateau/.test(q) && /Cerise sur le gâteau/.test(q), 'quêtes Dossard, Sur le plateau, Cerise sur le gâteau');
-  check(/Prête/.test(await A.locator('.ride').innerText()) && /Course des pâtissiers/.test(await A.locator('#ride-name').inputValue()), 'sortie de course enregistrée sous son nom (prête pour Strava)');
+  check(/Démarrer la sortie/.test(await A.locator('.ride').innerText()) && /Course des pâtissiers/.test(await A.locator('#ride-name').inputValue()), 'sortie de course enregistrée sous son nom (prête pour Strava)');
   await A.reload();
   await A.getByRole('tab', { name: 'Parcours' }).click().catch(() => {});
   await A.waitForTimeout(800);

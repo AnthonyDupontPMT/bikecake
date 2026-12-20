@@ -16,6 +16,16 @@ export function GamePanel({ xp, slices, unlocked, onReset }: Props) {
   const done = ACHIEVEMENTS.filter((a) => unlocked[a.id]).length;
   const whole = Math.floor(slices);
   const [armed, setArmed] = useState(false);
+  const next = ACHIEVEMENTS.filter((a) => !unlocked[a.id]).slice(0, 3);
+  const quest = (a: Achievement) => (
+    <li key={a.id} className={unlocked[a.id] ? 'done' : ''}>
+      <span className="check" aria-hidden="true">{unlocked[a.id] ? '✓' : ''}</span>
+      <span>
+        <strong>{a.title}</strong> <span className="muted">— {a.desc}</span>
+      </span>
+      <span className="xp">+{a.xp}</span>
+    </li>
+  );
   return (
     <section className="card game">
       <header>
@@ -38,17 +48,16 @@ export function GamePanel({ xp, slices, unlocked, onReset }: Props) {
         ))}
         <span className="muted small">{slices.toFixed(2)} part{slices >= 2 ? 's' : ''} brûlée{slices >= 2 ? 's' : ''}</span>
       </div>
-      <ul className="quests">
-        {ACHIEVEMENTS.map((a) => (
-          <li key={a.id} className={unlocked[a.id] ? 'done' : ''}>
-            <span className="check" aria-hidden="true">{unlocked[a.id] ? '✓' : ''}</span>
-            <span>
-              <strong>{a.title}</strong> <span className="muted">— {a.desc}</span>
-            </span>
-            <span className="xp">+{a.xp}</span>
-          </li>
-        ))}
-      </ul>
+      {next.length > 0 && (
+        <>
+          <h3 className="section-label">Prochaines quêtes</h3>
+          <ul className="quests next">{next.map(quest)}</ul>
+        </>
+      )}
+      <details className="all-quests">
+        <summary>Toutes les quêtes ({done}/{ACHIEVEMENTS.length})</summary>
+        <ul className="quests">{ACHIEVEMENTS.map(quest)}</ul>
+      </details>
       <button
         className="link"
         onClick={() => (armed ? (onReset(), setArmed(false)) : setArmed(true))}

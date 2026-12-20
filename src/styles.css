@@ -485,3 +485,153 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
   .vt-actions .btn.primary { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .vt-card { animation: none; } }
+
+/* ======================================================================
+   Design v2 — sobre, clair, une action principale par écran.
+   Palette neutre, une seule couleur de marque (fraise), touches pâtissières.
+   ====================================================================== */
+:root {
+  --bg: #0b0e12;
+  --bg2: #161b22;
+  --panel: #12171e;
+  --line: #ffffff12;
+  --text: #eef1f4;
+  --muted: #8d97a3;
+  --brand: #ff5d8f;
+  --brand-ink: #24060f;
+  --radius: 20px;
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: radial-gradient(1000px 420px at 50% -220px, #ff5d8f14, transparent 70%), var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+body { font-feature-settings: 'cv11', 'ss01'; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* Barre du haut : la marque, l'état du trainer, les réglages. Rien d'autre. */
+.shell .topbar { gap: 10px; }
+.topbar h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.02em; }
+.pill { background: transparent; border-color: var(--line); }
+.icon-btn { border-color: transparent; color: var(--muted); }
+.icon-btn:hover { color: var(--text); background: #ffffff0a; }
+
+/* Cartes : sans cadre lourd, plus d'air */
+.card { background: var(--panel); border: 1px solid #ffffff0a; border-radius: var(--radius); padding: 20px; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.card > header { margin-bottom: 14px; }
+.card > header h2, .section-label, details.card > summary h2 {
+  font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted);
+}
+.section-label { margin: 0 0 10px; }
+.screen-title { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.025em; margin: 4px 0 2px; }
+.muted { color: var(--muted); }
+
+/* Boutons : pilules, une couleur principale */
+.btn { border: 1px solid transparent; background: #ffffff0f; border-radius: 999px; padding: 10px 18px; font-weight: 500; transition: background 0.15s, transform 0.1s; }
+.btn:hover:not(:disabled) { background: #ffffff18; border-color: transparent; }
+.btn:active:not(:disabled) { transform: scale(0.98); }
+.btn.primary { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); font-weight: 650; }
+.btn.primary:hover:not(:disabled) { background: #ff7aa3; }
+.btn.ghost { background: transparent; border-color: #ffffff1f; }
+.btn.big { border-radius: 999px; min-height: 56px; font-size: 1.05rem; font-weight: 650; }
+.btn.stop { background: transparent; border-color: #ff6b6b55; color: #ffb3b3; }
+.btn.round { background: #ffffff10; }
+.link { color: var(--muted); text-decoration: none; }
+.link:hover { color: var(--text); text-decoration: underline; }
+input.text, .weight input, .ftp input { border-color: var(--line); border-radius: 12px; background: var(--bg2); }
+
+/* Onglets (mode) : discrets */
+.tabs { background: #ffffff08; border-radius: 999px; padding: 3px; }
+.tab { border-radius: 999px; }
+.tab.active { background: #ffffff14; box-shadow: none; color: var(--text); }
+
+/* Navigation : la marque pour l'écran actif */
+.navbar { background: color-mix(in srgb, var(--bg) 90%, transparent); border-color: #ffffff0d; }
+.nav-item.active { color: var(--text); background: #ff5d8f17; }
+
+/* Bandeau d'info navigateur : une ligne discrète */
+.banner { background: #ffffff08; border: 1px solid #ffffff10; border-radius: 14px; padding: 2px 14px; font-size: 0.84rem; color: var(--muted); }
+.banner strong { color: var(--text); font-weight: 600; }
+
+/* ---------- Rouler : la 3D en vedette ---------- */
+.world-card { border: none; border-radius: 24px; background: #000; padding: 0; }
+.world-card .world { border-radius: 24px; }
+@media (min-width: 1000px) { .world { height: min(66vh, 660px); } }
+
+/* Mesures : une bande typographique, pas des tuiles */
+.metrics { background: var(--panel); border: 1px solid #ffffff0a; border-radius: var(--radius); padding: 14px 4px; gap: 0; }
+.metrics .tile { background: none; border: none; border-radius: 0; padding: 2px 18px; }
+.metrics .tile + .tile { border-left: 1px solid var(--line); }
+.metrics .tile::before { display: none; }
+.metrics .tile .num { font-size: 2rem; font-weight: 650; letter-spacing: -0.02em; }
+.metrics .tile-big .num { font-size: 2rem; }
+.metrics .tile-label { font-size: 0.68rem; letter-spacing: 0.09em; }
+.metrics .tile-hint { font-size: 0.72rem; }
+
+.route-card { padding: 14px 18px; }
+details.chart-card > summary { list-style: none; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+details.chart-card > summary::-webkit-details-marker { display: none; }
+details.chart-card > summary::after { content: '›'; margin-left: auto; color: var(--muted); font-size: 1.2rem; transition: transform 0.2s; }
+details.chart-card[open] > summary { margin-bottom: 12px; }
+details.chart-card[open] > summary::after { transform: rotate(90deg); }
+details.chart-card .legend { font-size: 0.72rem; }
+
+/* Colonne de droite : action principale d'abord */
+.ride .ride-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.ride .ride-actions .btn.big { width: 100%; }
+.ride .ride-actions .link { justify-self: center; }
+.ride-need { margin: 10px 2px 0; text-align: center; }
+.gears { background: transparent; border: none; padding: 4px 0 0; }
+.gear-btn { border-radius: 50% !important; background: #ffffff10 !important; }
+
+/* Appareils : une liste compacte, pas trois cartes */
+.devices-panel { background: var(--panel); border: 1px solid #ffffff0a; border-radius: var(--radius); padding: 18px 20px 8px; }
+.ride-side .devices { grid-template-columns: 1fr !important; gap: 0; }
+.devices-panel .device { background: none; border: none; border-radius: 0; padding: 12px 0; backdrop-filter: none; }
+.devices-panel .device + .device { border-top: 1px solid var(--line); }
+.devices-panel .device > header { margin-bottom: 4px; }
+.devices-panel .device > header h2 { text-transform: none; letter-spacing: 0; font-size: 0.95rem; color: var(--text); font-weight: 600; }
+.devices-panel .device .muted.small { font-size: 0.8rem; }
+.devices-panel .device .row { gap: 8px; margin-top: 8px; }
+.devices-panel .device .btn { padding: 8px 14px; font-size: 0.85rem; min-height: 38px; }
+.devices-panel .device-name { margin-bottom: 4px; font-size: 0.85rem; }
+
+/* ---------- Moi ---------- */
+.me-head { padding: 22px; }
+.me-head h2 { font-size: 1.4rem; letter-spacing: -0.02em; }
+.quests.next li { padding: 10px 0; }
+.all-quests { margin-top: 12px; }
+.all-quests > summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; padding: 8px 0; }
+.card.diag { opacity: 0.85; }
+
+/* Téléphone : resserrer sans entasser */
+@media (max-width: 640px) {
+  .card, .devices-panel { padding: 16px; border-radius: 18px; }
+  .metrics { padding: 10px 0; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .metrics .tile { padding: 0 8px; }
+  .metrics .tile .num, .metrics .tile-big .num { font-size: 1.35rem; }
+  .metrics .tile-label { font-size: 0.58rem; }
+  .world-card, .world-card .world { border-radius: 18px; }
+  .screen-title { font-size: 1.5rem; }
+}
+@media (max-width: 380px) { .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; } .metrics .tile:nth-child(3) { border-left: none; } }
+
+/* Écrans étroits : la 3D d'abord ; avant connexion, les appareils juste dessous ; ensuite l'action, puis le reste */
+@media (max-width: 999px) {
+  .ride-layout .world-card, .ride-layout .world-hint { order: 1; }
+  .ride-layout .devices-panel { order: 2; }
+  .ride-layout .metrics { order: 3; }
+  .ride-layout .ride { order: 4; }
+  .ride-layout .workout.playing, .ride-layout .race.racing { order: 5; }
+  .ride-layout .control { order: 6; }
+  .ride-layout .route-card { order: 7; }
+  .ride-layout .chart-card { order: 8; }
+  .is-connected .ride-layout .devices-panel { order: 20; }
+}
+.world-card { padding: 0 !important; }
+
+/* Listes (routes, séances) : boutons neutres ; la couleur de marque reste pour l'action principale de l'écran */
+.route-list .btn.primary, .wo-list .btn.primary { background: #ffffff12; color: var(--text); border-color: transparent; }
+.route-list .btn.primary:hover:not(:disabled), .wo-list .btn.primary:hover:not(:disabled) { background: var(--brand); color: var(--brand-ink); }
+.route-list li, .wo-list li { border-radius: 16px; }
+
+/* Le nom d'une séance ou d'une course est un titre, pas une étiquette */
+.workout > header h2, .race > header h2 { text-transform: none; letter-spacing: -0.01em; font-size: 1.05rem; color: var(--text); font-weight: 650; }

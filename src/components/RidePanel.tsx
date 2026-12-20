@@ -8,8 +8,6 @@ interface Props {
   current: Ride | null;
   interrupted: Ride | null;
   connected: boolean;
-  weightKg: number;
-  onWeight: (kg: number) => void;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -30,18 +28,12 @@ export function fmtDuration(s: number): string {
 /** Démarrer, mettre en pause et terminer une sortie. */
 export function RidePanel(p: Props) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [weightText, setWeightText] = useState(String(p.weightKg));
-  const commitWeight = () => {
-    const w = Number(weightText);
-    if (w >= 30 && w <= 200) p.onWeight(w);
-    else setWeightText(String(p.weightKg));
-  };
   const sum = p.current ? summarize(p.current) : null;
   return (
     <section className="card ride">
       <header>
         <h2>Sortie</h2>
-        <span className={`rec rec-${p.state}`}>{p.state === 'recording' ? '● Enregistrement' : p.state === 'paused' ? 'En pause' : 'Prête'}</span>
+        {p.state !== 'idle' && <span className={`rec rec-${p.state}`}>{p.state === 'recording' ? '● Enregistrement' : 'En pause'}</span>}
       </header>
 
       {p.interrupted && p.state === 'idle' && (
@@ -83,17 +75,7 @@ export function RidePanel(p: Props) {
         )}
       </div>
 
-      {p.state === 'idle' && (
-        <label className="weight">
-          <span className="muted small">Votre poids (pour la vitesse virtuelle)</span>
-          <span className="row">
-            <input type="number" inputMode="numeric" min={30} max={200} value={weightText} id="weight"
-              onChange={(e) => setWeightText(e.target.value)} onBlur={commitWeight}
-              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
-            <span className="muted small">kg (+ 9 kg de vélo)</span>
-          </span>
-        </label>
-      )}
+      {p.state === 'idle' && !p.connected && <p className="muted small ride-need">Connecte ton home trainer (ou le mode démo) pour démarrer.</p>}
     </section>
   );
 }

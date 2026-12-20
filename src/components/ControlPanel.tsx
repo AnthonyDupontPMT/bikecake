@@ -167,7 +167,7 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
   return (
     <section className="card control">
       <header>
-        <h2>Consigne</h2>
+        <h2>Mode</h2>
         {result && (
           <span className={`chip ${result.ok ? 'chip-ok' : 'chip-err'}`} key={result.at}>
             {result.ok ? '✓' : '✕'} {result.message}
@@ -230,11 +230,6 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
         </div>
       )}
       {!enabled && <p className="muted small">Connectez le trainer pour envoyer une consigne.</p>}
-      {!override && (
-        <p className="muted small kbd-help">
-          Clavier : <kbd>+</kbd> <kbd>−</kbd> vitesses, <kbd>↑</kbd> <kbd>↓</kbd> consigne (<kbd>Maj</kbd> grand pas), <kbd>1</kbd>–<kbd>5</kbd> mode.
-        </p>
-      )}
     </section>
   );
 }

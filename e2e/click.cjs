@@ -74,7 +74,7 @@ async function run(version) {
   await p.evaluate(() => window.__clickPress('+'));
   await p.waitForTimeout(800);
   check(/155\s*W/.test(await p.locator('.setpoint').innerText()), `v${version} : en ERG, + sur le Click → 155 W`);
-  check((await p.locator('.quests .done').allInnerTexts()).join(' ').includes('Déclic'), `v${version} : quête « Déclic »`);
+  check((await p.locator('.quests .done').allTextContents()).join(' ').includes('Déclic'), `v${version} : quête « Déclic »`);
   check(errors.length === 0, `v${version} : aucune erreur JavaScript ${errors.join(' ')}`);
   await b.close();
 }

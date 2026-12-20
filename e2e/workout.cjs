@@ -75,8 +75,8 @@ const ZWO = `<workout_file><name>Mini-tarte</name><description>Test court</descr
   check(/« Mini-tarte » terminée/.test(woText), 'séance terminée jusqu’au bout');
   const rides = await p.locator('.rides').innerText();
   check(/Bravo/.test(rides) && /Mini-tarte/.test(await p.locator('#ride-name').inputValue()), 'sortie enregistrée sous le nom de la séance');
-  check(/Prête/.test(await p.locator('.ride').innerText()), 'enregistrement arrêté à la fin de la séance');
-  const quests = (await p.locator('.quests .done').allInnerTexts()).join(' ');
+  check(/Démarrer la sortie/.test(await p.locator('.ride').innerText()), 'enregistrement arrêté à la fin de la séance (on peut redémarrer)');
+  const quests = (await p.locator('.quests .done').allTextContents()).join(' ');
   check(/Recette suivie/.test(quests) && /Première fournée/.test(quests), 'quêtes « Recette suivie » et « Première fournée »');
   await p.locator('.summary').getByRole('button', { name: 'Envoyer à Strava' }).click();
   await p.waitForSelector('.summary >> text=Voir sur Strava', { timeout: 10_000 }).catch(() => {});
@@ -108,7 +108,7 @@ const ZWO = `<workout_file><name>Mini-tarte</name><description>Test court</descr
   check(est >= 70 && est <= 95, `test FTP : FTP estimée ${est} W (meilleure minute ≈ 100–120 W × 75 %)`);
   await p.getByRole('button', { name: 'Adopter cette FTP' }).click();
   check((await p.locator('#ftp').inputValue()) === String(est), 'FTP adoptée');
-  check(/La pesée/.test((await p.locator('.quests .done').allInnerTexts()).join(' ')), 'quête « La pesée »');
+  check(/La pesée/.test((await p.locator('.quests .done').allTextContents()).join(' ')), 'quête « La pesée »');
 
   check(errors.length === 0, `aucune erreur JavaScript ${errors.join(' ')}`);
   if (process.argv[2]) await p.screenshot({ path: `${process.argv[2]}/workout.png`, fullPage: true });

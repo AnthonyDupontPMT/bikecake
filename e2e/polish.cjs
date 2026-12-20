@@ -78,7 +78,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [finit
   await p.getByRole('button', { name: 'Reprendre la séance' }).click();
   await p.waitForTimeout(500);
   const playing = await p.locator('.workout').innerText();
-  check(/Pain perdu/.test(playing) && /0:1\d \/ 30:00/.test(playing), 'la séance reprend où elle en était (pas à zéro)');
+  check(/Pain perdu/.test(playing) && /0:1\d \/ 30:00/.test(playing), `la séance reprend où elle en était (pas à zéro) : ${(playing.match(/\d+:\d+ \/ 30:00/) || ['?'])[0]}`);
   check(/En pause/.test(await p.locator('.ride').innerText()), 'la sortie de la séance est reprise elle aussi');
   await p.getByRole('button', { name: 'Reprendre' }).first().click();
   await p.waitForTimeout(3000);

@@ -212,7 +212,7 @@ export default function App() {
   useEffect(() => { if (wo.result?.ftpEstimate !== undefined) go('workouts'); }, [wo.result, go]);
   useEffect(() => { if (ride.finished && !race.last && wo.result?.ftpEstimate === undefined) go('me'); }, [ride.finished?.id, go]); // eslint-disable-line react-hooks/exhaustive-deps
   const deviceCards = (
-    <div className="devices">
+    <div className="devices" aria-label="Appareils">
       <DeviceCard
         title="Home trainer"
         state={s.trainerState}
@@ -299,12 +299,10 @@ export default function App() {
         <Logo />
         <div className="brand">
           <h1>BikeCake</h1>
-          <p className="tagline">Pédale, gagne ta part.</p>
         </div>
         <button className={`pill pill-${trainerPill.cls}`} onClick={() => go('ride')} title="Appareils">
           <i aria-hidden="true" />{trainerPill.text}
         </button>
-        <span className="phase">Niv. {levelFor(game.xp).index} · {game.xp} XP</span>
         <button className="icon-btn settings" onClick={() => setShowSettings(true)} aria-label="Réglages" title="Réglages">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" /></svg>
         </button>
@@ -383,26 +381,28 @@ export default function App() {
                   <button className="link" onClick={() => go('routes')}>Changer de route</button>
                 </section>
               )}
-              <section className="card chart-card">
-                <header>
-                  <h2>2 dernières minutes</h2>
-                  <span className="legend"><i className="sw sw-sun" /> puissance <i className="sw sw-coral" /> cardio</span>
-                </header>
+              <details className="card chart-card">
+                <summary>
+                  <h2>Graphique</h2>
+                  <span className="legend"><i className="sw sw-sun" /> puissance <i className="sw sw-coral" /> cardio · 2 dernières minutes</span>
+                </summary>
                 <LiveChart history={s.history} targetW={target.kind === 'erg' ? target.watts : undefined} />
-              </section>
+              </details>
             </div>
             <div className="ride-side">
-              {deviceCards}
+              <RidePanel state={ride.state} current={ride.current} interrupted={ride.interrupted} connected={connected}
+                onStart={() => ride.start()} onPause={ride.pause} onResume={ride.resume}
+                onStop={() => (wo.player ? wo.stop() : rideControls.stop())}
+                onDiscard={ride.discard} onRestore={ride.restoreInterrupted} onFinishInterrupted={ride.finishInterrupted} />
               {wo.player && workoutCard}
               {race.session && raceCard}
               <ControlPanel trainer={s.trainer} capabilities={caps} enabled={connected} onTargetChange={setTarget} onResult={game.onCommand}
                 routeGradePct={ride.live.routeGradePct} onRoadChange={(grade, mode) => setRoad({ grade, mode })}
                 override={wo.player ? { label: wo.player.workout.name, watts: wo.player.targetW } : undefined} onGearChange={setGear} modeRequest={modeRequest} />
-              <RidePanel state={ride.state} current={ride.current} interrupted={ride.interrupted} connected={connected}
-                weightKg={ride.weightKg} onWeight={ride.setWeight}
-                onStart={() => ride.start()} onPause={ride.pause} onResume={ride.resume}
-                onStop={() => (wo.player ? wo.stop() : rideControls.stop())}
-                onDiscard={ride.discard} onRestore={ride.restoreInterrupted} onFinishInterrupted={ride.finishInterrupted} />
+              <section className="devices-panel">
+                <h2 className="section-label">Appareils</h2>
+                {deviceCards}
+              </section>
             </div>
           </div>
         </section>
@@ -458,7 +458,7 @@ export default function App() {
             <span className="avatar" style={{ background: online.profile.color }} aria-hidden="true">{online.profile.name.slice(0, 1).toUpperCase()}</span>
             <div>
               <h2>{online.profile.name}</h2>
-              <div className="muted small">{ride.weightKg} kg · FTP {wo.ftp} W · {(wo.ftp / ride.weightKg).toFixed(1)} W/kg</div>
+              <div className="muted small">Niveau {levelFor(game.xp).index} · {levelFor(game.xp).name} · {ride.weightKg} kg · FTP {wo.ftp} W</div>
             </div>
             <div className="row me-actions">
               <button className="btn small" onClick={startVitrine}>Mode vitrine</button>

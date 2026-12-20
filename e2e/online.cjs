@@ -44,7 +44,7 @@ async function rider(b, name, color, url = URL0) {
   const bList = await B.locator('.riders').innerText();
   const aList = await A.locator('.riders').innerText();
   check(/Anthony/.test(bList) && /Léa/.test(aList), 'chacun voit l’autre dans la liste');
-  check((await A.locator('.quests .done').allInnerTexts()).join(' ').includes('Peloton'), 'quête « Peloton »');
+  check((await A.locator('.quests .done').allTextContents()).join(' ').includes('Peloton'), 'quête « Peloton »');
 
   // Positions : A à 2000 m, B 5 m derrière → B dans la roue de A
   await A.waitForFunction(() => !document.querySelector('.world-msg'), null, { timeout: 60_000 }).catch(() => {});

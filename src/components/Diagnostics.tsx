@@ -36,7 +36,7 @@ export function Diagnostics({ logs, trainer, onClear, onCopied }: { logs: LogEnt
   return (
     <details className="card diag">
       <summary>
-        <h2>Diagnostic</h2>
+        <h2>Avancé : diagnostic</h2>
         <span className="muted small">{logs.length} événements</span>
       </summary>
       <p className="muted small">Version {__APP_VERSION__}</p>

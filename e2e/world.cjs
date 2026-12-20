@@ -81,7 +81,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [3D] $
   check(await p.evaluate(() => localStorage.getItem('bikecake.view.v1')) === 'side', 'la vue choisie est retenue pour la prochaine fois');
   await p.getByRole('button', { name: 'Quitter l’immersion' }).click();
   await p.waitForTimeout(300);
-  check(((await p.locator('.world').boundingBox()).height) < 500, 'sortie de l’immersion');
+  check(((await p.locator('.world').boundingBox()).height) < 820 - 100, 'sortie de l’immersion (la 3D ne prend plus tout l’écran)');
 
   // Libre : la 3D disparaît (elle ne sert qu'au Parcours), sans fuite d'erreur
   await p.getByRole('tab', { name: 'Libre' }).click();

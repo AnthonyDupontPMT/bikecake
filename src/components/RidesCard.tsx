@@ -79,7 +79,7 @@ export function RidesCard({ rides, finished, onUpdate, onDelete, onCloseSummary,
   );
 
   const stravaLine = !cfg ? null : !cfg.enabled ? (
-    <p className="muted small">Strava pas encore configuré sur le serveur (voir le README). En attendant : « Fichier FIT », puis strava.com → Téléverser.</p>
+    rides.length > 0 || finished ? <p className="muted small">Pour Strava : « Fichier FIT », puis strava.com → Téléverser.</p> : null
   ) : tokens ? (
     <p className="muted small">
       Strava connecté{tokens.athlete?.firstname ? ` (${tokens.athlete.firstname})` : ''}.{' '}

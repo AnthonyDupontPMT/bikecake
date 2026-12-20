@@ -83,7 +83,7 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [route
   await p.waitForTimeout(500);
   const res = await p.locator('.seg-result').innerText().catch(() => '');
   check(/Montée principale : \d+:\d\d\.\d — premier record/.test(res), `segment terminé : « ${res} »`);
-  const quests = (await p.locator('.quests .done').allInnerTexts()).join(' ');
+  const quests = (await p.locator('.quests .done').allTextContents()).join(' ');
   check(/Record maison/.test(quests) && /Terroir/.test(quests), 'quêtes « Record maison » et « Terroir »');
   check(/record \d+:\d\d/.test(await routesCard.locator('li.selected').innerText()), 'le record apparaît dans la liste des routes');
   await p.getByRole('button', { name: 'Terminer' }).click();

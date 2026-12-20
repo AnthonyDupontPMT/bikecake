@@ -111,9 +111,10 @@ export function Settings(p: Props) {
         <ul className="help">
           <li>iPad / iPhone : ouvrir BikeCake dans l’app <b>Bluefy</b> (Safari n’a pas le Bluetooth). Ordinateur ou Android : Chrome ou Edge.</li>
           <li>Le trainer n’apparaît pas ? Pédalez pour le réveiller, fermez Zwift ou l’app du fabricant, puis « Tous les appareils ».</li>
-          <li>Zwift Click : app BikeControl en mode « clavier Bluetooth », bouton + → touche « + », bouton − → touche « - ».</li>
+          <li>Zwift Click : écran Rouler → Appareils → « Connecter le Click ». Ses boutons + et − passent les vitesses.</li>
+          <li>Clavier : <kbd>+</kbd> <kbd>−</kbd> vitesses, <kbd>↑</kbd> <kbd>↓</kbd> consigne (<kbd>Maj</kbd> grand pas), <kbd>1</kbd>–<kbd>5</kbd> mode, <kbd>V</kbd> vue 3D.</li>
           <li>Strava : voir le README du projet (une fois, par le propriétaire du serveur).</li>
-          <li>Un souci ? Panneau « Diagnostic » → « Copier le rapport ».</li>
+          <li>Un souci ? Écran Moi → « Avancé : diagnostic » → « Copier le rapport ».</li>
         </ul>
         <button className="btn small ghost" onClick={p.onOnboarding}>Revoir l’accueil</button>
 
