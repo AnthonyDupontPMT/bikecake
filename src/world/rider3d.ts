@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { makeHuman, type HumanTemplate, type HumanTargets } from './human3d';
 
 export interface RiderOptions {
   /** « high » : matériaux physiques, ombres, plus de facettes. */
@@ -14,6 +15,8 @@ export interface RiderOptions {
   /** Couleur du cadre. */
   frame?: string;
   skin?: string;
+  /** Qualité Photo : un vrai corps humain posé sur le vélo à la place du cycliste dessiné. */
+  human?: HumanTemplate;
 }
 
 export interface Rider3D {
@@ -94,6 +97,8 @@ function mergeStatic(parent: THREE.Object3D, dynamic: Set<THREE.Object3D>, geos:
 
 export function makeRider3D(opts: RiderOptions): Rider3D {
   const hi = opts.quality === 'high';
+  /** Photo : vélo détaillé (transmission, freins à disque, cintre cintré, bidon). */
+  const detail = hi && !!opts.human;
   const seg = hi ? 12 : 6;
   const group = new THREE.Group();
   const geos: THREE.BufferGeometry[] = [];
@@ -103,7 +108,13 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
     mats.push(m);
     return m;
   };
-  const frameM = mat(opts.frame ?? '#4fd1a5', 0.32, 0.35);
+  const frameM = detail
+    ? (() => {
+        const m = new THREE.MeshPhysicalMaterial({ color: opts.frame ?? '#4fd1a5', roughness: 0.3, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.08 });
+        mats.push(m);
+        return m;
+      })()
+    : mat(opts.frame ?? '#4fd1a5', 0.32, 0.35);
   const blackM = mat('#1d2027', 0.55);
   const tyreM = mat('#17181c', 0.9);
   const rimM = mat('#22252d', 0.3, 0.4);
@@ -193,7 +204,7 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
   tube(V(HEAD_TOP), V(STEM), 0.016, blackM);
   const barCenter = new THREE.Vector3(STEM.x, STEM.y, 0);
   tube(barCenter.clone().setZ(-HOOD.z), barCenter.clone().setZ(HOOD.z), 0.013, blackM);
-  for (const s of [-1, 1]) {
+  for (const s of detail ? [] : [-1, 1]) {
     const top = barCenter.clone().setZ(s * HOOD.z);
     const hood = HOOD.clone().setZ(s * HOOD.z);
     const drop = new THREE.Vector3(STEM.x + 0.06, STEM.y - 0.13, s * HOOD.z);
@@ -220,9 +231,87 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
     const pd = add(new THREE.BoxGeometry(0.09, 0.015, 0.075), blackM);
     pedals.push(pd);
   }
+  const extraMerge: THREE.Object3D[] = [];
   // Petite chaîne (ligne) entre le plateau et la roue arrière
-  const chain = tube(new THREE.Vector3(BB.x, BB.y + 0.105, 0.065), new THREE.Vector3(REAR.x, REAR.y + 0.04, 0.065), 0.004, metalM);
-  void chain;
+  if (!detail) tube(new THREE.Vector3(BB.x, BB.y + 0.105, 0.065), new THREE.Vector3(REAR.x, REAR.y + 0.04, 0.065), 0.004, metalM);
+  else {
+    const tubeAlong = (pts: THREE.Vector3[], r: number, m: THREE.Material, parent: THREE.Object3D = group, closed = false) =>
+      add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, closed, 'catmullrom', 0.2), pts.length * 8, r, 8, closed), m, parent);
+    const tapeM = mat('#141518', 0.85);
+    const alloyM = mat('#2a2d33', 0.35, 0.7);
+    const rotorM = mat('#c9ced6', 0.25, 0.95);
+    // Cintre route : dessus, cocottes, courbe du « drop », bout du cintre
+    for (const s of [-1, 1]) {
+      const z = s * HOOD.z;
+      tubeAlong([
+        new THREE.Vector3(STEM.x, STEM.y, s * 0.04), new THREE.Vector3(STEM.x + 0.005, STEM.y, z * 0.9), new THREE.Vector3(STEM.x + 0.06, STEM.y - 0.005, z),
+        new THREE.Vector3(STEM.x + 0.1, STEM.y - 0.06, z * 1.03), new THREE.Vector3(STEM.x + 0.07, STEM.y - 0.13, z * 1.05), new THREE.Vector3(STEM.x - 0.04, STEM.y - 0.14, z * 1.05),
+      ], 0.0125, tapeM);
+      // Levier de frein et cocotte
+      const hood = add(new THREE.CapsuleGeometry(0.017, 0.06, 4, 10), alloyM);
+      hood.position.set(STEM.x + 0.085, STEM.y + 0.012, z * 1.02);
+      hood.rotation.z = -Math.PI / 2 + 0.35;
+      tubeAlong([new THREE.Vector3(STEM.x + 0.11, STEM.y + 0.0, z * 1.02), new THREE.Vector3(STEM.x + 0.12, STEM.y - 0.06, z * 1.02), new THREE.Vector3(STEM.x + 0.1, STEM.y - 0.12, z * 1.02)], 0.006, alloyM);
+    }
+    // Plateaux (2), cassette (11 pignons), dérailleurs, chaîne en boucle
+    ring.material = alloyM; // plateaux anodisés foncés
+    const ring2 = add(new THREE.CylinderGeometry(0.082, 0.082, 0.005, 36), alloyM, crankset);
+    ring2.rotation.x = Math.PI / 2;
+    ring2.position.z = 0.058;
+    const cas = new THREE.Group();
+    extraMerge.push(cas);
+    cas.position.set(REAR.x, REAR.y, 0.032);
+    group.add(cas);
+    for (let k = 0; k < 11; k++) {
+      const c = add(new THREE.CylinderGeometry(0.024 + k * 0.0028, 0.024 + k * 0.0028, 0.0022, 28), k % 2 ? metalM : alloyM, cas);
+      c.rotation.x = Math.PI / 2;
+      c.position.z = 0.025 - k * 0.0038;
+    }
+    const pulleyA = new THREE.Vector3(REAR.x + 0.01, REAR.y - 0.06, 0.05);
+    const pulleyB = new THREE.Vector3(REAR.x + 0.035, REAR.y - 0.12, 0.05);
+    for (const pp of [pulleyA, pulleyB]) {
+      const pl = add(new THREE.CylinderGeometry(0.017, 0.017, 0.006, 16), alloyM);
+      pl.rotation.x = Math.PI / 2;
+      pl.position.copy(pp);
+    }
+    const cage = add(new THREE.BoxGeometry(0.02, 0.085, 0.004), alloyM);
+    cage.position.copy(pulleyA).lerp(pulleyB, 0.5).add(new THREE.Vector3(0, 0, 0.008));
+    cage.rotation.z = 0.4;
+    const fd = add(new THREE.BoxGeometry(0.06, 0.02, 0.012), alloyM);
+    fd.position.set(BB.x - 0.03, BB.y + 0.13, 0.055);
+    fd.rotation.z = -0.3;
+    const top = new THREE.Vector3(BB.x, BB.y + 0.105, 0.06);
+    tubeAlong([
+      top, new THREE.Vector3((BB.x + REAR.x) / 2, (BB.y + REAR.y) / 2 + 0.06, 0.05), new THREE.Vector3(REAR.x, REAR.y + 0.04, 0.045),
+      new THREE.Vector3(REAR.x - 0.04, REAR.y, 0.045), new THREE.Vector3(REAR.x - 0.005, REAR.y - 0.045, 0.048), pulleyA.clone().setX(pulleyA.x - 0.015),
+      pulleyB.clone().setX(pulleyB.x + 0.012), new THREE.Vector3((BB.x + REAR.x) / 2, BB.y - 0.06, 0.055), new THREE.Vector3(BB.x, BB.y - 0.105, 0.06),
+      new THREE.Vector3(BB.x + 0.105, BB.y, 0.06),
+    ], 0.0035, alloyM, group, true);
+    // Freins à disque : disques sur les moyeux (tournent avec les roues), étriers sur la fourche et la base
+    for (const w of wheels) {
+      const rotor = add(new THREE.RingGeometry(0.05, 0.08, 32), rotorM, w);
+      rotor.position.z = -0.048;
+      const back = add(new THREE.RingGeometry(0.05, 0.08, 32), rotorM, w);
+      back.position.z = -0.049;
+      back.rotation.y = Math.PI;
+    }
+    for (const axle of [REAR, FRONT]) {
+      const cal = add(new THREE.BoxGeometry(0.06, 0.035, 0.025), alloyM);
+      cal.position.set(axle.x - 0.05, axle.y + 0.045, -0.05);
+      cal.rotation.z = axle === REAR ? 0.6 : -0.6;
+    }
+    // Bidon et porte-bidon sur le tube oblique
+    const dt = V(HEAD_BOTTOM).sub(V(BB));
+    const bMid = V(BB).addScaledVector(dt, 0.45).add(new THREE.Vector3(0, 0.055, 0));
+    const bottle = add(new THREE.CapsuleGeometry(0.034, 0.14, 4, 14), mat('#f3f3ef', 0.4));
+    bottle.position.copy(bMid);
+    bottle.quaternion.setFromUnitVectors(UP, dt.clone().normalize());
+    const capB = add(new THREE.CylinderGeometry(0.014, 0.02, 0.03, 12), mat('#22252c', 0.5));
+    capB.position.copy(bMid).addScaledVector(dt.clone().normalize(), 0.11);
+    capB.quaternion.copy(bottle.quaternion);
+    // Tige de selle et selle profilée
+    saddle.scale.set(0.42, 1.12, 0.75);
+  }
 
   // ——— Cycliste ———
   const body = new THREE.Group(); // buste, bras, tête : légère oscillation
@@ -284,9 +373,19 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
 
   // Pièces fixes fusionnées par matériau : ~40 appels de dessin de moins par cycliste (iPhone)
   const dynamic = new Set<THREE.Object3D>([...upperArms, ...forearms, ...hands, ...thighs, ...knees, ...shins, ...socks, ...shoes, ...pedals]);
-  for (const parent of [group, body, head, crankset, ...wheels]) mergeStatic(parent, dynamic, geos, hi);
+  for (const parent of [group, body, head, crankset, ...wheels, ...extraMerge]) mergeStatic(parent, dynamic, geos, hi);
 
   const eye = new THREE.Vector3(headC.x + 0.08, headC.y + 0.02, 0);
+  // Photo : vrai corps ; le cycliste dessiné reste construit mais caché (même cinématique de vélo)
+  const human = opts.human ? makeHuman(opts.human, { jersey: opts.jersey, shadows: hi }) : null;
+  const ht: HumanTargets | null = human
+    ? { saddle: new THREE.Vector3(SADDLE.x + 0.01, SADDLE.y + 0.075, 0), ankles: [new THREE.Vector3(), new THREE.Vector3()], toes: [new THREE.Vector3(), new THREE.Vector3()], hoods: [new THREE.Vector3(HOOD.x - 0.01, HOOD.y + 0.03, HOOD.z), new THREE.Vector3(HOOD.x - 0.01, HOOD.y + 0.03, -HOOD.z)], rock: 0 }
+    : null;
+  if (human) {
+    group.add(human.root);
+    body.visible = false;
+    for (const m of [...thighs, ...knees, ...shins, ...socks, ...shoes]) m.visible = false;
+  }
   // Vecteurs de travail (aucune allocation à chaque image)
   const knee = new THREE.Vector3();
   const elbow = new THREE.Vector3();
@@ -327,6 +426,10 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
       placeTube(socks[i], ankle, tmp);
       shoes[i].position.copy(ankle).add(tmp.set(0, -0.045, 0));
       shoes[i].rotation.set(0, 0, ankleTilt * 0.5 - 0.1);
+      if (ht) {
+        ht.ankles[i].set(pedalP.x - 0.06 * Math.cos(ankleTilt), pedalP.y + 0.085, s * 0.11);
+        ht.toes[i].set(pedalP.x + 0.12 * Math.cos(ankleTilt * 0.6), pedalP.y + 0.03, s * 0.11);
+      }
       // Bras : épaule → coude → main sur la cocotte
       sh.set(SHOULDER.x, SHOULDER.y, s * SHOULDER.z);
       hand.set(HOOD.x - 0.02, HOOD.y + 0.02, s * HOOD.z);
@@ -336,6 +439,10 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
       placeTube(upperArms[i], sh, elbow);
       placeTube(forearms[i], elbow, hand);
       hands[i].position.copy(hand);
+    }
+    if (human && ht) {
+      ht.rock = rock * 0.6;
+      human.pose(ht);
     }
   };
   pose(0, 0, 0);
@@ -349,13 +456,16 @@ export function makeRider3D(opts: RiderOptions): Rider3D {
       if (c === current) return;
       current = c;
       jerseyM.color.set(c);
+      human?.setColor(c);
     },
     setHeadVisible(v: boolean) {
       head.visible = v;
+      human?.setHeadVisible(v);
     },
     dispose() {
       geos.forEach((g) => g.dispose());
       mats.forEach((m) => m.dispose());
+      human?.dispose();
     },
   };
 }

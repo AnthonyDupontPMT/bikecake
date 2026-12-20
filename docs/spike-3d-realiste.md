@@ -66,6 +66,18 @@ repli vers Belle après 8 s sous 24 i/s.
 Pas encore : post-traitement (occlusion ambiante, profondeur de champ), coûteux sur iPhone ; cycliste
 plus réaliste (vêtements texturés) ; relief réel des routes GPX.
 
+## Étape 3 (livrée) : cycliste et vélo réalistes (qualité Photo)
+
+- **Vrai corps humain** : MakeHuman (CC0), homme de 25 ans musclé et sec, 1,8 m, 26 k triangles, 76 os.
+  Construit une fois par `tools/makehuman/build_rider.py` (formes, squelette simplifié, tenue peinte sur le corps).
+- **Posé à chaque image** par cinématique inverse sur ses vrais os : bassin sur la selle, dos penché,
+  tête relevée, pieds sur les pédales (genoux vers l'avant), mains sur les cocottes, doigts serrés.
+  Casque, lunettes, chaussures attachés aux os. Couleur du maillot propre à chaque cycliste.
+- **Vélo détaillé** : peinture vernie, cintre route cintré avec leviers, double plateau, cassette 11 pignons,
+  dérailleurs, chaîne, freins à disque, bidon. Vue « De côté » passée côté transmission.
+- Coût mesuré (vitrine, 4 cyclistes) : ~290 appels, ~405 k triangles. Peau : couleur unie (sans texture photo,
+  le dépôt des peaux MakeHuman n'existe plus) ; visage en partie caché par le casque et les lunettes.
+
 ## Recommandation, par étapes
 
 1. **Lumière** (½ journée) : ciel physique, soleil bas, tone mapping AgX, brouillard de la couleur du ciel.

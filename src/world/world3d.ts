@@ -10,6 +10,7 @@ import { cameraShot, cinemaShot, type CameraView } from './cameras';
 import { asphaltTexture, grassTexture, gravelTexture } from './textures';
 import { loadPhotoKit, type PhotoKit } from './photoMaterials';
 import { loadImpostorAtlas, makeImpostors, type Planting } from './impostors';
+import { loadHuman, type HumanTemplate } from './human3d';
 
 export interface OtherRider3D {
   id: string;
@@ -97,6 +98,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   // Textures photo : téléchargées pendant que le reste se construit ; en cas d'échec, matériaux « belle »
   const kitP: Promise<PhotoKit | null> = photo ? loadPhotoKit(renderer).catch(() => null) : Promise.resolve(null);
   const atlasP: Promise<THREE.Texture | null> = photo ? loadImpostorAtlas(renderer).catch(() => null) : Promise.resolve(null);
+  const humanP: Promise<HumanTemplate | null> = photo ? loadHuman().catch(() => null) : Promise.resolve(null);
   const scene = new THREE.Scene();
   const haze = new THREE.Color(low ? COLORS.fog : '#cfd9e2');
   scene.fog = low ? new THREE.Fog(haze, 250, 1600) : photo ? new THREE.Fog(haze, 220, 3000) : new THREE.Fog(haze, 300, 3200);
@@ -442,7 +444,8 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
 
   // Cycliste
   const quality = low ? 'low' : 'high';
-  const rider = makeRider3D({ quality, jersey: COLORS.jersey });
+  const human = (await humanP) ?? undefined;
+  const rider = makeRider3D({ quality, jersey: COLORS.jersey, human });
   scene.add(rider.group);
 
   // Autres cyclistes (en ligne) : créés et retirés au fil des arrivées et départs.
@@ -454,7 +457,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
       let e = others.get(o.id);
       const target = o.d + o.v * Math.min(3, (now - o.at) / 1000);
       if (!e) {
-        const r = makeRider3D({ quality, jersey: o.color, frame: FRAMES[others.size % FRAMES.length] });
+        const r = makeRider3D({ quality, jersey: o.color, frame: FRAMES[others.size % FRAMES.length], human });
         const label = nameSprite(o.name, o.color);
         label.position.set(0, 2.1, 0);
         r.group.add(label);

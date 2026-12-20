@@ -17,3 +17,9 @@ Les lignes de la route sont peintes par l'app par-dessus l'asphalte.
 `trees_atlas.webp` : images rendues par nous à partir de modèles 3D **CC0** de Poly Haven
 (« Tree Small 02 » de Rico Cilliers, trois angles ; « Searsia Lucida » de James Ray Cock et
 Jenelle van Heerden), puis réduites.
+
+## Cycliste
+
+`../rider/cyclist.glb` : corps, squelette et poids de **MakeHuman** (CC0, github.com/makehumancommunity/makehuman),
+mis en forme (homme de 25 ans, musclé, sec) et habillé (maillot, cuissard, chaussettes peints sur le corps)
+par `tools/makehuman/build_rider.py`. Casque, lunettes et chaussures sont dessinés par l'app.

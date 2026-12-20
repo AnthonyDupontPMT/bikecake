@@ -20,8 +20,9 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [photo
   const names = webp.map((w) => w[0]).join(' ');
   check(webp.length >= 10 && webp.every((w) => w[1] === 200), `textures photo et atlas des arbres chargés (${webp.length} fichiers)`);
   check(/trees_atlas/.test(names) && /grass_diff/.test(names) && /asphalt_diff/.test(names), 'herbe, asphalte et arbres présents');
+  check(await p.evaluate(() => performance.getEntriesByType('resource').some((e) => /cyclist[-\w]*\.glb/.test(e.name))), 'cycliste humain (MakeHuman) chargé');
   const status = await p.evaluate(() => window.__bikecake3d);
-  check(status && status.calls > 50 && status.triangles < 300000, `scène dessinée (${status?.calls} appels, ${status?.triangles} triangles)`);
+  check(status && status.calls > 50 && status.triangles < 600000, `scène dessinée (${status?.calls} appels, ${status?.triangles} triangles)`);
   const s1 = await p.locator('.vitrine .world-canvas').screenshot();
   check(s1.length > 30_000, 'la vue n’est pas vide');
   check(errors.length === 0, `aucune erreur JavaScript ${errors.join(' ')}`);

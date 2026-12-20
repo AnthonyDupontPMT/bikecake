@@ -1,0 +1,254 @@
+#!/usr/bin/env python3
+"""
+Construit le cycliste « Photo » de BikeCake à partir de MakeHuman (données CC0).
+
+Usage : python3 tools/makehuman/build_rider.py <dossier makehuman/data> <sortie .glb>
+
+Le dossier vient de https://github.com/makehumancommunity/makehuman (makehuman/data :
+3dobjs/base.obj, rigs/default.mhskel, rigs/default_weights.mhw, targets/macrodetails).
+
+Étapes :
+1. Corps de base + formes « macro » : homme, 25 ans, musclé, sec (silhouette de cycliste).
+2. Squelette MakeHuman (articulations = moyennes de sommets), simplifié : visage, langue, orteils
+   et poitrine fusionnés dans leur parent. Pose de repos sans rotation (orientation = identité).
+3. Tenue peinte sur le corps (maillot et cuissard sont moulants) : une primitive par matière
+   (peau, maillot, cuissard, chaussettes) pour changer la couleur du maillot à l'exécution.
+4. Export GLB (positions, normales lissées, UV, os, poids ; mètres, y en haut, face vers +z).
+"""
+import json
+import struct
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+DATA = Path(sys.argv[1])
+OUT = Path(sys.argv[2])
+SCALE = 0.1  # MakeHuman travaille en décimètres
+
+# ---------------------------------------------------------------- 1. maillage et formes
+verts, uvs, faces = [], [], []  # faces : (indices sommets, indices uv, groupe)
+group = None
+for line in open(DATA / '3dobjs/base.obj'):
+    p = line.split()
+    if not p:
+        continue
+    if p[0] == 'v':
+        verts.append([float(x) for x in p[1:4]])
+    elif p[0] == 'vt':
+        uvs.append([float(x) for x in p[1:3]])
+    elif p[0] == 'g':
+        group = p[1]
+    elif p[0] == 'f':
+        vi = [int(t.split('/')[0]) - 1 for t in p[1:]]
+        ti = [int(t.split('/')[1]) - 1 for t in p[1:]]
+        faces.append((vi, ti, group))
+V = np.array(verts, dtype=np.float64)
+UV = np.array(uvs, dtype=np.float64)
+
+
+def target(name):
+    d = np.zeros_like(V)
+    for line in open(DATA / 'targets/macrodetails' / name):
+        if line.startswith('#') or not line.strip():
+            continue
+        i, x, y, z = line.split()
+        d[int(i)] = [float(x), float(y), float(z)]
+    return d
+
+
+# Curseurs MakeHuman : muscle 0,75, poids 0,35, taille 0,55, proportions 0,6
+muscle = {'averagemuscle': 0.5, 'maxmuscle': 0.5}
+weight = {'minweight': 0.3, 'averageweight': 0.7}
+races = {'caucasian': 0.5, 'african': 0.25, 'asian': 0.25}
+delta = np.zeros_like(V)
+for m, wm in muscle.items():
+    for w, ww in weight.items():
+        k = wm * ww
+        delta += k * target(f'universal-male-young-{m}-{w}.target')
+        delta += k * 0.1 * target(f'height/male-young-{m}-{w}-maxheight.target')
+        delta += k * 0.2 * target(f'proportions/male-young-{m}-{w}-idealproportions.target')
+for r, wr in races.items():
+    delta += wr * target(f'{r}-male-young.target')
+V = (V + delta) * SCALE
+
+# ---------------------------------------------------------------- 2. squelette
+skel = json.load(open(DATA / 'rigs/default.mhskel'))
+joint = {name: V[idx].mean(axis=0) for name, idx in skel['joints'].items()}
+bones = skel['bones']
+head = {b: joint[d['head']] for b, d in bones.items()}
+tail = {b: joint[d['tail']] for b, d in bones.items()}
+parent = {b: d['parent'] for b, d in bones.items()}
+
+KEEP_PREFIX = ('root', 'spine', 'neck', 'head', 'clavicle', 'shoulder01', 'upperarm', 'lowerarm', 'wrist',
+               'metacarpal', 'finger', 'pelvis', 'upperleg', 'lowerleg', 'foot', 'toe1-1')
+keep = [b for b in bones if b.startswith(KEEP_PREFIX)]
+
+
+def kept(b):
+    while b is not None and b not in keep:
+        b = parent[b]
+    return b
+
+
+# ordre : parents avant enfants
+order = []
+def visit(b):
+    if b in order:
+        return
+    if parent[b] is not None:
+        visit(parent[b])
+    order.append(b)
+for b in keep:
+    visit(b)
+index = {b: i for i, b in enumerate(order)}
+
+wts = json.load(open(DATA / 'rigs/default_weights.mhw'))['weights']
+vw = defaultdict(lambda: defaultdict(float))
+for b, lst in wts.items():
+    kb = kept(b) or 'root'
+    for v, w in lst:
+        vw[v][kb] += w
+
+# ---------------------------------------------------------------- 3. tenue
+body = [f for f in faces if f[2] == 'body']
+dominant = {}
+for v, d in vw.items():
+    dominant[v] = max(d.items(), key=lambda x: x[1])[0]
+
+hipY = head['upperleg01.L'][1]
+neckY = head['neck01'][1]
+ankleY = head['foot.L'][1]
+
+
+def along(v, a, b):
+    """Position (0 → 1) du sommet le long du segment a → b."""
+    ab = b - a
+    return float(np.dot(V[v] - a, ab) / np.dot(ab, ab))
+
+
+def cls(v):
+    b = dominant.get(v, 'root')
+    y = V[v][1]
+    side = '.L' if V[v][0] > 0 else '.R'
+    if b.startswith(('foot', 'toe')) or y < ankleY + 0.1:
+        return 'sock'
+    if b.startswith(('upperarm', 'shoulder01', 'clavicle')):
+        t = along(v, head['upperarm01' + side], head['lowerarm01' + side])
+        return 'jersey' if t < 0.5 else 'skin'
+    if b.startswith('spine') or (b.startswith('neck01') and y < neckY + 0.02):
+        return 'jersey' if y > hipY + 0.11 else 'shorts'
+    if b.startswith(('pelvis', 'root')):
+        return 'jersey' if y > hipY + 0.11 else 'shorts'
+    if b.startswith('upperleg'):
+        t = along(v, head['upperleg01' + side], head['lowerleg01' + side])
+        return 'shorts' if t < 0.78 else 'skin'
+    return 'skin'
+
+
+MATS = ['skin', 'jersey', 'shorts', 'sock']
+prims = {m: [] for m in MATS}
+for vi, ti, _ in body:
+    c = [cls(v) for v in vi]
+    m = max(MATS, key=lambda k: (c.count(k), k == 'jersey'))
+    prims[m].append((vi, ti))
+
+# sommets uniques (sommet, uv) ; normales lissées sur le sommet d'origine (pas de couture visible)
+N = np.zeros_like(V)
+for vi, ti, _ in body:
+    p = V[vi]
+    n = np.cross(p[1] - p[0], p[2] - p[0]) + (np.cross(p[2] - p[0], p[3] - p[0]) if len(vi) == 4 else 0)
+    for v in vi:
+        N[v] += n
+N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+
+key = {}
+pos, nrm, uv, jnt, wgt = [], [], [], [], []
+indices = {m: [] for m in MATS}
+for m in MATS:
+    for vi, ti in prims[m]:
+        ids = []
+        for v, t in zip(vi, ti):
+            k = (v, t)
+            if k not in key:
+                key[k] = len(pos)
+                pos.append(V[v]); nrm.append(N[v]); uv.append([UV[t][0], 1 - UV[t][1]])
+                top = sorted(vw[v].items(), key=lambda x: -x[1])[:4] or [('root', 1.0)]
+                s = sum(w for _, w in top)
+                j = [index[b] for b, _ in top] + [0] * (4 - len(top))
+                w = [w / s for _, w in top] + [0.0] * (4 - len(top))
+                jnt.append(j); wgt.append(w)
+            ids.append(key[k])
+        indices[m] += [ids[0], ids[1], ids[2]] + ([ids[0], ids[2], ids[3]] if len(ids) == 4 else [])
+
+pos = np.array(pos, np.float32); nrm = np.array(nrm, np.float32); uv = np.array(uv, np.float32)
+jnt = np.array(jnt, np.uint8 if len(order) < 256 else np.uint16); wgt = np.array(wgt, np.float32)
+
+# ---------------------------------------------------------------- 4. GLB
+blob = bytearray()
+views, accessors = [], []
+
+
+def add(arr, target=None, comp=None, typ=None, minmax=False):
+    while len(blob) % 4:
+        blob.append(0)
+    off = len(blob)
+    blob.extend(arr.tobytes())
+    views.append({'buffer': 0, 'byteOffset': off, 'byteLength': arr.nbytes, **({'target': target} if target else {})})
+    acc = {'bufferView': len(views) - 1, 'componentType': comp, 'count': int(arr.shape[0]), 'type': typ}
+    if minmax:
+        acc['min'] = arr.min(axis=0).tolist(); acc['max'] = arr.max(axis=0).tolist()
+    accessors.append(acc)
+    return len(accessors) - 1
+
+
+A_POS = add(pos, 34962, 5126, 'VEC3', True)
+A_NRM = add(nrm, 34962, 5126, 'VEC3')
+A_UV = add(uv, 34962, 5126, 'VEC2')
+A_J = add(jnt, 34962, 5121 if jnt.dtype == np.uint8 else 5123, 'VEC4')
+A_W = add(wgt, 34962, 5126, 'VEC4')
+primitives, materials = [], []
+for m in MATS:
+    if not indices[m]:
+        continue
+    ia = add(np.array(indices[m], np.uint32), 34963, 5125, 'SCALAR')
+    materials.append({'name': m, 'pbrMetallicRoughness': {'baseColorFactor': [1, 1, 1, 1], 'metallicFactor': 0, 'roughnessFactor': 0.6}})
+    primitives.append({'attributes': {'POSITION': A_POS, 'NORMAL': A_NRM, 'TEXCOORD_0': A_UV, 'JOINTS_0': A_J, 'WEIGHTS_0': A_W},
+                       'indices': ia, 'material': len(materials) - 1})
+
+ibm = []
+for b in order:
+    h = head[b]
+    ibm.append(np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [-h[0], -h[1], -h[2], 1]], np.float32).reshape(-1))
+A_IBM = add(np.array(ibm, np.float32), None, 5126, 'MAT4')
+
+nodes = [{'name': 'cyclist', 'mesh': 0, 'skin': 0}]
+for b in order:
+    p = parent[b] and kept(parent[b])
+    t = head[b] - (head[p] if p else 0)
+    nodes.append({'name': b, 'translation': [float(x) for x in t]})
+for b in order:
+    kids = [1 + index[c] for c in order if parent[c] and kept(parent[c]) == b]
+    if kids:
+        nodes[1 + index[b]]['children'] = kids
+roots = [1 + index[b] for b in order if not (parent[b] and kept(parent[b]))]
+# Bout de chaque os (pour viser) : rangé dans extras
+extras = {b: [float(x) for x in tail[b]] for b in order}
+gltf = {
+    'asset': {'version': '2.0', 'generator': 'BikeCake build_rider.py (MakeHuman CC0)'},
+    'scene': 0, 'scenes': [{'nodes': [0] + roots}], 'nodes': nodes,
+    'meshes': [{'name': 'cyclist', 'primitives': primitives}], 'materials': materials,
+    'skins': [{'joints': [1 + index[b] for b in order], 'inverseBindMatrices': A_IBM, 'skeleton': roots[0]}],
+    'accessors': accessors, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}],
+    'extras': {'tails': extras, 'license': 'CC0 (MakeHuman)'},
+}
+js = json.dumps(gltf, separators=(',', ':')).encode()
+js += b' ' * ((4 - len(js) % 4) % 4)
+while len(blob) % 4:
+    blob.append(0)
+glb = struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(blob)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(blob), 0x004E4942) + bytes(blob)
+OUT.write_bytes(glb)
+h = pos[:, 1].max() - pos[:, 1].min()
+print(f'{OUT}: {len(glb)/1e6:.2f} Mo, {len(pos)} sommets, {sum(len(i) for i in indices.values())//3} triangles, '
+      f'{len(order)} os, taille {h:.2f} m, ' + ', '.join(f'{m} {len(indices[m])//3}' for m in MATS))

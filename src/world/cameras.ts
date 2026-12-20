@@ -66,8 +66,8 @@ export function cameraShot(view: Exclude<CameraView, 'cinema'>, d: number, road:
     }
     case 'side': {
       const q = road(d - 0.6);
-      // côté gauche, en léger recul et un peu plus bas que la tête : le pédalage se voit bien
-      return { pos: above({ x: q.x - nx * 4.2, y: q.y + lift, z: q.z - nz * 4.2 }, 1.05), look: { x: rider.x, y: rider.y + 0.75, z: rider.z }, fov: 50, near: 0.2, stiffness: 9 };
+      // côté droit (transmission), en léger recul et un peu plus bas que la tête : le pédalage se voit bien
+      return { pos: above({ x: q.x + nx * 4.2, y: q.y + lift, z: q.z + nz * 4.2 }, 1.05), look: { x: rider.x, y: rider.y + 0.75, z: rider.z }, fov: 50, near: 0.2, stiffness: 9 };
     }
     case 'front': {
       const q = road(d + 5.5);
