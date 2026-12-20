@@ -87,3 +87,19 @@ describe('Interrupteur de test', () => {
     expect(recordFinish(fast, me, race, [], now + 60_000, true).results).toHaveLength(1);
   });
 });
+
+describe('Salon : départ groupé d’une sortie (0 tour)', () => {
+  const me: Rider = { id: 'abcdef1', name: 'Léa', color: '#4fd1a5', routeId: 'fraisier', d: 0, v: 0, p: 0, at: 0 };
+  const now = 1_000_000_000_000;
+  it('accepte 0 tour, nommé « Sortie de groupe », avec la même règle de départ (10 s à 15 min)', () => {
+    const m = parseIncoming(JSON.stringify({ t: 'race', laps: 0, startAt: now + 15_000, name: '' }))!;
+    expect(m).toMatchObject({ t: 'race', laps: 0, name: 'Sortie de groupe' });
+    const r = announceRace(m as Extract<typeof m, { t: 'race' }>, me, undefined, now);
+    expect(r.race).toMatchObject({ laps: 0, startAt: now + 15_000, by: 'Léa' });
+    expect(parseIncoming(JSON.stringify({ t: 'race', laps: -1, startAt: now + 15_000 }))).toMatchObject({ laps: 0 });
+  });
+  it('une sortie de groupe n’a pas d’arrivée ni de classement', () => {
+    const r = announceRace({ t: 'race', laps: 0, startAt: now, name: 'Sortie de groupe' }, me, undefined, now - 15_000).race!;
+    expect(recordFinish({ t: 'finish', raceId: r.id, timeS: 600, distanceM: 5000 }, me, r, [], now + 700_000).error).toBeTruthy();
+  });
+});

@@ -20,6 +20,10 @@ interface Props {
   routeLengthM: number;
   onJoin: (s: OnlineSession) => void;
   onLeave: () => void;
+  /** Salon : départ groupé annoncé (heure locale) et par qui. */
+  groupStart: { startAt: number; by: string } | null;
+  now: number;
+  onStartTogether: () => void;
 }
 
 const STATUS: Record<OnlineStatus, string> = {
@@ -113,6 +117,20 @@ export function OnlineCard(p: Props) {
             </div>
           )}
           {p.status.status === 'error' && <div className="error">{p.status.message}</div>}
+          {p.session.kind === 'group' && p.status.status === 'online' && (
+            <div className="salon">
+              <h3 className="section-label">Salon · {list.length + 1} cycliste{list.length ? 's' : ''}</h3>
+              {p.groupStart && p.groupStart.startAt > p.now ? (
+                <div className="salon-count" role="status">
+                  Départ dans <b className="num">{Math.ceil((p.groupStart.startAt - p.now) / 1000)}</b> s
+                  <span className="muted small"> · lancé par {p.groupStart.by}</span>
+                </div>
+              ) : (
+                <button className="btn primary big" onClick={p.onStartTogether}>Partir ensemble dans 15 s</button>
+              )}
+              <p className="muted small">Tout le monde est remis sur la ligne de départ ; l’enregistrement démarre au même moment pour tous.</p>
+            </div>
+          )}
           <ul className="riders">
             <li className="me"><i style={{ background: p.profile.color }} />{p.profile.name} (vous)</li>
             {list.map(({ r, gap }) => (

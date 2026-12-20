@@ -69,6 +69,8 @@ export default function App() {
   const connected = s.trainerState === 'connected';
   const routes = useRoutes();
   const [cdaFactor, setCdaFactor] = useState(1);
+  // En ligne ou en course, on roule sur la route : la vitesse suit sa pente, quel que soit le mode du trainer.
+  const onRoute = useRef(false);
   const ride = useRide({
     cdaFactor,
     route: routes.selected,
@@ -76,7 +78,7 @@ export default function App() {
     metricsAt: s.metrics.trainerAt,
     hrAt: s.metrics.hrAt,
     roadGradePct: road.grade,
-    routeActive: road.mode === 'route',
+    routeActive: road.mode === 'route' || onRoute.current,
   });
   const game = useGame({
     trainerState: s.trainerState,
@@ -118,6 +120,9 @@ export default function App() {
         laps: Math.max(1, Math.round(20_000 / routeLength(routes.selected))), startAt: local, by: 'BikeCake' };
     }
   }
+  // Annonce à 0 tour = départ groupé d'une sortie (salon) ; sinon, une course
+  const onlineRace = online.race && online.race.laps > 0 ? online.race : null;
+  const groupStart = online.race && online.race.laps === 0 ? online.race : null;
   const race = useRace({
     route: routes.selected,
     distanceM: ride.live.distanceM,
@@ -133,7 +138,7 @@ export default function App() {
     rideStop: rideControls.stop,
     resetDistance: ride.resetDistance,
     onlineRiders: online.riders,
-    onlineRace: online.race ?? scheduled,
+    onlineRace: onlineRace ?? scheduled,
     onlineResults: online.results,
     sendFinish: online.sendFinish,
     onFinished: () => undefined,
@@ -146,14 +151,40 @@ export default function App() {
     if (me && last.results.length >= 3 && me.position <= 3) game.unlock('podium');
     if (me && last.results.length >= 2 && me.position === 1) game.unlock('win');
   }, [race.last, game.unlock]);
+  onRoute.current = !!online.session || !!race.session;
   const raceBots = race.session?.state === 'running' ? race.session.bots : [];
-  const draft = road.mode === 'route' && (online.session || raceBots.length)
+  const draft = (road.mode === 'route' || online.session) && (online.session || raceBots.length)
     ? draftFactor(ride.live.distanceM, [
         ...online.riders.map((r) => ({ id: r.id, name: r.name, d: extrapolate(r, now) })),
         ...raceBots.filter((b) => b.finishedAt === undefined).map((b) => ({ id: b.id, name: b.name, d: b.d })),
       ], routeLength(ride.route))
     : { factor: 1 };
   useEffect(() => setCdaFactor(draft.factor), [draft.factor]);
+  // Salon : départ groupé annoncé → tout le monde sur Rouler, en Parcours, retenu sur la ligne ;
+  // au coup de pistolet, distance à 0 et enregistrement pour tous.
+  const groupDone = useRef<string | null>(null);
+  const rideRef = useRef({ ride, stop: rideControls.stop, connected });
+  rideRef.current = { ride, stop: rideControls.stop, connected };
+  useEffect(() => {
+    if (!groupStart || groupDone.current === groupStart.id || Date.now() > groupStart.startAt + 5_000) return;
+    go('ride');
+    setModeRequest((r) => ({ mode: 'route', n: (r?.n ?? 0) + 1 }));
+    const id = setInterval(() => {
+      const now = Date.now();
+      const r = rideRef.current;
+      if (now < groupStart.startAt) {
+        r.ride.resetDistance();
+        return;
+      }
+      groupDone.current = groupStart.id;
+      clearInterval(id);
+      if (r.ride.state !== 'idle') r.stop();
+      r.ride.resetDistance();
+      if (r.connected) setTimeout(() => rideRef.current.ride.start(groupStart.name), 0);
+    }, 200);
+    return () => clearInterval(id);
+  }, [groupStart?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groupCountdown = groupStart && groupStart.startAt > now ? Math.ceil((groupStart.startAt - now) / 1000) : null;
   useDraftQuest(draft.factor < 0.99, () => game.unlock('draft'));
   useEffect(() => {
     if (online.status.status === 'online' && online.riders.length > 0) game.unlock('peloton');
@@ -282,7 +313,7 @@ export default function App() {
         routeName={routes.selected.name} routeLengthM={routeLength(routes.selected)} routeMode={road.mode === 'route'}
         connected={connected} ftp={wo.ftp} weightKg={ride.weightKg}
         online={online.session ? { kind: online.session.kind, status: online.status.status } : null}
-        onlineRace={online.race ?? scheduled} optOut={race.optOut} notice={online.notice} clockOffset={online.clockOffset()}
+        onlineRace={onlineRace ?? scheduled} optOut={race.optOut} notice={online.notice} clockOffset={online.clockOffset()}
         onSolo={race.startSolo} onAnnounce={(l, at, n) => online.announceRace(l, at, n)} onOptOut={race.setOptOut}
         onAbandon={race.abandon} onClearLast={race.clearLast} />
     </ErrorBoundary>
@@ -308,7 +339,7 @@ export default function App() {
         </button>
       </header>
 
-      <NavBar screen={screen} onChange={go} badges={{ ride: !!(wo.player || race.session || ride.state !== 'idle'), race: !!(online.race && online.race.startAt > Date.now()) }} />
+      <NavBar screen={screen} onChange={go} badges={{ ride: !!(wo.player || race.session || ride.state !== 'idle'), race: !!(onlineRace && onlineRace.startAt > Date.now()) }} />
 
       <main className="screens">
         {/* ---------- Rouler ---------- */}
@@ -350,7 +381,7 @@ export default function App() {
                           countdown: race.session.state === 'countdown' ? Math.max(0, Math.ceil((race.session.startAt - Date.now()) / 1000)) : undefined,
                           position: race.live.find((x) => x.isMe)?.position, of: race.live.length,
                           remainingKm: Math.max(0, (race.session.distanceM - ride.live.distanceM) / 1000),
-                        } : null,
+                        } : groupCountdown !== null ? { countdown: groupCountdown, of: online.riders.length + 1, remainingKm: 0 } : null,
                         draft: draft.leader ? { leader: draft.leader.name, pct: Math.round((1 - draft.factor) * 100) } : null,
                         segment: seg.live && { name: seg.live.segment.name, elapsedS: seg.live.elapsedS, remainingM: seg.live.remainingM, pbS: seg.live.pbS },
                       }}
@@ -447,7 +478,9 @@ export default function App() {
               <OnlineCard profile={online.profile} onProfile={online.setProfile} session={online.session} status={online.status} riders={online.riders}
                 routeId={routes.selected.id} routeName={routes.selected.name} routeShareable={routes.selected.source !== 'gpx'}
                 routeMode={road.mode === 'route'} myDistanceM={ride.live.distanceM} routeLengthM={routeLength(ride.route)}
-                onJoin={online.join} onLeave={online.leave} />
+                onJoin={online.join} onLeave={online.leave}
+                groupStart={groupStart ? { startAt: groupStart.startAt, by: groupStart.by } : null} now={now}
+                onStartTogether={() => online.announceRace(0, Date.now() + 15_000, 'Sortie de groupe')} />
             </ErrorBoundary>
           </div>
         </section>

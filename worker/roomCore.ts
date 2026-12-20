@@ -72,10 +72,11 @@ export function parseIncoming(raw: string | ArrayBuffer): Incoming | null {
     return { t: 'hello', id, name: clean(m.name, 20) || 'Cycliste', color, routeId };
   }
   if (m?.t === 'race') {
-    const laps = finite(m.laps, 1, 10);
+    // 0 tour : départ groupé d'une sortie (salon), sans classement ; 1 à 10 : course
+    const laps = finite(m.laps, 0, 10);
     const startAt = finite(m.startAt, 0, 1e14);
     if (laps === null || startAt === null) return null;
-    return { t: 'race', laps: Math.round(laps), startAt: Math.round(startAt), name: clean(m.name, 40) || 'Course' };
+    return { t: 'race', laps: Math.round(laps), startAt: Math.round(startAt), name: clean(m.name, 40) || (Math.round(laps) === 0 ? 'Sortie de groupe' : 'Course') };
   }
   if (m?.t === 'finish') {
     const raceId = clean(m.raceId, 60);
@@ -160,6 +161,7 @@ export function recordFinish(
   const start = race?.id === msg.raceId ? race.startAt : scheduledStart(msg.raceId);
   const bad = (message: string) => ({ error: { t: 'error', code: 'race', message } as Outgoing });
   if (start === null || start === undefined) return bad('course inconnue');
+  if (race?.id === msg.raceId && race.laps === 0) return bad('une sortie de groupe n’a pas d’arrivée');
   if (now < start || now - start > RACE_OPEN_MS) return bad('course fermée');
   // 90 km/h de moyenne au plus, et pas plus vite que le temps écoulé depuis le départ.
   if (!relaxed && msg.distanceM / msg.timeS > 25) return bad('temps impossible');

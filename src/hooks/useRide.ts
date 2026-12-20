@@ -73,15 +73,24 @@ export function useRide(inp: Inputs) {
     let last = Date.now();
     const id = setInterval(() => {
       const now = Date.now();
-      const dt = Math.min(1, (now - last) / 1000);
+      // Écran en veille ou app en arrière-plan : le navigateur ralentit les minuteries. On rattrape tout le
+      // temps écoulé (jusqu'à 30 s) par petits pas, au lieu d'en perdre : sinon le cycliste « recule » par
+      // rapport aux autres en ligne.
+      const elapsed = Math.min(30, Math.max(0, (now - last) / 1000));
       last = now;
       const i = inpRef.current;
       const fresh = i.metricsAt !== undefined && now - i.metricsAt < STALE_MS;
       const power = fresh ? i.metrics.powerW ?? 0 : 0;
       const e = eng.current;
-      const grade = i.routeActive ? gradeAt(route, e.d) : i.roadGradePct;
-      e.v = stepSpeed(e.v, power, grade, dt, { ...DEFAULT_RIDER, cda: DEFAULT_RIDER.cda * (i.cdaFactor ?? 1), massKg: weightRef.current + BIKE_KG });
-      e.d += e.v * dt;
+      const params = { ...DEFAULT_RIDER, cda: DEFAULT_RIDER.cda * (i.cdaFactor ?? 1), massKg: weightRef.current + BIKE_KG };
+      for (let t = 0; t < elapsed - 1e-6; t += 0.25) {
+        const h = Math.min(0.25, elapsed - t);
+        // Sur une route (mode Parcours, sortie en ligne, course), la vitesse suit toujours la pente de la route,
+        // même en ERG : sinon un cycliste « monte » une côte comme sur le plat.
+        const grade = i.routeActive ? gradeAt(route, e.d) : i.roadGradePct;
+        e.v = stepSpeed(e.v, power, grade, h, params);
+        e.d += e.v * h;
+      }
       const hrFresh = i.hrAt !== undefined ? now - i.hrAt < STALE_MS : fresh;
       const r = rec.current;
       if (r.add({

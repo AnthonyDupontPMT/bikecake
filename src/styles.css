@@ -635,3 +635,7 @@ details.chart-card .legend { font-size: 0.72rem; }
 
 /* Le nom d'une séance ou d'une course est un titre, pas une étiquette */
 .workout > header h2, .race > header h2 { text-transform: none; letter-spacing: -0.01em; font-size: 1.05rem; color: var(--text); font-weight: 650; }
+.salon { display: grid; gap: 10px; margin: 6px 0 14px; padding: 16px; border-radius: 16px; background: #ff5d8f0d; border: 1px solid #ff5d8f2e; }
+.salon .section-label { margin: 0; }
+.salon-count { font-size: 1.1rem; }
+.salon-count b { font-size: 1.6rem; color: var(--brand); }
