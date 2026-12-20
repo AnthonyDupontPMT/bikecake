@@ -312,7 +312,8 @@ h3.small { margin: 12px 0 4px; font-weight: 600; }
 .topbar .btn.settings { margin-left: 8px; }
 
 .world-hint { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.world-msg.failed { background: #3b1b20ee; color: #ffd0d6; font-weight: 500; }
+.world-msg.failed { background: #3b1b20ee; color: #ffd0d6; font-weight: 500; align-content: center; gap: 14px; }
+.world-retry { justify-self: center; padding: 10px 22px; border-radius: 999px; border: 0; background: #fff; color: #3b1b20; font-weight: 700; font-size: 1rem; cursor: pointer; }
 .about dd { overflow-wrap: anywhere; }
 
 /* =====================================================================

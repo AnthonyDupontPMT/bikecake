@@ -16,6 +16,8 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+const isHtml = (res) => (res.headers.get('content-type') || '').includes('text/html');
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -23,10 +25,18 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
   if (url.pathname.includes('/assets/')) {
     e.respondWith(
-      caches.match(req, { ignoreVary: true }).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok) caches.open(CACHE).then((c) => c.put(req, res.clone()));
-        return res;
-      })),
+      caches.match(req, { ignoreVary: true }).then((hit) => {
+        // Une page HTML rangée sous /assets/ (ancienne version absente du serveur) est une fausse copie.
+        if (hit && !isHtml(hit)) return hit;
+        if (hit) caches.open(CACHE).then((c) => c.delete(req));
+        return fetch(req).then((res) => {
+          if (res.ok && !isHtml(res)) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        });
+      }),
     );
     return;
   }

@@ -63,6 +63,6 @@ export function explainWorldError(err: unknown, probe: GlProbe): string {
       : 'Ce navigateur n’a pas WebGL : la 3D ne peut pas s’afficher. Le reste de l’app fonctionne.';
   }
   const m = err instanceof Error ? err.message : String(err);
-  if (/fetch|import|module|Failed to load|Load failed/i.test(m)) return `Le module 3D n’a pas pu se charger (${m}). Rechargez la page ; sinon Réglages → version.`;
+  if (/fetch|import|module|Failed to load|Load failed/i.test(m)) return `Le module 3D n’a pas pu se charger (${m}). Touchez « Réessayer » ; si ça persiste, rechargez la page.`;
   return `La 3D n’a pas pu démarrer (${m}). Essayez Réglages → qualité « Légère ».`;
 }

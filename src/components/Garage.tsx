@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { importWithRetry } from '../lazyModule';
 import { COLORS } from '../../worker/roomCore';
 import type { Profile } from '../online/client';
 import { FRAME_COLORS, HELMET_COLORS, SKIN_TONES, type Look } from '../look';
@@ -48,7 +49,7 @@ export function Garage({ profile, onProfile, look, onLook, realistic, active }: 
     }
     let cancelled = false;
     setMsg('Préparation du vélo…');
-    import('../world/garage3d')
+    importWithRetry(() => import('../world/garage3d'), { autoReload: false })
       .then(({ createGarage }) => createGarage(canvas.current!, { jersey: jerseyRef.current, look: lookRef.current, realistic }))
       .then((x) => {
         if (cancelled) return x.dispose();

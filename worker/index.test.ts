@@ -16,6 +16,15 @@ describe('Worker Strava', () => {
     expect(await res.text()).toBe('app');
   });
 
+  it('répond 404 (pas la page de l’app) pour un fichier /assets/ absent', async () => {
+    assets.fetch.mockImplementationOnce(async () => new Response('<!doctype html>', { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+    const missing = await call('/assets/world3d-ANCIEN.js');
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('cache-control')).toBe('no-store');
+    assets.fetch.mockImplementationOnce(async () => new Response('export {}', { headers: { 'content-type': 'text/javascript' } }));
+    expect((await call('/assets/world3d-NOUVEAU.js')).status).toBe(200);
+  });
+
   it('dit si Strava est configuré, sans jamais renvoyer le secret', async () => {
     const on = await (await call('/api/strava/config')).json();
     expect(on).toEqual({ enabled: true, clientId: '12345' });

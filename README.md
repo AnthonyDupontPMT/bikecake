@@ -102,7 +102,7 @@ npm run dev:worker       # Worker local (Strava, salles en ligne) ; npm run dev 
 npm test                 # tests unitaires (Vitest)
 npm run e2e              # navigateur + faux trainer (dont un faux Bluefy) — avec npm run dev lancé
 npm run dev:worker:test  # Worker local pour les tests en ligne (contrôle « temps impossible » assoupli)
-npm run e2e:online       # en ligne et courses à plusieurs — avec dev et dev:worker:test lancés
+npm run e2e:online       # en ligne, courses à plusieurs et chargement du module 3D — avec dev et dev:worker:test lancés (npm run build avant)
 npm run build            # version publiée dans dist/
 ```
 Le test des finitions (`npm run e2e:prod`) vérifie aussi l'installation et l'ouverture hors ligne sur la version

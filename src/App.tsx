@@ -43,6 +43,7 @@ import { useSensors } from './hooks/useSensors';
 import { useGame } from './game/useGame';
 import { levelFor } from './game/achievements';
 import type { Target } from './ble/types';
+import { rememberScreen, resumeScreen, setReloadBlocker } from './lazyModule';
 
 const STALE_MS = 3000;
 
@@ -53,7 +54,11 @@ export default function App() {
   const [gear, setGear] = useState<number | undefined>(undefined);
   const [quality, setQualityState] = useState<Quality>(loadQuality);
   // On arrive sur l'accueil ; un lien d'invitation (?groupe=CODE) ouvre directement « En ligne ».
-  const [screen, setScreen] = useState<Screen>(() => (typeof location !== 'undefined' && new URLSearchParams(location.search).has('groupe') ? 'online' : 'home'));
+  const [screen, setScreen] = useState<Screen>(() =>
+    typeof location !== 'undefined' && new URLSearchParams(location.search).has('groupe') ? 'online' : ((resumeScreen() as Screen | null) ?? 'home'),
+  );
+  // Gardé pour le rechargement automatique (module 3D) : on revient sur l'écran où l'on était.
+  useEffect(() => rememberScreen(screen), [screen]);
   const [look, setLookState] = useState<Look>(loadLook);
   // En ligne : monde libre (tout le monde, par route) ou salon privé (code)
   const [onlineKind, setOnlineKind] = useState<'world' | 'private'>('private');
@@ -75,6 +80,9 @@ export default function App() {
   const avg3 = average(s.history.current.filter((x) => now - x.t <= 3000).map((x) => x.powerW));
   const caps = s.trainer?.capabilities;
   const connected = s.trainerState === 'connected';
+  // Jamais de rechargement automatique (module 3D) avec un trainer branché ou une sortie en cours.
+  const busyRef = useRef(false);
+  useEffect(() => setReloadBlocker(() => busyRef.current), []);
   const routes = useRoutes();
   const [cdaFactor, setCdaFactor] = useState(1);
   // En ligne ou en course, on roule sur la route : la vitesse suit sa pente, quel que soit le mode du trainer.
@@ -198,6 +206,7 @@ export default function App() {
     if (online.status.status === 'online' && online.riders.length > 0) game.unlock('peloton');
   }, [online.status.status, online.riders.length, game.unlock]);
   const seg = useSegments(routes.selected, ride.live.distanceM, ride.state === 'recording', () => game.unlock('pb'));
+  busyRef.current = s.trainerState !== 'disconnected' || ride.state !== 'idle';
   // Arches virtuelles (visibles par soi seul) : repères de la séance, de la course et des segments
   const markers = (() => {
     const out: { id: string; d: number; label: string; color?: string }[] = [];

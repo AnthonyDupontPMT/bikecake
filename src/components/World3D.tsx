@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Route } from '../ride/route';
 import type { World, WorldState } from '../world/world3d';
+import { importWithRetry, reloadForModule } from '../lazyModule';
 import { explainWorldError, probeWebGL, setWorld3DState } from '../world/status';
 import { CAMERA_VIEWS, isCameraView, nextView, type CameraView } from '../world/cameras';
 
@@ -72,6 +73,7 @@ export function World3D({ route, state, hud, quality, initialView }: Props) {
   const world = useRef<World | null>(null);
   const [progress, setProgress] = useState('Chargement de la 3D…');
   const [failed, setFailed] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [immersive, setImmersive] = useState(false);
   const [fps, setFps] = useState(0);
 
@@ -93,7 +95,7 @@ export function World3D({ route, state, hud, quality, initialView }: Props) {
       fail(new Error('WebGL 2 absent'));
       return;
     }
-    import('../world/world3d')
+    importWithRetry(() => import('../world/world3d'))
       .then(({ createWorld }) =>
         createWorld(c, route, () => stateRef.current, (m) => {
           if (cancelled) return;
@@ -113,7 +115,7 @@ export function World3D({ route, state, hud, quality, initialView }: Props) {
       world.current = null;
       setWorld3DState({ state: 'inactive' });
     };
-  }, [route, effective]);
+  }, [route, effective, attempt]);
 
   // N'anime que lorsque la vue est à l'écran (économise la batterie de l'iPad).
   useEffect(() => {
@@ -161,7 +163,14 @@ export function World3D({ route, state, hud, quality, initialView }: Props) {
     <div ref={box} className={`world${immersive ? ' immersive' : ''}`}>
       <canvas ref={canvas} className="world-canvas" aria-label="Vue 3D de la Boucle des Collines" />
       {(progress || failed) && (
-        <div className={`world-msg${failed ? ' failed' : ''}`} role={failed ? 'alert' : undefined}>{failed ?? progress}</div>
+        <div className={`world-msg${failed ? ' failed' : ''}`} role={failed ? 'alert' : undefined}>
+          {failed ?? progress}
+          {failed && (
+            <button type="button" className="world-retry" onClick={() => reloadForModule() || setAttempt((n) => n + 1)}>
+              Réessayer
+            </button>
+          )}
+        </div>
       )}
       <div className="hud">
         <div className="hud-main">

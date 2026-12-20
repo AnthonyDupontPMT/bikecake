@@ -101,6 +101,16 @@ export default {
         return json({ error: 'server_error', message: err instanceof Error ? err.message : String(err) }, 500);
       }
     }
-    return env.ASSETS.fetch(req);
+    const res = await env.ASSETS.fetch(req);
+    // Un fichier /assets/* absent (ancienne version, renommé au déploiement) ne doit pas recevoir
+    // la page de l'app (200 text/html) : le navigateur échouerait à charger le module et le service
+    // worker garderait cette fausse réponse. On répond 404, et l'app se recharge proprement.
+    if (url.pathname.startsWith('/assets/') && (res.headers.get('content-type') ?? '').includes('text/html')) {
+      return new Response('Fichier introuvable (nouvelle version publiée).', {
+        status: 404,
+        headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+      });
+    }
+    return res;
   },
 };
