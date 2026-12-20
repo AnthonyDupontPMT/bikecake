@@ -41,7 +41,14 @@ avec la route en 3D ; elle va d'elle-même au bon écran (séance lancée → Ro
 | **Réglages** | Profil, qualité 3D (légère pour les appareils modestes), **sauvegarde / restauration** de toutes les données, aide. |
 
 **Clavier** : `+` / `-` vitesses, `↑` / `↓` consigne (`Maj` = grand pas), `1`–`5` mode.
-**Zwift Click** : app **BikeControl** en mode « clavier Bluetooth » : bouton + → touche `+`, bouton − → touche `-`.
+**Zwift Click** : écran Rouler, carte « Zwift Click » → « Connecter le Click » (Click v1 et v2, en direct, sans autre app). Ses boutons
+changent les vitesses ; en ERG, Pente ou Résistance, ils montent ou baissent la consigne. Un Click v2 doit parfois
+d'abord être « déverrouillé » une fois dans l'app Zwift, sinon il n'apparaît pas.
+
+### Montrer BikeCake (mode vitrine)
+Sans trainer : adresse de l'app suivie de **`?vitrine`**, ou accueil → « Voir la démo », ou Moi → « Mode vitrine ».
+La 3D en plein écran, un cycliste de démo au pied de la montée avec trois pâtissiers, et les points forts qui
+défilent (toucher pour mettre en pause). « Essayer pour de vrai » ramène à la connexion du trainer.
 
 ### Installer comme une app
 Menu du navigateur → « Installer BikeCake » (Chrome/Edge) ou « Sur l'écran d'accueil ». L'app s'ouvre ensuite
@@ -101,7 +108,8 @@ src/game/       Quêtes, XP, niveaux
 src/hooks/      Logique React (capteurs, sortie, séance, routes, en ligne, course)
 src/components/ Interface
 worker/         Worker Cloudflare : sert l'app, relaie Strava (secret côté serveur), salles en ligne
-e2e/            Tests navigateur (Playwright) avec faux trainer, faux Bluefy, faux Strava
+e2e/            Tests navigateur (Playwright) avec faux trainer, faux Bluefy, faux Strava, faux Click
+docs/           Études (ex. spike-3d-realiste.md : une 3D plus réaliste, gratuite)
 ```
 
 ### Ce qui est vérifié, et comment
@@ -109,6 +117,9 @@ e2e/            Tests navigateur (Playwright) avec faux trainer, faux Bluefy, fa
   « 2 »), pas de filtre par nom (liste vide), pas de `writeValueWithResponse` sur les anciennes versions, une
   seule opération Bluetooth à la fois. `e2e/bluefy-quirks.cjs` reproduit ces écarts, calé sur le vrai profil
   d'un D100 (ERG 50–600 W, résistance 0–10, pas de cadence).
+- Le **Zwift Click** est réécrit à partir de la description publique de son protocole (aucun code repris :
+  les projets existants sont sous licence non commerciale ou sans licence). `e2e/click.cjs` simule un Click v1
+  et un v2 ; il n'a pas été essayé sur un vrai Click.
 - Les fichiers **FIT** sont relus par le SDK officiel de Garmin dans les tests (le SDK n'est pas livré dans l'app).
 - Les pentes de la **3D** sont exactement celles envoyées au trainer.
 - Le **multijoueur** est testé à deux et trois cyclistes sur le vrai Worker et ses Durable Objects, en local.

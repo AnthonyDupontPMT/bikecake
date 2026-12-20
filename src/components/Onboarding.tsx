@@ -10,6 +10,7 @@ interface Props {
   onProfile: (name: string, weightKg: number, ftp: number) => void;
   onConnect: () => void;
   onDemo: () => void;
+  onVitrine: () => void;
   onDone: () => void;
 }
 
@@ -43,7 +44,11 @@ export function Onboarding(p: Props) {
                 Le mode démo marche partout.
               </p>
             )}
-            <button className="btn primary big" onClick={() => setStep(1)}>Commencer</button>
+            <div className="row">
+              <button className="btn primary big" onClick={() => setStep(1)}>Commencer</button>
+              <button className="btn big ghost" onClick={p.onVitrine}>Voir la démo</button>
+            </div>
+            <p className="muted small">« Voir la démo » : BikeCake en vitrine, sans trainer ni réglage — idéal pour le montrer.</p>
           </>
         )}
         {step === 1 && (

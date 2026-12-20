@@ -144,6 +144,12 @@ export function ControlPanel({ trainer, capabilities, enabled, onTargetChange, o
         shift(dir);
         return;
       }
+      // Sans vitesses (ERG, Résistance) : + / − (clavier ou Zwift Click) règlent la consigne.
+      if (dir && (e.key === '+' || e.key === '-') && !override && mode !== 'free' && mode !== 'route') {
+        e.preventDefault();
+        nudge(dir);
+        return;
+      }
       if (override) return;
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();

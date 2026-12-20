@@ -271,6 +271,9 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
       const nx = -Math.sin(p.heading), nz = Math.cos(p.heading);
       e.r.group.position.set(p.x + nx * e.side, p.y + 0.45, p.z + nz * e.side);
       e.r.group.rotation.set(0, -Math.atan2(ahead.z - p.z, ahead.x - p.x), Math.atan2(ahead.y - p.y, 4));
+      // Entre la caméra (9 m derrière) et soi : on le masque plutôt que de boucher la vue.
+      const gapToMe = e.shown - shownD;
+      e.r.group.visible = !(gapToMe < -1.5 && gapToMe > -12);
       e.crank += (Math.min(100, o.v * 10) / 60) * Math.PI * 2 * dt;
       e.r.pedal(e.crank, (o.v * dt) / 0.34);
     }

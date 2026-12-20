@@ -84,7 +84,7 @@ async function run(mode, dir) {
   await p.waitForTimeout(800);
   if (mode === 'no-adv') {
     check(await p.locator('.hint').isVisible(), 'liste vide → conseil « Tous les appareils » affiché');
-    await p.getByRole('button', { name: 'Tous les appareils' }).click();
+    await p.getByRole('button', { name: 'Tous les appareils', exact: true }).click();
   }
   await p.waitForTimeout(2500);
   const card = await p.locator('.device').first().innerText();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BleHeartRate } from '../ble/bleHeartRate';
+import { ZwiftClick } from '../ble/zwiftClick';
 import { BleTrainer, isCancel } from '../ble/bleTrainer';
 import { errMsg } from '../ble/bleSensor';
 import { DemoTrainer } from '../ble/demoTrainer';
@@ -18,6 +19,11 @@ export function useSensors() {
   const [hrm, setHrm] = useState<BleHeartRate | null>(null);
   const [hrState, setHrState] = useState<ConnState>('disconnected');
   const [hrInfo, setHrInfo] = useState<DeviceInfo | null>(null);
+  const [click, setClick] = useState<ZwiftClick | null>(null);
+  const [clickState, setClickState] = useState<ConnState>('disconnected');
+  const [clickInfo, setClickInfo] = useState<{ info: DeviceInfo; version: string | null } | null>(null);
+  const [clickError, setClickError] = useState<string | null>(null);
+  const [clickPresses, setClickPresses] = useState(0);
   const [metrics, setMetrics] = useState<LiveMetrics>({});
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [trainerError, setTrainerError] = useState<string | null>(null);
@@ -154,6 +160,40 @@ export function useSensors() {
     }
   }, [hrm, addLog, appLog]);
 
+  /** Zwift Click : chaque appui sur + / − agit comme les touches + / - (vitesses virtuelles). */
+  const connectClick = useCallback(async (acceptAll = false) => {
+    setClickError(null);
+    try {
+      const c = await ZwiftClick.request({ acceptAll });
+      await click?.disconnect();
+      setClick(c);
+      c.on('log', addLog);
+      c.on('state', (st) => {
+        setClickState(st);
+        setClickInfo({ info: { ...c.info }, version: c.version });
+      });
+      c.onUpdate = () => setClickInfo({ info: { ...c.info }, version: c.version });
+      c.onShift = (dir) => {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: dir > 0 ? '+' : '-', bubbles: true }));
+        setClickPresses((n) => n + 1);
+        setClickInfo({ info: { ...c.info }, version: c.version });
+      };
+      await c.connect();
+      setClickInfo({ info: { ...c.info }, version: c.version });
+    } catch (err) {
+      if (isCancel(err)) return;
+      const msg = `${errMsg(err)}${frameHint(err)}`;
+      appLog('error', `Zwift Click : ${msg}`);
+      setClickError(msg);
+    }
+  }, [click, addLog, appLog]);
+
+  const disconnectClick = useCallback(async () => {
+    await click?.disconnect();
+    setClick(null);
+    setClickInfo(null);
+  }, [click]);
+
   const disconnectHrm = useCallback(async () => {
     await hrm?.disconnect();
     hrmConnected.current = false;
@@ -195,6 +235,12 @@ export function useSensors() {
     disconnectHrm,
     clearLogs: () => setLogs([]),
     knownTrainer: known?.name ?? null,
+    clickState,
+    clickInfo,
+    clickError,
+    clickPresses,
+    connectClick,
+    disconnectClick,
     reconnectKnown,
   };
 }

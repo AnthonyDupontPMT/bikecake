@@ -114,6 +114,11 @@ export function useRide(inp: Inputs) {
     };
   }, []);
 
+  /** Place le cycliste à une distance du parcours (mode vitrine). */
+  const jumpTo = useCallback((d: number) => {
+    eng.current.d = d;
+  }, []);
+
   /** Ramène le cycliste au départ (changement de route). */
   const resetDistance = useCallback(() => {
     eng.current.d = 0;
@@ -210,5 +215,6 @@ export function useRide(inp: Inputs) {
     deleteRide,
     closeSummary: () => setFinished(null),
     resetDistance,
+    jumpTo,
   };
 }

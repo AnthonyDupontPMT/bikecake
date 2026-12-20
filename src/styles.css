@@ -377,7 +377,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 /* Moi */
 .me-head { display: flex; align-items: center; gap: 14px; }
 .me-head h2 { font-size: 1.2rem; }
-.me-head .btn { margin-left: auto; }
+.me-head .me-actions { margin-left: auto; }
 .avatar { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 1.4rem; color: #1a1018; flex: none; }
 
 /* Téléphone */
@@ -444,3 +444,43 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 640px) { .banner { font-size: 0.82rem; padding: 2px 12px; border-radius: 14px; margin-bottom: 0; } }
 @media (max-width: 400px) { .shell .brand { display: none; } .pill { max-width: 60vw; } }
 @media (min-width: 1000px) { .ride-main .tile-big .num { font-size: 2.6rem; } .ride-main .tile .num { font-size: 2rem; } }
+
+/* ---------- Mode vitrine ---------- */
+.vitrine { position: fixed; inset: 0; z-index: 70; background: #0e1821; }
+.vitrine .world { position: absolute; inset: 0; height: auto; border-radius: 0; }
+.vitrine .world-tools { display: none; }
+.vitrine .hud { top: auto; bottom: calc(150px + env(safe-area-inset-bottom)); left: max(16px, env(safe-area-inset-left)); }
+.vt-brand { position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 10px; background: #0e1821cc; padding: 8px 14px 8px 8px; border-radius: 16px; backdrop-filter: blur(8px); }
+.vt-brand span { font-weight: 800; font-size: 1.2rem; background: linear-gradient(90deg, var(--cream), var(--berry)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.vt-brand small { color: var(--muted); }
+.vt-actions { position: absolute; top: max(14px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); display: flex; gap: 8px; }
+.vt-actions .vt-exit { background: #0e1821cc; }
+.vt-card { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(18px, env(safe-area-inset-bottom)); width: min(720px, calc(100% - 32px)); background: #0e1821e6; border: 1px solid #ff5d8f66; border-radius: 20px; padding: 16px 18px 12px; backdrop-filter: blur(10px); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; cursor: pointer; animation: vt-in 0.45s ease-out; }
+@keyframes vt-in { from { opacity: 0; transform: translate(-50%, 14px); } }
+.vt-text strong { font-size: 1.15rem; color: var(--cream); }
+.vt-text p { margin: 4px 0 0; color: #dbe7ee; line-height: 1.4; }
+.vt-visual { min-width: 0; }
+.vt-card .wo-profile { width: 200px; height: 56px; }
+.vt-podium { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; }
+.vt-podium li { display: flex; align-items: center; gap: 6px; }
+.vt-podium i, .vt-dots i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.vt-podium b { margin-left: auto; padding-left: 10px; color: var(--sun); }
+.vt-dots { display: flex; align-items: center; gap: 6px; }
+.vt-dots i { width: 22px; height: 22px; border: 2px solid #0e1821; margin-left: -8px; }
+.vt-dots span { margin-left: 8px; font-size: 0.85rem; }
+.vt-tags { display: flex; flex-wrap: wrap; gap: 6px; max-width: 260px; justify-content: flex-end; }
+.vt-tags span { background: var(--bg2); border-radius: 99px; padding: 4px 10px; font-size: 0.8rem; }
+.vt-tags .big { font-size: 1.2rem; font-weight: 800; width: 36px; text-align: center; }
+.vt-dots-nav { grid-column: 1 / -1; display: flex; gap: 6px; justify-content: center; }
+.vt-dots-nav span { width: 7px; height: 7px; border-radius: 50%; background: #ffffff33; transition: background 0.3s, width 0.3s; }
+.vt-dots-nav .on { background: var(--berry); width: 20px; border-radius: 99px; }
+.vt-paused { grid-column: 1 / -1; text-align: center; font-size: 0.75rem; color: var(--muted); }
+@media (max-width: 640px) {
+  .vt-card { grid-template-columns: 1fr; padding: 14px; }
+  .vt-card .wo-profile { width: 100%; }
+  .vt-tags { justify-content: flex-start; max-width: none; }
+  .vt-brand small { display: none; }
+  .vitrine .hud { bottom: calc(210px + env(safe-area-inset-bottom)); }
+  .vt-actions .btn.primary { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .vt-card { animation: none; } }

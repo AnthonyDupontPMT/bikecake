@@ -4,6 +4,7 @@ import { RidePanel } from './components/RidePanel';
 import { RidesCard } from './components/RidesCard';
 import { RoutePlot } from './components/RoutePlot';
 import { World3D } from './components/World3D';
+import { Vitrine } from './components/Vitrine';
 import { useRide } from './hooks/useRide';
 import { useRoutes } from './hooks/useRoutes';
 import { useOnline } from './hooks/useOnline';
@@ -55,7 +56,9 @@ export default function App() {
   }, []);
   const [modeRequest, setModeRequest] = useState<{ mode: Mode; n: number } | undefined>(undefined);
   const [showSettings, setShowSettings] = useState(false);
-  const [showOnboarding, setShowOnboarding] = useState(() => !isOnboarded());
+  const vitrineInUrl = typeof location !== 'undefined' && new URLSearchParams(location.search).has('vitrine');
+  const [showOnboarding, setShowOnboarding] = useState(() => !isOnboarded() && !vitrineInUrl);
+  const [vitrine, setVitrine] = useState(false);
   const [road, setRoad] = useState<{ grade: number; mode: Mode }>({ grade: 0, mode: 'free' });
   const hasBt = 'bluetooth' in navigator && window.isSecureContext;
   const m = s.metrics;
@@ -163,6 +166,44 @@ export default function App() {
   useLapQuest(ride.state !== 'idle' && road.mode === 'route' && ride.current?.routeId !== undefined, rideDistance,
     useCallbackUnlock(game.unlock, 'lap'), routeLength(ride.route));
 
+  useEffect(() => {
+    if (s.clickPresses > 0) game.unlock('click');
+  }, [s.clickPresses, game.unlock]);
+
+  // ---------- Mode vitrine ----------
+  const startVitrine = useCallback(() => {
+    if (s.trainerState !== 'connected') void s.startDemo();
+    setModeRequest((r) => ({ mode: 'route', n: (r?.n ?? 0) + 1 }));
+    setShowOnboarding(false);
+    go('ride');
+    setVitrine(true);
+    // Au pied de la montée : la plus belle vue (le fraisier géant arrive vite).
+    setTimeout(() => ride.jumpTo(Math.min(2350, routeLength(routes.selected) * 0.25)), 400);
+  }, [s, go, ride, routes.selected]);
+  useEffect(() => {
+    if (vitrineInUrl) startVitrine();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // En vitrine, la vitesse change toute seule de temps en temps (entre 10 et 15).
+  const gearRef = useRef(gear);
+  gearRef.current = gear;
+  useEffect(() => {
+    if (!vitrine) return;
+    const t = setInterval(() => {
+      const g = gearRef.current ?? 12;
+      const dir = g >= 15 ? -1 : g <= 10 ? 1 : Math.random() < 0.5 ? 1 : -1;
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: dir > 0 ? '+' : '-', bubbles: true }));
+    }, 9000);
+    return () => clearInterval(t);
+  }, [vitrine]);
+  const vitrineCompanions = vitrine
+    ? [
+        { id: 'vt-1', name: 'Praline', color: '#ffb347', off: 7, amp: 3, per: 9 },
+        { id: 'vt-2', name: 'Macaron', color: '#c792ea', off: 16, amp: 5, per: 13 },
+        { id: 'vt-3', name: 'Éclair', color: '#6cb8ff', off: 26, amp: 4, per: 7 },
+      ].map((c) => ({ id: c.id, name: c.name, color: c.color, d: ride.live.distanceM + c.off + c.amp * Math.sin(now / 1000 / c.per), v: ride.live.speedMs, at: Date.now() }))
+    : [];
+
   // Navigation automatique : on va là où l'action se passe.
   const woActive = !!wo.player;
   const raceActive = !!race.session;
@@ -207,6 +248,19 @@ export default function App() {
         onDisconnect={s.disconnectHrm}
         disabled={!hasBt}
         error={s.hrError}
+      />
+      <DeviceCard
+        title="Zwift Click"
+        state={s.clickState}
+        info={s.clickInfo?.info}
+        detail={s.clickState === 'connected' ? `${s.clickInfo?.version ? `Click ${s.clickInfo.version} · ` : ''}+ et − passent les vitesses${s.clickPresses ? ` · ${s.clickPresses} appui${s.clickPresses > 1 ? 's' : ''}` : ''}` : undefined}
+        connectLabel="Connecter le Click"
+        onConnect={() => s.connectClick()}
+        onDisconnect={s.disconnectClick}
+        disabled={!hasBt}
+        error={s.clickError}
+        errorHint={<>Réveillez le Click (appuyez sur un bouton : la diode clignote), fermez Zwift et BikeControl, puis réessayez ou « Tous les appareils ».</>}
+        extra={hasBt ? <button className="link" aria-label="Chercher le Click parmi tous les appareils" onClick={() => s.connectClick(true)}>Tous les appareils</button> : undefined}
       />
     </div>
   );
@@ -273,7 +327,7 @@ export default function App() {
                   <button className="btn small primary" onClick={() => setModeRequest((r) => ({ mode: 'route', n: (r?.n ?? 0) + 1 }))}>Passer en Parcours</button>
                 </section>
               )}
-              {road.mode === 'route' && (
+              {road.mode === 'route' && !vitrine && (
                 <section className="card world-card">
                   <ErrorBoundary name="Vue 3D">
                     <World3D
@@ -405,7 +459,10 @@ export default function App() {
               <h2>{online.profile.name}</h2>
               <div className="muted small">{ride.weightKg} kg · FTP {wo.ftp} W · {(wo.ftp / ride.weightKg).toFixed(1)} W/kg</div>
             </div>
-            <button className="btn small ghost" onClick={() => setShowSettings(true)}>Réglages</button>
+            <div className="row me-actions">
+              <button className="btn small" onClick={startVitrine}>Mode vitrine</button>
+              <button className="btn small ghost" onClick={() => setShowSettings(true)}>Réglages</button>
+            </div>
           </div>
           <div className="two-col">
             <ErrorBoundary name="Mes sorties">
@@ -419,6 +476,30 @@ export default function App() {
       </main>
 
       <Toast item={game.toasts[0]} onDone={game.dismissToast} />
+      {vitrine && (
+        <ErrorBoundary name="Vitrine">
+          <Vitrine
+            quality={quality}
+            route={ride.route}
+            state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm, color: online.profile.color, others: vitrineCompanions }}
+            hud={{
+              powerW: trainerStale ? undefined : m.powerW,
+              speedKmh: ride.live.speedMs * 3.6,
+              gradePct: ride.live.routeGradePct,
+              distanceKm: ride.live.distanceM / 1000,
+              gear,
+              heartRateBpm: hrStale ? undefined : m.heartRateBpm,
+            }}
+            onExit={() => setVitrine(false)}
+            onTryForReal={() => {
+              setVitrine(false);
+              if (caps?.source === 'demo') void s.disconnectTrainer();
+              if (!isOnboarded()) setShowOnboarding(true);
+              go('ride');
+            }}
+          />
+        </ErrorBoundary>
+      )}
       {showSettings && (
         <Settings profile={online.profile} onProfile={online.setProfile} weightKg={ride.weightKg} onWeight={ride.setWeight}
           ftp={wo.ftp} onFtp={wo.setFtp} quality={quality} onQuality={(q) => { setQualityState(q); saveQuality(q); }}
@@ -427,7 +508,7 @@ export default function App() {
       {showOnboarding && (
         <Onboarding name={online.profile.name} weightKg={ride.weightKg} ftp={wo.ftp} hasBluetooth={hasBt} isIOS={isIOS()}
           onProfile={(n, w, f) => { online.setProfile({ name: n }); ride.setWeight(w); wo.setFtp(f); }}
-          onConnect={() => s.connectTrainer()} onDemo={s.startDemo}
+          onConnect={() => s.connectTrainer()} onDemo={s.startDemo} onVitrine={startVitrine}
           onDone={() => { setOnboarded(true); setShowOnboarding(false); }} />
       )}
     </div>
