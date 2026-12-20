@@ -18,6 +18,8 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [route
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   await p.addInitScript(fake, 'normal');
+  // Ce test porte sur les routes et segments : 3D légère, pour que le rendu logiciel ne ralentisse pas la sortie
+  await p.addInitScript(() => localStorage.setItem('bikecake.quality.v1', 'low'));
   await p.goto(URL0);
   await p.getByRole('button', { name: 'Rechercher le trainer' }).click();
   await waitConnected(p);

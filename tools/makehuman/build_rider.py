@@ -129,6 +129,24 @@ def along(v, a, b):
 
 
 def cls(v):
+    c = base_cls(v)
+    b = dominant.get(v, 'root')
+    y, x = V[v][1], V[v][0]
+    side = '.L' if x > 0 else '.R'
+    if c == 'jersey':
+        # fermeture éclair devant, bas du maillot, bords de manches : finitions
+        if abs(x) < 0.007 and V[v][2] > head['spine03'][2] and y > hipY + 0.11:
+            return 'zip'
+        if y < hipY + 0.14:
+            return 'trim'
+        if b.startswith(('upperarm', 'shoulder01', 'clavicle')) and along(v, head['upperarm01' + side], head['lowerarm01' + side]) > 0.43:
+            return 'trim'
+    if c == 'shorts' and b.startswith('upperleg') and along(v, head['upperleg01' + side], head['lowerleg01' + side]) > 0.7:
+        return 'trim'
+    return c
+
+
+def base_cls(v):
     b = dominant.get(v, 'root')
     y = V[v][1]
     side = '.L' if V[v][0] > 0 else '.R'
@@ -147,11 +165,11 @@ def cls(v):
     return 'skin'
 
 
-MATS = ['skin', 'jersey', 'shorts', 'sock']
+MATS = ['skin', 'jersey', 'shorts', 'sock', 'trim', 'zip']
 prims = {m: [] for m in MATS}
 for vi, ti, _ in body:
     c = [cls(v) for v in vi]
-    m = max(MATS, key=lambda k: (c.count(k), k == 'jersey'))
+    m = max(MATS, key=lambda k: (c.count(k), k in ('zip', 'trim'), k == 'jersey'))
     prims[m].append((vi, ti))
 
 # sommets uniques (sommet, uv) ; normales lissées sur le sommet d'origine (pas de couture visible)

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import cyclistUrl from './rider/cyclist.glb?url';
+import { knitNormal, poreNormal } from './textures';
 
 export interface HumanTemplate {
   scene: THREE.Group;
@@ -48,6 +49,19 @@ export function loadHuman(): Promise<HumanTemplate> {
 }
 
 /** Cibles de la pose, dans le repère du vélo (+x avant, +y haut, +z droite). */
+// Textures de tissu et de peau, générées une fois (répétées sur les UV MakeHuman)
+let shared: { knit: THREE.Texture; pores: THREE.Texture } | null = null;
+function sharedTextures() {
+  if (!shared) {
+    const knit = knitNormal();
+    knit.repeat.set(90, 90);
+    const pores = poreNormal();
+    pores.repeat.set(24, 24);
+    shared = { knit, pores };
+  }
+  return shared;
+}
+
 export interface HumanTargets {
   saddle: THREE.Vector3;
   /** Chevilles [droite, gauche], pointes de pied, cocottes. */
@@ -79,12 +93,15 @@ export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boo
   root.add(holder);
 
   const mats: THREE.Material[] = [];
-  const skin = new THREE.MeshPhysicalMaterial({ color: '#b97c5a', roughness: 0.52, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color('#ff9f80') });
-  const jersey = new THREE.MeshStandardMaterial({ color: opts.jersey, roughness: 0.72 });
-  const shorts = new THREE.MeshPhysicalMaterial({ color: '#121317', roughness: 0.42, sheen: 0.5, sheenRoughness: 0.4, sheenColor: new THREE.Color('#6a7080') });
-  const sock = new THREE.MeshStandardMaterial({ color: '#efefea', roughness: 0.85 });
-  mats.push(skin, jersey, shorts, sock);
-  const byName: Record<string, THREE.Material> = { skin, jersey, shorts, sock };
+  const tex = sharedTextures();
+  const skin = new THREE.MeshPhysicalMaterial({ color: '#b97c5a', roughness: 0.5, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color('#ff9f80'), normalMap: tex.pores, normalScale: new THREE.Vector2(0.35, 0.35) });
+  const jersey = new THREE.MeshPhysicalMaterial({ color: opts.jersey, roughness: 0.7, sheen: 0.25, sheenRoughness: 0.8, sheenColor: new THREE.Color('#ffffff'), normalMap: tex.knit, normalScale: new THREE.Vector2(0.45, 0.45) });
+  const shorts = new THREE.MeshPhysicalMaterial({ color: '#121317', roughness: 0.38, sheen: 0.6, sheenRoughness: 0.35, sheenColor: new THREE.Color('#7a8090'), normalMap: tex.knit, normalScale: new THREE.Vector2(0.2, 0.2) });
+  const sock = new THREE.MeshStandardMaterial({ color: '#efefea', roughness: 0.9, normalMap: tex.knit, normalScale: new THREE.Vector2(0.6, 0.6) });
+  const trim = new THREE.MeshStandardMaterial({ color: '#1c2333', roughness: 0.6 });
+  const zip = new THREE.MeshStandardMaterial({ color: '#c9ccd2', roughness: 0.3, metalness: 0.8 });
+  mats.push(skin, jersey, shorts, sock, trim, zip);
+  const byName: Record<string, THREE.Material> = { skin, jersey, shorts, sock, trim, zip };
   model.traverse((o) => {
     const m = o as THREE.SkinnedMesh;
     if (!m.isSkinnedMesh) return;

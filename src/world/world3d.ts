@@ -11,6 +11,11 @@ import { asphaltTexture, grassTexture, gravelTexture } from './textures';
 import { loadPhotoKit, type PhotoKit } from './photoMaterials';
 import { loadImpostorAtlas, makeImpostors, type Planting } from './impostors';
 import { loadHuman, type HumanTemplate } from './human3d';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 export interface OtherRider3D {
   id: string;
@@ -73,6 +78,8 @@ export interface WorldOptions {
   /** « low » pour les appareils modestes : moins de pixels, de relief et d'arbres. */
   /** « photo » : textures photo, lumière du ciel ; « high » : belle ; « low » : légère. */
   quality?: 'photo' | 'high' | 'low';
+  /** Faux : ni résolution dynamique ni coupure de l'occlusion (captures en développement). */
+  adaptive?: boolean;
   view?: CameraView;
 }
 
@@ -85,6 +92,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   let ratio = maxRatio;
   renderer.setPixelRatio(ratio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.info.autoReset = false;
   if (!low) {
     // Qualité élevée : rendu « photo » (tons filmiques, ombres douces)
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -509,12 +517,47 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   let cinemaT = 0;
   const roadAt = (d: number) => track.at(d);
 
+  // Photo : post-traitement léger. Occlusion ambiante (ombres de contact : sous le vélo, entre les jambes,
+  // au pied des arbres) calculée depuis la profondeur du rendu principal, puis étalonnage photo (vignette douce,
+  // un peu de contraste). L'occlusion est la première chose coupée si la 3D ralentit.
+  let composer: EffectComposer | null = null;
+  let ao: GTAOPass | null = null;
+  if (photo) {
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    rt.depthTexture = new THREE.DepthTexture(1, 1);
+    composer = new EffectComposer(renderer, rt);
+    composer.addPass(new RenderPass(scene, camera));
+    ao = new GTAOPass(scene, camera, 1, 1, { depthTexture: composer.renderTarget2.depthTexture ?? undefined });
+    ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
+    ao.blendIntensity = 0.85;
+    composer.addPass(ao);
+    composer.addPass(new OutputPass());
+    // après la sortie (valeurs d'écran 0–1) : sinon les hautes lumières du ciel partent en couleurs
+    composer.addPass(new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+        void main(){
+          vec4 c = texture2D(tDiffuse, vUv);
+          vec2 d = vUv - 0.5;
+          c.rgb *= mix(1.0, 0.82, smoothstep(0.25, 0.75, dot(d, d) * 2.2));
+          c.rgb = mix(c.rgb, c.rgb * c.rgb * (3.0 - 2.0 * c.rgb), 0.12);
+          gl_FragColor = c;
+        }`,
+    }));
+    disposers.push(() => composer?.dispose());
+  }
+
   const resize = () => {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) return;
     if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
       renderer.setSize(w, h, false);
+      if (composer) {
+        composer.setPixelRatio(renderer.getPixelRatio());
+        composer.setSize(w, h);
+      }
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     }
@@ -530,8 +573,16 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
       fps = (frames * 1000) / (now - fpsT);
       frames = 0;
       fpsT = now;
-      if (!low) {
-        const next = fps < 28 ? Math.max(0.6, ratio * 0.8) : fps > 50 ? Math.min(maxRatio, ratio * 1.1) : ratio;
+      if (!low && opts.adaptive !== false) {
+        // d'abord l'occlusion ambiante, ensuite la résolution
+        const dropAo = fps < 28 && !!ao?.enabled;
+        if (dropAo && ao) ao.enabled = false;
+        // toujours trop lent à la plus petite résolution : plus de post-traitement du tout
+        if (!dropAo && fps < 28 && ratio <= 0.61 && composer) {
+          composer.dispose();
+          composer = null;
+        }
+        const next = dropAo ? ratio : fps < 28 ? Math.max(0.6, ratio * 0.8) : fps > 50 ? Math.min(maxRatio, ratio * 1.1) : ratio;
         if (Math.abs(next - ratio) > 0.01) {
           ratio = next;
           renderer.setPixelRatio(ratio);
@@ -587,8 +638,10 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     }
     sky.position.copy(camera.position);
     resize();
-    renderer.render(scene, camera);
-    if (import.meta.env.DEV) (window as unknown as { __bikecake3d?: object }).__bikecake3d = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, view: shotView };
+    renderer.info.reset(); // une image = toutes les passes (rendu, occlusion, sortie)
+    if (composer) composer.render();
+    else renderer.render(scene, camera);
+    if (import.meta.env.DEV) (window as unknown as { __bikecake3d?: object }).__bikecake3d = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, view: shotView, ao: !!ao?.enabled, post: !!composer };
   };
   // Hauteur du sol sous la caméra (pour qu'elle ne passe jamais sous le relief), mise en cache.
   const hCache = new Map<string, number>();

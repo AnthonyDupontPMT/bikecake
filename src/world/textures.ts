@@ -114,3 +114,50 @@ export function gravelTexture(): THREE.Texture {
   }
   return finish(c);
 }
+
+/** Carte de relief (normal map) à partir d'une hauteur h(x, y) ∈ [0, 1], répétable. */
+function normalFromHeight(W: number, h: (x: number, y: number) => number, strength: number): THREE.Texture {
+  const [c, g] = canvas(W, W);
+  const H = new Float32Array(W * W);
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) H[y * W + x] = h(x, y);
+  const img = g.createImageData(W, W);
+  const at = (x: number, y: number) => H[((y + W) % W) * W + ((x + W) % W)];
+  for (let y = 0; y < W; y++)
+    for (let x = 0; x < W; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * strength;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
+      const l = Math.hypot(dx, dy, 1);
+      const i = (y * W + x) * 4;
+      img.data[i] = (-dx / l * 0.5 + 0.5) * 255;
+      img.data[i + 1] = (-dy / l * 0.5 + 0.5) * 255;
+      img.data[i + 2] = (1 / l * 0.5 + 0.5) * 255;
+      img.data[i + 3] = 255;
+    }
+  g.putImageData(img, 0, 0);
+  return finish(c, false);
+}
+
+/** Maille de tissu technique (maillot) : petites boucles en V, en rangs. */
+export function knitNormal(): THREE.Texture {
+  const W = 128, cell = 8;
+  return normalFromHeight(W, (x, y) => {
+    const cx = (x % cell) / cell - 0.5, cy = (y % cell) / cell;
+    const v = Math.abs(cx) * 2 - cy * 0.6; // forme en V
+    return 0.5 + 0.5 * Math.cos(v * Math.PI * 1.6) * Math.sin(cy * Math.PI);
+  }, 2.2);
+}
+
+/** Grain de peau : pores et micro-relief doux. */
+export function poreNormal(): THREE.Texture {
+  const W = 256;
+  const r = rng(5);
+  const pores = Array.from({ length: 900 }, () => [r() * W, r() * W, 0.6 + r() * 1.4]);
+  const H = new Float32Array(W * W);
+  for (const [px, py, rad] of pores)
+    for (let dy = -3; dy <= 3; dy++)
+      for (let dx = -3; dx <= 3; dx++) {
+        const d = Math.hypot(dx, dy) / rad;
+        if (d < 1) H[((Math.round(py) + dy + W) % W) * W + ((Math.round(px) + dx + W) % W)] -= (1 - d) * 0.6;
+      }
+  return normalFromHeight(W, (x, y) => H[y * W + x] + 0.15 * Math.sin(x * 0.21 + Math.sin(y * 0.13) * 2), 1.4);
+}

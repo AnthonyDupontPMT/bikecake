@@ -78,6 +78,17 @@ plus réaliste (vêtements texturés) ; relief réel des routes GPX.
 - Coût mesuré (vitrine, 4 cyclistes) : ~290 appels, ~405 k triangles. Peau : couleur unie (sans texture photo,
   le dépôt des peaux MakeHuman n'existe plus) ; visage en partie caché par le casque et les lunettes.
 
+## Étape 4 (livrée) : tenue et post-traitement (qualité Photo)
+
+- **Tenue** : maille du maillot en relief et léger velouté, cuissard en lycra brillant, chaussettes tricotées,
+  grain de peau (cartes de relief générées en code) ; fermeture éclair, bas du maillot, bords de manches et
+  bas du cuissard d'une autre couleur.
+- **Post-traitement** : occlusion ambiante (ombres de contact) calculée depuis la profondeur du rendu
+  principal (les arbres-imposteurs restent justes), puis étalonnage photo (vignette douce, contraste) après la
+  sortie. Anticrénelage multi-échantillons conservé.
+- **Fluidité** : sous 28 i/s, l'occlusion est coupée d'abord, puis la résolution baisse ; à la plus petite
+  résolution, plus de post-traitement du tout ; enfin, repli vers Belle comme avant.
+
 ## Recommandation, par étapes
 
 1. **Lumière** (½ journée) : ciel physique, soleil bas, tone mapping AgX, brouillard de la couleur du ciel.

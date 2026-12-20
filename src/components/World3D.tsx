@@ -99,7 +99,7 @@ export function World3D({ route, state, hud, quality, initialView }: Props) {
           if (cancelled) return;
           setProgress(m);
           if (m) setWorld3DState({ state: 'loading', step: m });
-        }, { quality: effective, view: viewRef.current }),
+        }, { quality: effective, view: viewRef.current, adaptive: !NO_FALLBACK }),
       )
       .then((w) => {
         if (cancelled) return w.dispose();
