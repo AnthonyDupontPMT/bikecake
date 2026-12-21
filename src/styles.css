@@ -1079,3 +1079,6 @@ html.in-ride, html.in-ride body { overflow: hidden; }
 .name-bad { color: #c0392b; font-weight: 600; }
 .account-rename, .account-create { display: grid; gap: 8px; margin: 8px 0; }
 .account-name { color: #e0336a; }
+.ob-explain { background: #f6f3ff; border-radius: 12px; padding: 10px 12px; margin: 10px 0 4px; font-size: 0.82rem; line-height: 1.4; color: #3b3550; }
+.ob-explain p { margin: 0 0 6px; }
+.ob-explain p:last-child { margin: 0; }

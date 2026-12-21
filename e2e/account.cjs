@@ -127,7 +127,23 @@ const card = (p) => p.locator('.account');
   const free = await A.evaluate(async (n) => (await (await fetch('/api/auth/name', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: n }) })).json()).available, NEW);
   check(free === true, 'compte supprimé : son nom redevient libre');
 
-  const errs = [...A.errors, ...B.errors, ...C.errors, ...D.errors];
+  // E : premier lancement avec création de compte : l'écran « Ton profil » reprend le nom du compte, explique la FTP
+  // et peut être passé
+  const E = await device(b, { 'bikecake.onboarded.v1': '0' });
+  const NE = `Onb ${Date.now().toString(36).slice(-4)}`;
+  await welcome(E).getByRole('button', { name: 'Créer mon compte' }).click();
+  await welcome(E).getByLabel('Nom de cycliste').fill(NE);
+  await E.waitForFunction(() => /libre/.test(document.querySelector('.name-hint')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
+  await welcome(E).getByRole('button', { name: 'Créer mon compte' }).click();
+  await E.waitForTimeout(2500);
+  const ob = E.getByRole('dialog', { name: 'Bienvenue dans BikeCake' });
+  const obText = await ob.innerText().catch(() => '');
+  check(new RegExp(`Ton profil, ${NE}`).test(obText) && !(await E.locator('#ob-name').count()), 'profil après création du compte : nom du compte repris, pas redemandé');
+  check(/une heure/.test(obText) && /séances/.test(obText), 'profil : la FTP est expliquée');
+  await ob.getByRole('button', { name: 'Passer cette étape' }).click();
+  check(/Ton home trainer/.test(await ob.innerText()), 'profil : « Passer cette étape » mène à l’étape suivante');
+
+  const errs = [...A.errors, ...B.errors, ...C.errors, ...D.errors, ...E.errors];
   check(errs.length === 0, `aucune erreur JavaScript ${errs.join(' ')}`);
   await b.close();
 })();

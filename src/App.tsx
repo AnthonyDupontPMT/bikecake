@@ -923,7 +923,7 @@ export default function App() {
       )}
       {showWelcome && <Welcome account={account} onGuest={() => setGuest(true)} suggested={online.profile.name} />}
       {showOnboarding && !showWelcome && (
-        <Onboarding nameLocked={!!accountName} name={online.profile.name} weightKg={ride.weightKg} ftp={wo.ftp} hasBluetooth={hasBt} isIOS={isIOS()}
+        <Onboarding nameLocked={!!accountName} name={accountName ?? online.profile.name} weightKg={ride.weightKg} ftp={wo.ftp} hasBluetooth={hasBt} isIOS={isIOS()}
           onProfile={(n, w, f) => { setProfile({ name: n }); ride.setWeight(w); wo.setFtp(f); }}
           onConnect={() => s.connectTrainer()} onDemo={s.startDemo} onVitrine={startVitrine}
           onDone={() => { setOnboarded(true); setShowOnboarding(false); }} />

@@ -15,18 +15,22 @@ interface Props {
   onDone: () => void;
 }
 
+const DEFAULT_FTP = 200;
+
 /** Accueil en quatre étapes, au premier lancement (et depuis les Réglages). */
 export function Onboarding(p: Props) {
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(p.nameLocked ? 1 : 0);
   const [name, setName] = useState(p.name === 'Cycliste' ? '' : p.name);
   const [weight, setWeight] = useState(String(p.weightKg));
   const [ftp, setFtp] = useState(String(p.ftp));
   const [unknownFtp, setUnknownFtp] = useState(false);
 
-  const saveProfile = () => {
+  const saveProfile = (skip = false) => {
     const w = Number(weight);
     const f = Number(ftp);
-    p.onProfile(name.trim() || 'Cycliste', w >= 30 && w <= 200 ? w : p.weightKg, unknownFtp ? 200 : f >= 50 && f <= 600 ? f : p.ftp);
+    const n = p.nameLocked ? p.name : name.trim() || 'Cycliste';
+    if (skip) p.onProfile(n, p.weightKg, p.ftp);
+    else p.onProfile(n, w >= 30 && w <= 200 ? w : p.weightKg, unknownFtp ? DEFAULT_FTP : f >= 50 && f <= 600 ? f : p.ftp);
     setStep(2);
   };
 
@@ -54,20 +58,29 @@ export function Onboarding(p: Props) {
         )}
         {step === 1 && (
           <>
-            <h2>Ton profil</h2>
-            <p className="muted small">Pour la vitesse virtuelle (poids) et les séances (FTP). Modifiable plus tard dans les Réglages.</p>
+            <h2>{p.nameLocked ? `Ton profil, ${p.name}` : 'Ton profil'}</h2>
+            <p className="muted small">Deux chiffres pour un jeu plus juste. Tu peux passer : tout se change plus tard dans les Réglages.</p>
             <div className="form-grid">
-              <label htmlFor="ob-name">Ton nom</label>
-              <input id="ob-name" className="text" value={name} maxLength={20} placeholder="Cycliste" readOnly={!!p.nameLocked} onChange={(e) => setName(e.target.value)} />
+              {!p.nameLocked && (
+                <>
+                  <label htmlFor="ob-name">Ton nom</label>
+                  <input id="ob-name" className="text" value={name} maxLength={20} placeholder="Cycliste" onChange={(e) => setName(e.target.value)} />
+                </>
+              )}
               <label htmlFor="ob-weight">Poids (kg)</label>
               <input id="ob-weight" className="text" type="number" inputMode="numeric" value={weight} onChange={(e) => setWeight(e.target.value)} />
               <label htmlFor="ob-ftp">FTP (W)</label>
-              <input id="ob-ftp" className="text" type="number" inputMode="numeric" value={ftp} disabled={unknownFtp} onChange={(e) => setFtp(e.target.value)} />
+              <input id="ob-ftp" className="text" type="number" inputMode="numeric" value={unknownFtp ? String(DEFAULT_FTP) : ftp} disabled={unknownFtp} onChange={(e) => setFtp(e.target.value)} />
             </div>
-            <label className="check"><input type="checkbox" checked={unknownFtp} onChange={(e) => setUnknownFtp(e.target.checked)} /> Je ne connais pas ma FTP (200 W pour commencer ; le « Test FTP » la mesure)</label>
+            <div className="ob-explain">
+              <p><b>Poids</b> : en montée, plus on est léger, plus on va vite. Il sert à calculer ta vitesse dans le jeu.</p>
+              <p><b>FTP</b> (« seuil de puissance ») : la puissance, en watts, que tu peux tenir environ <b>une heure</b>. Les séances s’en servent pour doser l’effort : « 5 min à 90 % » veut dire 90 % de ta FTP. Repère : 150 à 250 W pour la plupart des cyclistes.</p>
+            </div>
+            <label className="check"><input type="checkbox" checked={unknownFtp} onChange={(e) => setUnknownFtp(e.target.checked)} /> Je ne connais pas ma FTP : commencer avec {DEFAULT_FTP} W (le « Test FTP » de 20 min la mesurera)</label>
             <div className="row">
               <button className="btn ghost" onClick={() => setStep(0)}>Retour</button>
-              <button className="btn primary" onClick={saveProfile}>Continuer</button>
+              <button className="btn primary" onClick={() => saveProfile()}>Continuer</button>
+              <button className="link" onClick={() => saveProfile(true)}>Passer cette étape</button>
             </div>
           </>
         )}
