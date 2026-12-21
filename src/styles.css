@@ -795,10 +795,10 @@ input.text, .weight input, .ftp input, .block-row input, .block-row select, .rac
 }
 
 /* Tuiles : entrées de l'accueil et modes solo */
-.entry-solo, .solo-routes { background: linear-gradient(140deg, #34c38f, #138a6b); }
+.entry-solo, .solo-ride { background: linear-gradient(140deg, #34c38f, #138a6b); }
 .entry-world { background: linear-gradient(140deg, #5b8def, #3a55d6); }
 .entry-private { background: linear-gradient(140deg, #ff6b9a, #e0336a); }
-.solo-workouts { background: linear-gradient(140deg, #ffa940, #f06d22); }
+.solo-workout { background: linear-gradient(140deg, #ffa940, #f06d22); }
 .solo-race { background: linear-gradient(140deg, #9a6bff, #6a3fd6); }
 .entry-solo, .entry-world, .entry-private { min-height: 220px; }
 

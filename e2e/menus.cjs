@@ -26,6 +26,9 @@ const current = (p) => p.locator('.screen:not([hidden]) .stepper [aria-current="
   // Étapes : Solo → Balade → Départ
   await p.locator('.screen[aria-label="Accueil"] .mode-grid').getByRole('button', { name: 'Solo', exact: true }).click();
   check(/Activité/.test(await current(p)), 'étape 2 : Activité');
+  // Les tuiles d'activité ont leur couleur (pas de tuile pâle, comme désactivée)
+  const bgs = await p.locator('.screen[aria-label="Solo"] .mode-tile').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundImage));
+  check(bgs.length === 3 && bgs.every((x) => x.includes('gradient')), `tuiles Balade, Entraînement, Course en couleur (${bgs.length})`);
   await p.locator('.screen[aria-label="Solo"] .mode-grid').getByRole('button', { name: 'Entraînement', exact: true }).click();
   check(/Départ/.test(await current(p)), 'étape 3 : Départ');
   const cards = await p.locator('.world-card-btn').count();

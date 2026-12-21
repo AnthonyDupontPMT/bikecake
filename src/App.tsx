@@ -572,7 +572,7 @@ export default function App() {
   const stepper = (cur: number) => (
     <Stepper steps={[ENTRY_TITLE[entry], ACTIVITY_TITLE[activity], 'Départ', activity === 'workout' ? 'Séance' : activity === 'race' ? 'Course' : 'Salon']
       .slice(0, cur === 1 ? 4 : hasDetails ? 4 : 3)
-      .map((label, i) => ({ label: i === 1 && cur === 1 ? 'Activité' : label, state: i < cur ? 'done' : i === cur ? 'current' : 'todo', onClick: [() => go('home'), () => go('mode'), () => go('route')][i] }))} />
+      .map((label, i) => ({ label: cur === 1 && i === 1 ? 'Activité' : cur === 1 && i === 3 ? 'Détails' : label, state: i < cur ? 'done' : i === cur ? 'current' : 'todo', onClick: [() => go('home'), () => go('mode'), () => go('route')][i] }))} />
   );
   // Départ rapide (bouton « Rouler » de l'accueil) : balade solo sur la route choisie
   const quickRide = () => {
