@@ -993,7 +993,11 @@ input.text, .weight input, .ftp input, .block-row input, .block-row select, .rac
 .ride-panel .ride-top { flex-direction: column; align-items: stretch; gap: 8px; }
 .ride-panel .ride-top-text b { white-space: normal; }
 .ride-panel .ride-top-actions { justify-content: flex-start; }
-.ride-panel .panel-close { margin-left: auto; }
+.ride-panel .panel-close { margin-left: auto; display: grid; place-items: center; width: 46px; height: 46px; flex: none; border: none; border-radius: 50%;
+  background: linear-gradient(135deg, #ff5d8f, #ff8a5c); color: #fff; font-size: 1.3rem; font-weight: 900; cursor: pointer; box-shadow: 0 6px 16px #ff5d8f55; }
+.ride-panel .panel-close:active { transform: scale(0.94); }
+/* Sur téléphone, le menu couvre la route : un gros bouton pour y revenir, toujours visible en bas */
+.ride-panel .panel-back { position: sticky; bottom: 0; width: 100%; margin-top: 16px; z-index: 2; box-shadow: 0 -10px 24px #f6f3ee; }
 @media (max-width: 700px) {
   .ov-profile .route-head .muted { display: none; }
   .ov-riders li:nth-child(n + 6) { display: none; }

@@ -51,6 +51,8 @@ const current = (p) => p.locator('.screen:not([hidden]) .stepper [aria-current="
   await passLoading(p);
   check(await p.locator('.screen[aria-label="Rouler"]').isVisible() && /Enregistrement/.test(await p.locator('.ride').innerText()), 'départ rapide : on roule, la sortie s’enregistre');
   await p.waitForTimeout(1500);
+  await p.locator('.ride-panel').getByRole('button', { name: 'Retour à la route ›' }).click();
+  check(!(await p.locator('.ride-panel').isVisible()), 'menu de la sortie : « Retour à la route » le ferme');
   await endRide(p);  // le menu de la sortie est resté ouvert (Terminer s'y trouve)
   // Une autre route ensuite : la 3D doit s'afficher, menu fermé (sur iPhone, il couvrait la route)
   await p.locator('.navbar').getByRole('button', { name: 'Accueil', exact: true }).click();

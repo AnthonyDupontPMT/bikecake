@@ -673,7 +673,7 @@ export default function App() {
               <button className="btn ghost" onClick={() => go('home')} title="La sortie continue : « En selle » y ramène">‹ Accueil</button>
               <button className="btn ghost" onClick={() => setShowSettings(true)}>Réglages</button>
               {riding && <button className="btn stop" onClick={() => setConfirmEnd(true)}>{race.session ? 'Abandonner' : 'Terminer'}</button>}
-              <button className="icon-btn panel-close" onClick={() => setPanel(false)} aria-label="Fermer le menu">✕</button>
+              <button className="panel-close" onClick={() => setPanel(false)} aria-label="Fermer le menu" title="Fermer le menu (Échap)"><span aria-hidden="true">✕</span></button>
             </div>
           </div>
           <div className="ride-layout">
@@ -727,6 +727,7 @@ export default function App() {
               )}
             </div>
           </div>
+            <button className="btn primary big panel-back" onClick={() => setPanel(false)}>Retour à la route ›</button>
           </div>
         </section>
 
