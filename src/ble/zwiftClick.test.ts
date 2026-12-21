@@ -30,6 +30,8 @@ describe('Zwift Click : décodage', () => {
     expect(parseClick(v2(RIDE_MASK.plus))).toEqual({ kind: 'buttons', buttons: { plus: true, minus: false } });
     expect(parseClick(v2(RIDE_MASK.minus))).toEqual({ kind: 'buttons', buttons: { plus: false, minus: true } });
     expect(parseClick(Uint8Array.from([MSG.ride]))).toEqual({ kind: 'other', type: MSG.ride });
+    // flèches et boutons A / B / Y / Z (Click v2)
+    expect(parseClick(v2(RIDE_MASK.up | RIDE_MASK.a))).toEqual({ kind: 'buttons', buttons: { plus: false, minus: false, nav: { up: true, a: true } } });
   });
   it('réponse à la poignée de main, batterie, messages vides', () => {
     expect(parseClick(Uint8Array.from([...RIDE_ON, 0x01, 0x03]))).toEqual({ kind: 'hello', version: 'v1' });
@@ -44,6 +46,10 @@ describe('Zwift Click : décodage', () => {
     expect(d.push({ plus: false, minus: false })).toEqual([]);
     expect(d.push({ plus: false, minus: true })).toEqual([-1]);
     expect(d.push({ plus: true, minus: true })).toEqual([1]);
+    d.push({ plus: false, minus: false, nav: { left: true } });
+    expect(d.navPressed).toEqual(['left']);
+    d.push({ plus: false, minus: false, nav: { left: true, b: true } });
+    expect(d.navPressed).toEqual(['b']);
   });
 });
 

@@ -1,6 +1,6 @@
 // Zwift Click : faux Click v1 et v2 (protocole réel : « RideOn », trames 0x37 / 0x23) branchés en
 // Web Bluetooth ; + et − passent les vitesses. Lancer `npm run dev` puis `node e2e/click.cjs`.
-const { waitConnected } = require('./nav.cjs');
+const { waitConnected, nav } = require('./nav.cjs');
 const { chromium } = require('playwright');
 const { fake, IPAD_UA } = require('./bluefy-quirks.cjs');
 
@@ -26,6 +26,11 @@ const fakeClick = (version) => {
   const frame = (plus, minus) => version === 1
     ? [0x37, ...(plus ? [] : [0x08, 0x01]), ...(minus ? [] : [0x10, 0x01])]
     : [0x23, 0x08, ...varint((0xffffffff ^ ((plus ? 0x1000 : 0) | (minus ? 0x100 : 0))) >>> 0)];
+  // v2 : un bouton de navigation (masque RideButtonMask : flèches 0x1–0x8, A 0x10, B 0x20, Y 0x40, Z 0x80)
+  window.__clickNav = (mask) => {
+    chars.async.push([0x23, 0x08, ...varint((0xffffffff ^ mask) >>> 0)]);
+    setTimeout(() => chars.async.push(frame(false, false)), 60);
+  };
   window.__clickPress = (btn) => {
     chars.async.push(frame(btn === '+', btn === '-'));
     setTimeout(() => chars.async.push(frame(false, false)), 60);
@@ -75,6 +80,36 @@ async function run(version) {
   await p.waitForTimeout(800);
   check(/155\s*W/.test(await p.locator('.setpoint').innerText()), `v${version} : en ERG, + sur le Click → 155 W`);
   check((await p.locator('.quests .done').allTextContents()).join(' ').includes('Déclic'), `v${version} : quête « Déclic »`);
+  if (version === 2) {
+    // Naviguer dans l'app avec les flèches et les boutons du Click v2
+    const NAV = { left: 0x1, up: 0x2, right: 0x4, down: 0x8, a: 0x10, b: 0x20, y: 0x40 };
+    const press = async (k) => { await p.evaluate((m) => window.__clickNav(m), NAV[k]); await p.waitForTimeout(250); };
+    await nav(p, 'Accueil');
+    await press('y');
+    const focused = () => p.evaluate(() => document.activeElement?.getAttribute('aria-label') || document.activeElement?.textContent?.trim().slice(0, 40));
+    check((await focused()) === 'Accueil' && await p.evaluate(() => document.documentElement.classList.contains('kbd-nav')), 'v2 : Y → le menu principal (Accueil) est sélectionné, anneau visible');
+    await press('down');
+    check((await focused()) === 'Garage', 'v2 : flèche ↓ → Garage sélectionné');
+    await press('a');
+    await p.waitForTimeout(400);
+    check(await p.locator('section.screen[aria-label="Garage"]').isVisible(), 'v2 : A → écran Garage ouvert');
+    await press('up');
+    check((await focused()) === 'Accueil', 'v2 : flèche ↑ → retour sur Accueil');
+    await press('a');
+    await p.waitForTimeout(400);
+    await press('right');
+    const f1 = await focused();
+    check(!!f1 && f1 !== 'Accueil', `v2 : flèche → entre dans l’écran (« ${f1} »)`);
+    // Dans une fenêtre : B ferme / revient
+    await p.getByRole('button', { name: /Réglages/ }).first().click().catch(() => {});
+    await p.waitForTimeout(400);
+    const dlg = p.locator('[aria-modal="true"]');
+    if (await dlg.count()) {
+      await press('b');
+      await p.waitForTimeout(400);
+      check(!(await dlg.count()), 'v2 : B → la fenêtre ouverte se ferme');
+    }
+  }
   check(errors.length === 0, `v${version} : aucune erreur JavaScript ${errors.join(' ')}`);
   await b.close();
 }

@@ -11,7 +11,8 @@
 //   0x37 (Click v1) : champ 1 = bouton +, champ 2 = bouton −, valeur 0 = APPUYÉ, 1 = relâché
 //                     (protobuf : un champ absent vaut 0, donc « appuyé »).
 //   0x23 (Click v2, Zwift Ride) : champ 1 = masque de boutons, un bit À 0 = bouton APPUYÉ ;
-//                     + = 0x1000 (SHFT_UP_R), − = 0x100 (SHFT_UP_L).
+//                     + = 0x1000 (SHFT_UP_R), − = 0x100 (SHFT_UP_L) ; flèches gauche 0x1, haut 0x2,
+//                     droite 0x4, bas 0x8 ; A 0x10, B 0x20, Y 0x40, Z 0x80 (pour naviguer dans l'app).
 //   0x19 : batterie (2e octet du message, en %). 0x15 : message vide (rien ne se passe).
 
 import { BleSensor, errMsg } from './bleSensor';
@@ -25,11 +26,16 @@ export const ZWIFT_SYNC_TX = '00000004-19ca-4651-86e5-fa29dcdd09d1';
 export const RIDE_ON = [0x52, 0x69, 0x64, 0x65, 0x4f, 0x6e];
 
 export const MSG = { click: 0x37, ride: 0x23, battery: 0x19, empty: 0x15 } as const;
-export const RIDE_MASK = { plus: 0x1000, minus: 0x100 } as const;
+export const RIDE_MASK = { plus: 0x1000, minus: 0x100, left: 0x1, up: 0x2, right: 0x4, down: 0x8, a: 0x10, b: 0x20, y: 0x40, z: 0x80 } as const;
+
+/** Boutons de navigation (Click v2 / Zwift Ride) en plus de + et −. */
+export const NAV_BUTTONS = ['left', 'up', 'right', 'down', 'a', 'b', 'y', 'z'] as const;
+export type NavButton = (typeof NAV_BUTTONS)[number];
 
 export interface ClickButtons {
   plus: boolean;
   minus: boolean;
+  nav?: Partial<Record<NavButton, boolean>>;
 }
 
 /** Lit les champs « varint » d'un message protobuf (les seuls utilisés ici). */
@@ -81,7 +87,9 @@ export function parseClick(bytes: Uint8Array): ClickEvent {
     const f = readVarintFields(bytes, 1);
     const map = f.get(1);
     if (map === undefined) return { kind: 'other', type };
-    return { kind: 'buttons', buttons: { plus: (map & RIDE_MASK.plus) === 0, minus: (map & RIDE_MASK.minus) === 0 } };
+    const nav: Partial<Record<NavButton, boolean>> = {};
+    for (const k of NAV_BUTTONS) if ((map & RIDE_MASK[k]) === 0) nav[k] = true;
+    return { kind: 'buttons', buttons: { plus: (map & RIDE_MASK.plus) === 0, minus: (map & RIDE_MASK.minus) === 0, ...(Object.keys(nav).length ? { nav } : {}) } };
   }
   if (type === MSG.battery && bytes.length >= 3) return { kind: 'battery', pct: bytes[2] };
   return { kind: 'other', type };
@@ -90,10 +98,13 @@ export function parseClick(bytes: Uint8Array): ClickEvent {
 /** Transforme l'état des boutons en appuis : seulement au moment où un bouton s'enfonce. */
 export class ShiftDetector {
   private last: ClickButtons = { plus: false, minus: false };
+  /** Boutons de navigation enfoncés depuis le dernier état (remplis par push). */
+  navPressed: NavButton[] = [];
   push(b: ClickButtons): (1 | -1)[] {
     const out: (1 | -1)[] = [];
     if (b.plus && !this.last.plus) out.push(1);
     if (b.minus && !this.last.minus) out.push(-1);
+    this.navPressed = NAV_BUTTONS.filter((k) => b.nav?.[k] && !this.last.nav?.[k]);
     this.last = b;
     return out;
   }
@@ -107,6 +118,8 @@ export class ZwiftClick extends BleSensor {
   private detector = new ShiftDetector();
   private rawLogged = 0;
   onShift: (dir: 1 | -1) => void = () => undefined;
+  /** Flèches, A, B, Y, Z (Click v2) : un appui. */
+  onNav: (b: NavButton) => void = () => undefined;
   /** Appelé quand la version ou la batterie change (pour rafraîchir l'affichage). */
   onUpdate: () => void = () => undefined;
 
@@ -164,6 +177,10 @@ export class ZwiftClick extends BleSensor {
       for (const dir of this.detector.push(ev.buttons)) {
         this.log('info', `Click : bouton ${dir > 0 ? '+' : '−'}`);
         this.onShift(dir);
+      }
+      for (const nb of this.detector.navPressed) {
+        this.log('info', `Click : bouton ${nb.length === 1 ? nb.toUpperCase() : nb}`);
+        this.onNav(nb);
       }
     }
   }
