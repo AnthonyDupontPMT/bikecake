@@ -73,9 +73,9 @@ const FORMATS = [
     await p.locator('.wo-list li', { hasText: 'Récupération active' }).getByRole('button', { name: 'Lancer' }).click();
     const wl = await p.locator('.world-loading').boundingBox().catch(() => null);
     check(wl && wl.width <= vp.width + 1, `${name} : écran de chargement du monde à la taille de l’écran`);
-    await passLoading(p);
+    await passLoading(p, 120_000, { menu: false });
     await p.waitForTimeout(800);
-    check((await p.locator('.nav-item.active').innerText()).includes('En selle') && await p.locator('.workout.playing').isVisible(), `${name} : lancer une séance amène sur Rouler (« En selle »), séance visible`);
+    check((await p.locator('.nav-item.active').innerText()).includes('En selle') && await p.locator('.ov-workout').isVisible() && !(await p.locator('.ride-panel').isVisible()), `${name} : lancer une séance amène sur Rouler (« En selle ») : la route et la séance au tableau de bord, menu fermé`);
     await p.waitForTimeout(13_000); // une sortie est enregistrée à partir de 10 s
     await endRide(p, { keepFinish: true });
     const fb = await p.locator('.finish').boundingBox().catch(() => null);

@@ -837,6 +837,8 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
       rider.dispose();
       others.forEach((e) => e.r.dispose());
       renderer.dispose();
+      // Libère tout de suite le contexte WebGL (iOS en limite le nombre et la mémoire) ; une nouvelle 3D aura sa toile
+      renderer.forceContextLoss();
     },
   };
 }

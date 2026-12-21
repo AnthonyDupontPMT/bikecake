@@ -190,7 +190,7 @@ export function World3D({ route, state, hud, quality, initialView, game, overlay
 
   return (
     <div ref={box} className={`world${immersive ? ' immersive' : ''}${game ? ' game' : ''}${game && menuOpen ? ' menu-open' : ''}`}>
-      <canvas key={attempt} ref={canvas} className="world-canvas" aria-label="Vue 3D de la Boucle des Collines" />
+      <canvas key={`${route.id}-${effective}-${attempt}`} ref={canvas} className="world-canvas" aria-label="Vue 3D de la Boucle des Collines" />
       {(progress || failed) && (
         <div className={`world-msg${failed ? ' failed' : ''}`} role={failed ? 'alert' : undefined}>
           {failed ?? progress}

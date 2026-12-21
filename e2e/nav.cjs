@@ -53,11 +53,19 @@ async function pickSelectedRoute(p) {
 }
 
 /** Attend la fin de l'écran de chargement du monde (part tout seul quand tout est prêt ; sinon on appuie). */
-async function passLoading(p, timeout = 120_000) {
+/**
+ * L'app ferme le menu de la sortie au départ (la route d'abord) ; les tests le rouvrent pour atteindre consigne,
+ * séance, course… (menu: false pour vérifier l'arrivée telle que la voit le cycliste).
+ */
+async function passLoading(p, timeout = 120_000, { menu = true } = {}) {
   const t0 = Date.now();
   while (Date.now() - t0 < timeout) {
     const dlg = p.locator('.world-loading');
-    if (!(await dlg.count())) return true;
+    if (!(await dlg.count())) {
+      await p.waitForTimeout(200);
+      if (menu && (await p.locator('.screen[aria-label="Rouler"]').isVisible())) await openPanel(p);
+      return true;
+    }
     const go = dlg.locator('.wl-actions .btn.primary');
     if (await go.isEnabled().catch(() => false) && Date.now() - t0 > 3000) {
       await go.click({ timeout: 5000 }).catch(() => {});

@@ -51,6 +51,14 @@ const current = (p) => p.locator('.screen:not([hidden]) .stepper [aria-current="
   await passLoading(p);
   check(await p.locator('.screen[aria-label="Rouler"]').isVisible() && /Enregistrement/.test(await p.locator('.ride').innerText()), 'départ rapide : on roule, la sortie s’enregistre');
   await p.waitForTimeout(1500);
+  await endRide(p);  // le menu de la sortie est resté ouvert (Terminer s'y trouve)
+  // Une autre route ensuite : la 3D doit s'afficher, menu fermé (sur iPhone, il couvrait la route)
+  await p.locator('.navbar').getByRole('button', { name: 'Accueil', exact: true }).click();
+  await p.getByRole('button', { name: 'Changer de route' }).click();
+  await p.locator('.screen[aria-label="Départ"] li', { hasText: 'Col du Belvédère' }).getByRole('button', { name: /Partir d’ici/ }).click();
+  await passLoading(p, 120_000, { menu: false });
+  await p.waitForFunction(() => !document.querySelector('.world .world-msg'), null, { timeout: 90_000 }).catch(() => {});
+  check(!(await p.locator('.ride-panel').isVisible()) && await p.locator('.world-canvas').isVisible() && !(await p.locator('.world .world-msg').count()), 'route suivante : la 3D s’affiche, le menu de la sortie est fermé');
   await endRide(p);
 
   // Garde-fou mémoire : la page redémarre juste après l'entrée en selle (comme iOS quand la mémoire manque)

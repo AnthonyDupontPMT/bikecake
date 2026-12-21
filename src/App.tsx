@@ -343,6 +343,11 @@ export default function App() {
     try { localStorage.setItem('bikecake.ridePanel.v1', v ? '1' : '0'); } catch { /* indisponible */ }
     return v;
   }), []);
+  // En selle : la route d'abord. Le menu (plein écran sur téléphone) se referme à chaque arrivée sur Rouler,
+  // sinon on ne voit que les statistiques par-dessus la 3D. Sur grand écran, il garde son état (il est à côté).
+  useEffect(() => {
+    if (screen === 'ride' && window.innerWidth < 1000) setPanel(false);
+  }, [screen, setPanel]);
   useEffect(() => {
     if (screen !== 'ride') return;
     const k = (e: KeyboardEvent) => {
@@ -414,6 +419,7 @@ export default function App() {
   const goLaunch = () => {
     const l = launch;
     setLaunch(null);
+    setPanel(false);
     if (!l) return;
     l.action?.();
     if (l.startRide && rideRef.current.connected && rideRef.current.ride.state === 'idle' && !rideRef.current.ride.interrupted) rideRef.current.ride.start();
