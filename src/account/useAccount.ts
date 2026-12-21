@@ -7,7 +7,7 @@ import { apply, collect, merge, sameData, type SyncData } from './sync';
 const KEY = 'bikecake.account.v1';
 const PULLED = 'bikecake.accountPulled';
 
-export interface AccountSession { token: string; id: string; created?: number }
+export interface AccountSession { token: string; id: string; created?: number; name?: string }
 
 function loadSession(): AccountSession | null {
   try {
@@ -49,10 +49,12 @@ export const ERRORS: Record<string, string> = {
   bad_origin: 'Cette page n’est pas sur le domaine de BikeCake.',
   accounts_disabled: 'Les comptes ne sont pas encore ouverts.',
   unsupported: 'Ce navigateur ne gère pas les clés d’accès : utilise un code de liaison.',
+  name_taken: 'Ce nom est déjà pris : choisis-en un autre.',
+  bad_name: 'Le nom a de 2 à 20 caractères : lettres, chiffres, espace, - _ . ’',
   network: 'Pas de connexion au serveur. Vérifie le réseau et réessaie.',
 };
 
-type SessionBody = { token?: string; account?: { id: string; created?: number }; data?: SyncData | null; error?: string };
+type SessionBody = { token?: string; account?: { id: string; created?: number; name?: string }; data?: SyncData | null; error?: string };
 type Result = { ok: boolean; error?: string };
 const fromException = (e: unknown): string => {
   const n = (e as { name?: string })?.name;
@@ -100,7 +102,7 @@ export function useAccount(opts: { busy: () => boolean }) {
   const pullMerge = useCallback(async (s: AccountSession, server?: SyncData | null): Promise<boolean> => {
     let data = server;
     if (data === undefined) {
-      const r = await call<{ data?: SyncData | null }>('/api/account', { token: s.token });
+      const r = await call<{ data?: SyncData | null; account?: { name?: string } }>('/api/account', { token: s.token });
       if (r.status === 401) {
         signOutLocal();
         return false;
@@ -110,6 +112,13 @@ export function useAccount(opts: { busy: () => boolean }) {
         return false;
       }
       data = r.body.data ?? null;
+      // Le nom du compte a pu changer ailleurs
+      const name = r.body.account?.name;
+      if (name !== s.name) {
+        const next = { ...s, name };
+        storeSession(next);
+        setSession((cur) => (cur && cur.token === s.token ? next : cur));
+      }
     }
     const local = collect();
     const merged = merge(data, local);
@@ -151,7 +160,7 @@ export function useAccount(opts: { busy: () => boolean }) {
   /** Session reçue du serveur : on la garde, puis on fusionne les progressions. */
   const opened = useCallback(async (r: { ok: boolean; status: number; body: SessionBody }): Promise<Result> => {
     if (!r.ok || !r.body.token || !r.body.account) return { ok: false, error: r.status === 0 ? 'network' : r.body.error ?? 'network' };
-    const s = { token: r.body.token, id: r.body.account.id, created: r.body.account.created };
+    const s = { token: r.body.token, id: r.body.account.id, created: r.body.account.created, name: r.body.account.name };
     storeSession(s);
     await pullMerge(s, r.body.data ?? null);
     setSession(s);
@@ -187,6 +196,24 @@ export function useAccount(opts: { busy: () => boolean }) {
     return opened(await call<SessionBody>('/api/auth/login/verify', { method: 'POST', body: JSON.stringify({ challengeId: o.body.challengeId, response }) }));
   }, [opened]);
 
+  /** Ce nom est-il libre ? (ou déjà le mien) */
+  const checkName = useCallback(async (name: string): Promise<{ ok: boolean; available?: boolean; name?: string; error?: string }> => {
+    const r = await call<{ available?: boolean; name?: string; error?: string }>('/api/auth/name', { method: 'POST', token: session?.token, body: JSON.stringify({ name }) });
+    if (!r.ok) return { ok: false, error: r.status === 0 ? 'network' : r.body.error ?? 'network' };
+    return { ok: true, available: !!r.body.available, name: r.body.name };
+  }, [session]);
+
+  /** Change le nom du compte (il doit être libre). */
+  const rename = useCallback(async (name: string): Promise<Result> => {
+    if (!session) return { ok: false, error: 'network' };
+    const r = await call<{ account?: { name?: string }; error?: string }>('/api/account/name', { method: 'POST', token: session.token, body: JSON.stringify({ name }) });
+    if (!r.ok || !r.body.account) return { ok: false, error: r.status === 0 ? 'network' : r.body.error ?? 'network' };
+    const next = { ...session, name: r.body.account.name };
+    storeSession(next);
+    setSession(next);
+    return { ok: true };
+  }, [session]);
+
   /** Code de liaison pour relier un autre appareil (connecté seulement). */
   const linkCode = useCallback(async (): Promise<{ code: string; expires: number } | null> => {
     if (!session) return null;
@@ -215,7 +242,7 @@ export function useAccount(opts: { busy: () => boolean }) {
   }, [session, signOutLocal]);
 
   return {
-    enabled, session, syncedAt, syncError, signOut, remove, createKey, signIn, linkCode, joinWithCode,
+    enabled, session, syncedAt, syncError, signOut, remove, createKey, signIn, linkCode, joinWithCode, checkName, rename,
     /** Clés d'accès possibles sur ce navigateur (pas dans Bluefy, par exemple). */
     passkeys: typeof window !== 'undefined' && browserSupportsWebAuthn(),
     /** Envoie tout de suite (fin de sortie, garage…). */

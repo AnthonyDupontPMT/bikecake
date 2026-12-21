@@ -25,7 +25,7 @@ const KEY = { id: 'cle-1', publicKey: 'pk', counter: 0 };
 describe('comptes : clés d’accès', () => {
   it('première clé : un compte est créé ; une clé déjà connue est refusée', async () => {
     const { core } = setup();
-    const a = ok(await core.addCredential(KEY));
+    const a = ok(await core.addCredential(KEY, undefined, 'Anthony'));
     expect(a.creds).toEqual(['cle-1']);
     expect((await core.credential('cle-1'))?.accountId).toBe(a.id);
     expect((await core.addCredential(KEY)) as object).toMatchObject({ error: 'already_registered' });
@@ -33,7 +33,7 @@ describe('comptes : clés d’accès', () => {
 
   it('une clé de plus pour le compte connecté (autre appareil)', async () => {
     const { core } = setup();
-    const a = ok(await core.addCredential(KEY));
+    const a = ok(await core.addCredential(KEY, undefined, 'Anthony'));
     const b = ok(await core.addCredential({ ...KEY, id: 'cle-2' }, a.id));
     expect(b.id).toBe(a.id);
     expect(b.creds).toEqual(['cle-1', 'cle-2']);
@@ -62,7 +62,7 @@ describe('comptes : codes de liaison', () => {
 
   it('relie un appareil au compte, une seule fois, pendant 10 minutes', async () => {
     const { core, tick, kv } = setup();
-    const a = ok(await core.addCredential(KEY));
+    const a = ok(await core.addCredential(KEY, undefined, 'Anthony'));
     const { code } = await core.createLink(a);
     expect(JSON.stringify([...kv.map.keys()])).not.toContain(code);
     const r = ok(await core.useLink(formatLinkCode(code).toLowerCase(), 'ip'));
@@ -84,7 +84,7 @@ describe('comptes : codes de liaison', () => {
 describe('comptes : session et données', () => {
   it('lire, enregistrer (taille et format contrôlés), se déconnecter', async () => {
     const { core, kv } = setup();
-    const a = ok(await core.addCredential(KEY));
+    const a = ok(await core.addCredential(KEY, undefined, 'Anthony'));
     const token = await core.newSession(a.id);
     expect(JSON.stringify([...kv.map.keys()])).not.toContain(token);
     const s = ok(await core.session(`Bearer ${token}`));
@@ -101,7 +101,7 @@ describe('comptes : session et données', () => {
 
   it('supprimer son compte efface ses clés, ses données et ses sessions', async () => {
     const { core } = setup();
-    const a = ok(await core.addCredential(KEY));
+    const a = ok(await core.addCredential(KEY, undefined, 'Anthony'));
     const t1 = await core.newSession(a.id);
     const t2 = await core.newSession(a.id);
     const s = ok(await core.session(`Bearer ${t1}`));
@@ -112,9 +112,44 @@ describe('comptes : session et données', () => {
 
   it('session expirée au bout de 180 jours', async () => {
     const { core, tick } = setup();
-    const a = ok(await core.addCredential(KEY));
+    const a = ok(await core.addCredential(KEY, undefined, 'Anthony'));
     const token = await core.newSession(a.id);
     tick(181 * 24 * 3600_000);
     expect((await core.session(`Bearer ${token}`)) as object).toMatchObject({ status: 401 });
+  });
+});
+
+describe('comptes : noms uniques', () => {
+  it('normalise le nom ; majuscules et accents ne comptent pas', async () => {
+    const { normalizeName } = await import('./accountsCore');
+    expect(normalizeName('  Léa   Martin ')).toEqual({ display: 'Léa Martin', key: 'leamartin' });
+    expect(normalizeName('LEA-martin')?.key).toBe('leamartin');
+    for (const bad of ['a', '', '   ', '<script>', 'x'.repeat(21), '-abc', 42]) expect(normalizeName(bad)).toBeNull();
+  });
+
+  it('un nom pris ne peut pas servir à un autre compte ; on le garde en se renommant', async () => {
+    const { core } = setup();
+    const a = ok(await core.addCredential({ ...KEY }, undefined, 'Léa'));
+    expect(a.name).toBe('Léa');
+    expect((await core.addCredential({ ...KEY, id: 'cle-2' }, undefined, 'lea')) as object).toMatchObject({ error: 'name_taken', status: 409 });
+    expect(ok(await core.nameAvailable('LÉA'))).toEqual({ name: 'LÉA', available: false });
+    expect(ok(await core.nameAvailable('Léa', a.id)).available).toBe(true);
+    expect(ok(await core.nameAvailable('Sam')).available).toBe(true);
+    const b = ok(await core.addCredential({ ...KEY, id: 'cle-3' }, undefined, 'Sam'));
+    expect((await core.rename(b, 'léa')) as object).toMatchObject({ error: 'name_taken' });
+    const a2 = ok(await core.rename(a, 'Léa la grimpeuse'));
+    expect(a2.name).toBe('Léa la grimpeuse');
+    // l'ancien nom est libéré
+    expect(ok(await core.nameAvailable('Léa')).available).toBe(true);
+  });
+
+  it('un nouveau compte sans nom valable est refusé ; supprimer le compte libère le nom', async () => {
+    const { core } = setup();
+    expect((await core.addCredential({ ...KEY })) as object).toMatchObject({ error: 'bad_name' });
+    const a = ok(await core.addCredential({ ...KEY }, undefined, 'Noé'));
+    const t = await core.newSession(a.id);
+    const s = ok(await core.session(`Bearer ${t}`));
+    await core.remove(s.account, s.key);
+    expect(ok(await core.nameAvailable('noe')).available).toBe(true);
   });
 });

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Logo } from './Logo';
 
 interface Props {
+  nameLocked?: boolean;
   name: string;
   weightKg: number;
   ftp: number;
@@ -57,7 +58,7 @@ export function Onboarding(p: Props) {
             <p className="muted small">Pour la vitesse virtuelle (poids) et les séances (FTP). Modifiable plus tard dans les Réglages.</p>
             <div className="form-grid">
               <label htmlFor="ob-name">Ton nom</label>
-              <input id="ob-name" className="text" value={name} maxLength={20} placeholder="Cycliste" onChange={(e) => setName(e.target.value)} />
+              <input id="ob-name" className="text" value={name} maxLength={20} placeholder="Cycliste" readOnly={!!p.nameLocked} onChange={(e) => setName(e.target.value)} />
               <label htmlFor="ob-weight">Poids (kg)</label>
               <input id="ob-weight" className="text" type="number" inputMode="numeric" value={weight} onChange={(e) => setWeight(e.target.value)} />
               <label htmlFor="ob-ftp">FTP (W)</label>

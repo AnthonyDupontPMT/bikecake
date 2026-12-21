@@ -5,6 +5,8 @@ import { clearAll, exportBackup, importBackup, type Quality } from '../settings'
 import type { Profile } from '../online/client';
 
 interface Props {
+  /** Connecté à un compte : le nom est celui du compte (Profil → Compte pour le changer). */
+  nameLocked?: boolean;
   profile: Profile;
   onProfile: (p: Partial<Profile>) => void;
   weightKg: number;
@@ -74,7 +76,7 @@ export function Settings(p: Props) {
         <h3>Profil</h3>
         <div className="form-grid">
           <label htmlFor="set-name">Nom</label>
-          <input id="set-name" className="text" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
+          <input id="set-name" className="text" value={name} maxLength={20} readOnly={!!p.nameLocked} title={p.nameLocked ? 'Nom du compte : Profil → Compte pour le changer' : undefined} onChange={(e) => setName(e.target.value)} />
           <label htmlFor="set-weight">Poids (kg)</label>
           <input id="set-weight" className="text" type="number" inputMode="numeric" min={30} max={200} value={weight} onChange={(e) => setWeight(e.target.value)} />
           <label htmlFor="set-ftp">FTP (W)</label>

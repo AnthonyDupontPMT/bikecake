@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ERRORS, type useAccount } from '../account/useAccount';
 import { Confirm } from './Confirm';
+import { NameField, type NameState } from './NameField';
 
 type Account = ReturnType<typeof useAccount>;
 
@@ -16,6 +17,9 @@ export function AccountCard({ account, name }: { account: Account; name: string 
   const [link, setLink] = useState<{ code: string; expires: number } | null>(null);
   const [now, setNow] = useState(Date.now());
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [newName, setNewName] = useState(name === 'Cycliste' ? '' : name);
+  const [nameState, setNameState] = useState<NameState>('idle');
+  const [renaming, setRenaming] = useState(false);
   useEffect(() => {
     if (!link) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -39,7 +43,19 @@ export function AccountCard({ account, name }: { account: Account; name: string 
     return (
       <section className="card account">
         <h2 className="section-label">Compte</h2>
-        <p><b>Connecté</b>{account.session.created ? <span className="muted small"> · compte créé le {new Date(account.session.created).toLocaleDateString('fr-CA')}</span> : null}</p>
+        <p><b>Connecté</b>{account.session.name ? <> : <b className="account-name">{account.session.name}</b></> : null}{account.session.created ? <span className="muted small"> · compte créé le {new Date(account.session.created).toLocaleDateString('fr-CA')}</span> : null}</p>
+        {!account.session.name || renaming ? (
+          <form className="account-rename" onSubmit={(e) => { e.preventDefault(); if (nameState === 'free') void run(() => account.rename(newName.trim()), 'Nom enregistré.').then(() => setRenaming(false)); }}>
+            <label className="small" htmlFor="account-name">{account.session.name ? 'Nouveau nom' : 'Choisis ton nom de cycliste (il sera unique)'}</label>
+            <NameField id="account-name" value={newName} onChange={setNewName} check={account.checkName} onState={setNameState} mine={account.session.name} />
+            <div className="row">
+              <button className="btn primary small" disabled={busy || nameState !== 'free'}>Enregistrer le nom</button>
+              {account.session.name && <button type="button" className="link" onClick={() => setRenaming(false)}>Annuler</button>}
+            </div>
+          </form>
+        ) : (
+          <button className="link" onClick={() => { setNewName(account.session!.name ?? ''); setRenaming(true); }}>Changer de nom</button>
+        )}
         <p className="muted small" role="status">
           {account.syncError ?? (ago === null ? 'Synchronisation…' : `Progression synchronisée ${ago < 1 ? 'à l’instant' : `il y a ${ago} min`}.`)}
         </p>
@@ -83,10 +99,16 @@ export function AccountCard({ account, name }: { account: Account; name: string 
       <h2 className="section-label">Compte</h2>
       <p className="muted small">Garde ta progression sur tous tes appareils. Ni mot de passe ni courriel : une clé d’accès (Face ID, Touch ID…) suffit.</p>
       {account.passkeys ? (
-        <div className="row">
-          <button className="btn primary" disabled={busy} onClick={() => void run(() => account.signIn())}>Me connecter</button>
-          <button className="btn" disabled={busy} onClick={() => void run(() => account.createKey(name))}>Créer mon compte</button>
-        </div>
+        <>
+          <div className="row">
+            <button className="btn primary" disabled={busy} onClick={() => void run(() => account.signIn())}>Me connecter</button>
+          </div>
+          <form className="account-create" onSubmit={(e) => { e.preventDefault(); if (nameState === 'free') void run(() => account.createKey(newName.trim())); }}>
+            <label className="small" htmlFor="account-new-name">Ou crée ton compte : ton nom de cycliste</label>
+            <NameField id="account-new-name" value={newName} onChange={setNewName} check={account.checkName} onState={setNameState} />
+            <button className="btn" disabled={busy || nameState !== 'free'}>Créer mon compte</button>
+          </form>
+        </>
       ) : (
         <p className="small">Ce navigateur ne gère pas les clés d’accès. Connecte-toi d’abord sur un autre appareil (Safari ou Chrome), puis « Relier un autre appareil » : tape ici le code affiché.</p>
       )}

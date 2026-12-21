@@ -57,6 +57,7 @@ import type { Target } from './ble/types';
 import { rememberScreen, resumeScreen, setReloadBlocker } from './lazyModule';
 import { useAccount } from './account/useAccount';
 import { AccountCard } from './components/AccountCard';
+import { Welcome } from './components/Welcome';
 
 const STALE_MS = 3000;
 const RIDE_GUARD = 'bikecake.rideGuard';
@@ -124,6 +125,19 @@ export default function App() {
   const routes = useRoutes();
   // Compte (clé d’accès ou code de liaison) : jamais de rechargement pendant une sortie
   const account = useAccount({ busy: () => busyRef.current });
+  // Écran de connexion à l'ouverture (si les comptes sont ouverts sur ce serveur), ou entrée en invité (retenue)
+  const [guest, setGuestState] = useState(() => { try { return localStorage.getItem('bikecake.guest.v1') === '1'; } catch { return false; } });
+  const setGuest = (v: boolean) => {
+    setGuestState(v);
+    try { if (v) localStorage.setItem('bikecake.guest.v1', '1'); else localStorage.removeItem('bikecake.guest.v1'); } catch { /* indisponible */ }
+  };
+  // Se déconnecter (ou compte supprimé) ramène à l'écran de connexion
+  const hadSession = useRef(!!account.session);
+  useEffect(() => {
+    if (hadSession.current && !account.session) setGuest(false);
+    hadSession.current = !!account.session;
+  }, [account.session]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showWelcome = account.enabled === true && !account.session && !guest && !vitrineInUrl;
   const [cdaFactor, setCdaFactor] = useState(1);
   // En ligne ou en course, on roule sur la route : la vitesse suit sa pente, quel que soit le mode du trainer.
   const onRoute = useRef(false);
@@ -178,6 +192,12 @@ export default function App() {
       setPendingJoin(null);
     }
   }, [pendingJoin, routes.selected.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Connecté : le nom du profil est celui du compte, partout (garage, en ligne, accueil…)
+  const accountName = account.session?.name;
+  useEffect(() => {
+    if (accountName && accountName !== online.profile.name) online.setProfile({ name: accountName });
+  }, [accountName, online.profile.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setProfile: typeof online.setProfile = (p) => online.setProfile(accountName ? { ...p, name: accountName } : p);
   // Course programmée des routes ouvertes (toutes les 30 min) : proposée la dernière minute avant le départ.
   let scheduled: OnlineRace | null = null;
   if (online.session?.kind === 'route' && online.status.status === 'online' && routes.selected.source !== 'gpx') {
@@ -568,7 +588,7 @@ export default function App() {
   // Le salon / monde libre : sur la page de préparation, puis à côté de la route pendant qu'on roule
   const onlineCard = (
     <ErrorBoundary name="En ligne">
-      <OnlineCard profile={online.profile} onProfile={online.setProfile} session={online.session} status={online.status} riders={online.riders}
+      <OnlineCard nameLocked={!!accountName} profile={online.profile} onProfile={setProfile} session={online.session} status={online.status} riders={online.riders}
         routeId={routes.selected.id} routeName={routes.selected.name} routeShareable={routes.selected.source !== 'gpx'}
         routeMode myDistanceM={ride.live.distanceM} routeLengthM={routeLength(ride.route)}
         onJoin={online.join} onLeave={online.leave} variant={entry === 'world' ? 'world' : 'private'}
@@ -800,7 +820,7 @@ export default function App() {
         <section className="screen" hidden={screen !== 'garage'} aria-label="Garage">
           <h2 className="screen-title">Garage</h2>
           <ErrorBoundary name="Garage">
-            <Garage profile={online.profile} onProfile={online.setProfile} look={look} onLook={setLook} active={screen === 'garage'}
+            <Garage nameLocked={!!accountName} profile={online.profile} onProfile={setProfile} look={look} onLook={setLook} active={screen === 'garage'}
               realistic={quality === 'photo' || (quality === 'auto' && !(navigator.maxTouchPoints > 0))} />
           </ErrorBoundary>
         </section>
@@ -897,13 +917,14 @@ export default function App() {
         </ErrorBoundary>
       )}
       {showSettings && (
-        <Settings profile={online.profile} onProfile={online.setProfile} weightKg={ride.weightKg} onWeight={ride.setWeight}
+        <Settings nameLocked={!!accountName} profile={online.profile} onProfile={setProfile} weightKg={ride.weightKg} onWeight={ride.setWeight}
           ftp={wo.ftp} onFtp={wo.setFtp} quality={quality} onQuality={(q) => { setQualityState(q); saveQuality(q); }}
           onOnboarding={() => { setShowSettings(false); setShowOnboarding(true); }} onClose={() => setShowSettings(false)} />
       )}
-      {showOnboarding && (
-        <Onboarding name={online.profile.name} weightKg={ride.weightKg} ftp={wo.ftp} hasBluetooth={hasBt} isIOS={isIOS()}
-          onProfile={(n, w, f) => { online.setProfile({ name: n }); ride.setWeight(w); wo.setFtp(f); }}
+      {showWelcome && <Welcome account={account} onGuest={() => setGuest(true)} suggested={online.profile.name} />}
+      {showOnboarding && !showWelcome && (
+        <Onboarding nameLocked={!!accountName} name={online.profile.name} weightKg={ride.weightKg} ftp={wo.ftp} hasBluetooth={hasBt} isIOS={isIOS()}
+          onProfile={(n, w, f) => { setProfile({ name: n }); ride.setWeight(w); wo.setFtp(f); }}
           onConnect={() => s.connectTrainer()} onDemo={s.startDemo} onVitrine={startVitrine}
           onDone={() => { setOnboarded(true); setShowOnboarding(false); }} />
       )}

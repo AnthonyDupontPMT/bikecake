@@ -26,14 +26,26 @@ export const DATA_MAX_BYTES = 100_000;
 /** Alphabet des codes de liaison : sans 0/O, 1/I/L, faciles à lire et à taper. */
 const LINK_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-export interface AccountRec { id: string; created: number; data: Record<string, string> | null; updated: number; creds: string[] }
+export interface AccountRec { id: string; created: number; data: Record<string, string> | null; updated: number; creds: string[]; name?: string }
 export interface CredRec { id: string; accountId: string; publicKey: string; counter: number; transports?: string[]; created: number }
-export interface ChallengeRec { challenge: string; kind: 'register' | 'login'; accountId?: string; userId?: string; expires: number }
+export interface ChallengeRec { challenge: string; kind: 'register' | 'login'; accountId?: string; userId?: string; name?: string; expires: number }
 interface SessionRec { accountId: string; expires: number }
 interface LinkRec { accountId: string; expires: number }
 interface Counter { hourStart: number; n: number }
 
 export type Fail = { error: string; status: number; retryInS?: number };
+
+/**
+ * Nom de cycliste : 2 à 20 caractères (lettres, chiffres, espace, - _ . '), espaces superflus retirés.
+ * Unicité sans tenir compte des majuscules ni des accents : « Léa » et « lea » sont le même nom.
+ */
+export function normalizeName(raw: unknown): { display: string; key: string } | null {
+  if (typeof raw !== 'string') return null;
+  const display = raw.normalize('NFC').trim().replace(/\s+/g, ' ');
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} _.'-]{1,19}$/u.test(display)) return null;
+  const key = display.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[ _.'-]+/g, '');
+  return key.length >= 2 ? { display, key } : null;
+}
 export const isFail = (x: unknown): x is Fail => !!x && typeof x === 'object' && 'error' in x;
 
 const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -94,12 +106,19 @@ export class AccountsCore {
 
   // ---------- Comptes et clés d'accès ----------
   /** Nouveau compte avec sa première clé d'accès, ou clé ajoutée à un compte existant. */
-  async addCredential(cred: Omit<CredRec, 'accountId' | 'created'>, accountId?: string): Promise<AccountRec | Fail> {
+  async addCredential(cred: Omit<CredRec, 'accountId' | 'created'>, accountId?: string, name?: string): Promise<AccountRec | Fail> {
     if (await this.kv.get(`cred:${cred.id}`)) return { error: 'already_registered', status: 409 };
     const now = this.now();
     let account = accountId ? await this.kv.get<AccountRec>(`acct:${accountId}`) : undefined;
     if (accountId && !account) return { error: 'no_session', status: 401 };
-    if (!account) account = { id: `a${randomToken(12)}`, created: now, data: null, updated: 0, creds: [] };
+    if (!account) {
+      // Nouveau compte : son nom, encore libre (vérifié de nouveau ici : quelqu'un a pu le prendre entre-temps)
+      const n = normalizeName(name);
+      if (!n) return { error: 'bad_name', status: 400 };
+      if (await this.kv.get(`name:${n.key}`)) return { error: 'name_taken', status: 409 };
+      account = { id: `a${randomToken(12)}`, created: now, data: null, updated: 0, creds: [], name: n.display };
+      await this.kv.put(`name:${n.key}`, account.id);
+    }
     if (account.creds.length >= 20) return { error: 'too_many_keys', status: 400 };
     account = { ...account, creds: [...account.creds, cred.id] };
     await this.kv.put(`cred:${cred.id}`, { ...cred, accountId: account.id, created: now } satisfies CredRec);
@@ -114,6 +133,29 @@ export class AccountsCore {
   }
   async account(id: string): Promise<AccountRec | undefined> {
     return this.kv.get<AccountRec>(`acct:${id}`);
+  }
+
+  // ---------- Noms ----------
+  /** Le nom est-il libre (ou déjà celui de ce compte) ? */
+  async nameAvailable(raw: unknown, accountId?: string): Promise<{ name: string; available: boolean } | Fail> {
+    const n = normalizeName(raw);
+    if (!n) return { error: 'bad_name', status: 400 };
+    const owner = await this.kv.get<string>(`name:${n.key}`);
+    return { name: n.display, available: !owner || owner === accountId };
+  }
+  /** Change le nom du compte ; l'ancien redevient libre. */
+  async rename(account: AccountRec, raw: unknown): Promise<AccountRec | Fail> {
+    const n = normalizeName(raw);
+    if (!n) return { error: 'bad_name', status: 400 };
+    const owner = await this.kv.get<string>(`name:${n.key}`);
+    if (owner && owner !== account.id) return { error: 'name_taken', status: 409 };
+    const fresh = (await this.kv.get<AccountRec>(`acct:${account.id}`)) ?? account;
+    const old = normalizeName(fresh.name);
+    if (old && old.key !== n.key) await this.kv.delete(`name:${old.key}`);
+    await this.kv.put(`name:${n.key}`, account.id);
+    const next = { ...fresh, name: n.display };
+    await this.kv.put(`acct:${account.id}`, next);
+    return next;
   }
 
   // ---------- Sessions ----------
@@ -177,6 +219,8 @@ export class AccountsCore {
   /** Supprime le compte, ses clés et ses données (les autres sessions deviennent invalides : le compte n'existe plus). */
   async remove(account: AccountRec, sessionKey: string): Promise<void> {
     for (const c of account.creds) await this.kv.delete(`cred:${c}`);
+    const n = normalizeName(account.name);
+    if (n) await this.kv.delete(`name:${n.key}`);
     await this.kv.delete(`acct:${account.id}`);
     await this.kv.delete(sessionKey);
   }

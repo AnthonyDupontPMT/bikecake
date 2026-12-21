@@ -47,7 +47,7 @@ async function exchange(env: Env, params: Record<string, string>): Promise<Respo
 
 async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname;
-  if (path.startsWith('/api/auth/') || path === '/api/account') {
+  if (path.startsWith('/api/auth/') || path === '/api/account' || path.startsWith('/api/account/')) {
     if (!env.ACCOUNTS) return path === '/api/auth/config' ? json({ enabled: false }) : json({ error: 'accounts_disabled' }, 503);
     return env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main')).fetch(req);
   }

@@ -24,7 +24,7 @@ import { AccountsCore, OPTIONS_PER_HOUR, formatLinkCode, isFail, type AccountRec
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const fail = (f: Fail) => json({ error: f.error, retryInS: f.retryInS }, f.status);
-const publicAccount = (a: AccountRec) => ({ id: a.id, created: a.created, keys: a.creds.length });
+const publicAccount = (a: AccountRec) => ({ id: a.id, created: a.created, keys: a.creds.length, name: a.name });
 const session = (token: string, a: AccountRec) => json({ token, account: publicAccount(a), data: a.data, updated: a.updated });
 
 /** Origine attendue : celle de la page, seulement si elle est bien sur ce domaine (la clé est liée au domaine). */
@@ -78,7 +78,14 @@ export class Accounts {
         if (isFail(s)) return fail(s);
         existing = s.account;
       }
-      const name = (typeof input.name === 'string' ? input.name.trim().slice(0, 20) : '') || 'Cycliste';
+      // Nouveau compte : un nom libre est obligatoire ; clé de plus pour un compte connecté : son nom
+      let name = existing?.name ?? 'Cycliste';
+      if (!existing) {
+        const n = await this.core.nameAvailable(input.name);
+        if (isFail(n)) return fail(n);
+        if (!n.available) return json({ error: 'name_taken' }, 409);
+        name = n.name;
+      }
       const options = await generateRegistrationOptions({
         rpName: 'BikeCake',
         rpID: where.rpID,
@@ -88,7 +95,7 @@ export class Accounts {
         authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
         excludeCredentials: existing ? existing.creds.map((id) => ({ id })) : [],
       });
-      const challengeId = await this.core.saveChallenge({ challenge: options.challenge, kind: 'register', accountId: existing?.id });
+      const challengeId = await this.core.saveChallenge({ challenge: options.challenge, kind: 'register', accountId: existing?.id, name: existing ? undefined : name });
       return json({ challengeId, options });
     }
     if (path === '/api/auth/register/verify') {
@@ -110,7 +117,7 @@ export class Accounts {
       const account = await this.core.addCredential({
         id: info.credential.id, publicKey: isoBase64URL.fromBuffer(info.credential.publicKey),
         counter: info.credential.counter, transports: info.credential.transports,
-      }, c.accountId);
+      }, c.accountId, c.name);
       if (isFail(account)) return fail(account);
       return session(await this.core.newSession(account.id), account);
     }
@@ -148,6 +155,15 @@ export class Accounts {
       return session(await this.core.newSession(account.id), account);
     }
 
+    // ---------- Nom : libre ? ----------
+    if (path === '/api/auth/name') {
+      const limited = await this.core.allow('names', ip, 300);
+      if (limited) return fail(limited);
+      const s0 = auth ? await this.core.session(auth) : null;
+      const r = await this.core.nameAvailable(input.name, s0 && !isFail(s0) ? s0.account.id : undefined);
+      return isFail(r) ? fail(r) : json(r);
+    }
+
     // ---------- Code de liaison ----------
     if (path === '/api/auth/link/use') {
       const r = await this.core.useLink(input.code, ip);
@@ -164,6 +180,10 @@ export class Accounts {
     if (path === '/api/auth/logout') {
       await this.core.logout(s.key);
       return json({ ok: true });
+    }
+    if (path === '/api/account/name' && req.method === 'POST') {
+      const r = await this.core.rename(s.account, input.name);
+      return isFail(r) ? fail(r) : json({ account: publicAccount(r) });
     }
     if (path === '/api/account') {
       if (req.method === 'GET') return json({ account: publicAccount(s.account), data: s.account.data, updated: s.account.updated });

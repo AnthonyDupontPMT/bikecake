@@ -1059,3 +1059,23 @@ html.in-ride, html.in-ride body { overflow: hidden; }
 }
 .world-card-btn::after { content: ''; position: absolute; inset: auto 0 0 0; height: 62%; background: linear-gradient(transparent, #0d1620c4); pointer-events: none; }
 .wc-name, .wc-count { z-index: 1; }
+/* Ouverture : connexion ou invité */
+.welcome { position: fixed; inset: 0; z-index: 75; display: grid; place-items: center; padding: 20px; overflow: auto;
+  background: radial-gradient(900px 500px at 10% 0%, #ffd6e4, transparent), radial-gradient(800px 600px at 100% 100%, #d6ecff, transparent), #f6f3ee; }
+.welcome-card { width: min(440px, 100%); background: #fff; border-radius: 28px; padding: 28px 24px; box-shadow: 0 30px 80px #1d212926; display: grid; gap: 14px; animation: pop-in 0.4s ease; }
+.welcome-brand { display: flex; align-items: center; gap: 12px; font-size: 1.9rem; font-weight: 900; letter-spacing: -0.02em; }
+.welcome-brand span { background: linear-gradient(90deg, #ff7aa3, #e0336a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.welcome-brand svg { width: 52px; height: 52px; }
+.welcome-tag { margin: 0; color: var(--muted, #6b7280); }
+.welcome-actions { display: grid; gap: 10px; }
+.welcome-actions .btn.big { width: 100%; }
+.welcome-guest { justify-self: center; margin-top: 4px; font-weight: 700; }
+.welcome-label { font-weight: 700; font-size: 0.9rem; }
+.welcome-note { margin: 0; }
+.name-field { display: grid; gap: 4px; }
+.name-field .text { width: 100%; font-size: 1.05rem; }
+.name-hint { min-height: 1.2em; }
+.name-ok { color: #16a37a; font-weight: 700; }
+.name-bad { color: #c0392b; font-weight: 600; }
+.account-rename, .account-create { display: grid; gap: 8px; margin: 8px 0; }
+.account-name { color: #e0336a; }

@@ -29,6 +29,8 @@ interface Props {
   onRideNow?: () => void;
   /** Monde libre (route ouverte à tous) ou salon privé (code). */
   variant: 'world' | 'private';
+  /** Connecté à un compte : le nom est celui du compte. */
+  nameLocked?: boolean;
 }
 
 const STATUS: Record<OnlineStatus, string> = {
@@ -78,7 +80,7 @@ export function OnlineCard(p: Props) {
 
       <label className="small muted" htmlFor="pseudo">Votre nom</label>
       <div className="row">
-        <input id="pseudo" className="text short" value={name} maxLength={20} disabled={!!p.session}
+        <input id="pseudo" className="text short" value={name} maxLength={20} disabled={!!p.session} readOnly={!!p.nameLocked} title={p.nameLocked ? 'Nom du compte : Profil → Compte pour le changer' : undefined}
           onChange={(e) => setName(e.target.value)} onBlur={() => p.onProfile({ name: name.trim() || 'Cycliste' })} />
         <span className="colors" role="radiogroup" aria-label="Couleur du maillot">
           {COLORS.map((c) => (

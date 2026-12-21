@@ -48,7 +48,7 @@ function Choice<T extends string>({ label, items, value, onPick }: { label: stri
 }
 
 /** Garage : son cycliste en 3D sur un plateau, et son apparence. */
-export function Garage({ profile, onProfile, look, onLook, realistic, active }: Props) {
+export function Garage({ profile, onProfile, look, onLook, realistic, active, nameLocked }: Props & { nameLocked?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const g = useRef<Garage3D | null>(null);
   const [name, setName] = useState(profile.name);
@@ -101,7 +101,7 @@ export function Garage({ profile, onProfile, look, onLook, realistic, active }: 
         <h2 className="section-label">Ton cycliste</h2>
         <div className="garage-row">
           <label className="garage-label" htmlFor="garage-name">Nom</label>
-          <input id="garage-name" className="text" value={name} maxLength={20}
+          <input id="garage-name" className="text" value={name} maxLength={20} readOnly={!!nameLocked} title={nameLocked ? 'Nom du compte : Profil → Compte pour le changer' : undefined}
             onChange={(e) => setName(e.target.value)} onBlur={() => onProfile({ name: name.trim() || 'Cycliste' })}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
         </div>

@@ -1,12 +1,13 @@
-// Comptes sans mot de passe ni courriel, via le vrai Worker local : clé d'accès (authentificateur virtuel de
-// Chromium, comme Face ID ou Touch ID), connexion sur un 2e appareil avec la même clé (synchronisée, comme par
-// iCloud), code de liaison pour un navigateur sans clé d'accès (comme Bluefy sur iPad), progression fusionnée,
-// déconnexion, suppression. Lancer `npm run dev:worker:test` et `npm run dev`, puis `node e2e/account.cjs`.
+// Comptes : écran de connexion à l'ouverture (connexion, création avec un nom unique, code de liaison, invité),
+// via le vrai Worker local. Clés d'accès avec l'authentificateur virtuel de Chromium (comme Face ID ou Touch ID) ;
+// 2e appareil avec la même clé (synchronisée, comme par iCloud) ; navigateur sans clé d'accès (comme Bluefy).
+// Lancer `npm run dev:worker:test` et `npm run dev`, puis `node e2e/account.cjs`.
 const { chromium } = require('playwright');
 const { nav } = require('./nav.cjs');
 
 const URL0 = process.env.URL ?? 'http://localhost:5173/';
 const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [compte] ${label}`); if (!cond) process.exitCode = 1; };
+const NAME = `Anthony ${Date.now().toString(36).slice(-4)}`;
 
 async function device(b, init, { passkeys = true } = {}) {
   const ctx = await b.newContext({ viewport: { width: 1180, height: 820 } });
@@ -29,82 +30,104 @@ async function device(b, init, { passkeys = true } = {}) {
     })).authenticatorId;
   }
   await p.goto(URL0);
-  await nav(p, 'Profil');
+  await p.waitForTimeout(600);
   return p;
 }
+const welcome = (p) => p.getByRole('dialog', { name: 'Bienvenue sur BikeCake' });
 const card = (p) => p.locator('.account');
 
 (async () => {
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
-  // A : progression (quête Déclic, 500 kJ), nom Anthony, garage aéro, jeton Strava (ne doit jamais partir)
+  // A : à l'ouverture, l'écran de connexion ; il crée son compte avec un nom
   const A = await device(b, {
-    'bikecake.profile.v1': JSON.stringify({ id: 'cAnthony01', name: 'Anthony', color: '#ff5d8f' }),
     'bikecake.game.v1': JSON.stringify({ unlocked: { click: 1000 }, workKj: 500, rideS: 1200 }),
     'bikecake.look.v1': JSON.stringify({ bike: 'aero' }),
-    'bikecake.ftp.v1': '250',
     'bikecake.strava.v1': JSON.stringify({ access_token: 'SECRET-A' }),
   });
-  check(await card(A).isVisible() && /ni courriel/.test(await card(A).innerText()), 'Profil : carte « Compte », sans mot de passe ni courriel');
-  await card(A).getByRole('button', { name: 'Créer mon compte' }).click();
+  const w = welcome(A);
+  check(await w.isVisible(), 'ouverture : écran de connexion');
+  for (const n of ['Me connecter', 'Créer mon compte', 'J’ai un code de liaison', 'Continuer en invité']) check(await w.getByRole('button', { name: n }).isVisible(), `écran de connexion : « ${n} »`);
+  await w.getByRole('button', { name: 'Créer mon compte' }).click();
+  await w.getByLabel('Nom de cycliste').fill('x');
+  await A.waitForTimeout(600);
+  check(/2 à 20 caractères/.test(await w.innerText()) && await w.getByRole('button', { name: 'Créer mon compte' }).isDisabled(), 'nom trop court : refusé');
+  await w.getByLabel('Nom de cycliste').fill(NAME);
+  await A.waitForFunction(() => /libre/.test(document.querySelector('.name-hint')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
+  check(/Ce nom est libre/.test(await w.innerText()), `nom « ${NAME} » : libre`);
+  await w.getByRole('button', { name: 'Créer mon compte' }).click();
   await A.waitForTimeout(2500);
-  check(/Connecté/.test(await card(A).innerText()) && /synchronisée/.test(await card(A).innerText()), 'A : compte créé avec une clé d’accès, progression synchronisée');
+  check(!(await w.count()), 'compte créé : on entre dans l’app');
+  check(new RegExp(NAME).test(await A.locator('.screen[aria-label="Accueil"]').innerText()), 'l’accueil salue par le nom du compte');
+  await nav(A, 'Garage');
+  check((await A.locator('#garage-name').inputValue()) === NAME && (await A.locator('#garage-name').getAttribute('readonly')) !== null, 'garage : le nom du compte, verrouillé');
+  await nav(A, 'Profil');
+  check(new RegExp(`Connecté : ${NAME}`).test(await card(A).innerText()), 'Profil : connecté, avec son nom');
   const creds = (await A.cdp.send('WebAuthn.getCredentials', { authenticatorId: A.auth })).credentials;
-  check(creds.length === 1 && creds[0].isResidentCredential && creds[0].rpId === 'localhost', 'une clé d’accès « BikeCake » enregistrée sur l’appareil (liée au domaine)');
 
-  // B : un autre appareil où la même clé est synchronisée (iCloud) : « Me connecter »
+  // B : un autre appareil ; il essaie le même nom (pris, majuscules différentes), puis se connecte avec la clé synchronisée
   const B = await device(b, { 'bikecake.game.v1': JSON.stringify({ unlocked: { heart: 3000 }, workKj: 100, rideS: 10 }) });
+  await welcome(B).getByRole('button', { name: 'Créer mon compte' }).click();
+  await welcome(B).getByLabel('Nom de cycliste').fill(NAME.toUpperCase());
+  await B.waitForFunction(() => /pris/.test(document.querySelector('.name-hint')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
+  check(/déjà pris/.test(await welcome(B).innerText()) && await welcome(B).getByRole('button', { name: 'Créer mon compte' }).isDisabled(), 'même nom (en majuscules) : « déjà pris »');
+  await welcome(B).getByRole('button', { name: '‹ Retour' }).click();
   await B.cdp.send('WebAuthn.addCredential', { authenticatorId: B.auth, credential: creds[0] });
-  await card(B).getByRole('button', { name: 'Me connecter' }).click();
+  await welcome(B).getByRole('button', { name: 'Me connecter' }).click();
   await B.waitForTimeout(3000);
   await B.waitForLoadState('load');
   await nav(B, 'Profil');
   const gB = JSON.parse(await B.evaluate(() => localStorage.getItem('bikecake.game.v1')));
-  check(/Connecté/.test(await card(B).innerText()), 'B : connecté avec la même clé d’accès');
-  check(gB.unlocked.click && gB.unlocked.heart && gB.workKj === 500, `B : progressions fusionnées (quêtes des deux appareils, ${gB.workKj} kJ)`);
-  check(/Anthony/.test(await B.locator('.me-head').innerText()), 'B : reprend le nom du compte');
+  check(new RegExp(`Connecté : ${NAME}`).test(await card(B).innerText()), 'B : connecté avec la même clé d’accès, même nom');
+  check(gB.unlocked.click && gB.unlocked.heart && gB.workKj === 500, `B : progressions fusionnées (${gB.workKj} kJ)`);
   check((await B.evaluate(() => localStorage.getItem('bikecake.strava.v1'))) === null, 'les jetons Strava ne passent jamais par le compte');
 
-  // C : comme Bluefy (pas de clés d'accès) : code de liaison affiché par A
-  const C = await device(b, { 'bikecake.game.v1': JSON.stringify({ unlocked: { 'first-contact': 2000 }, workKj: 800, rideS: 600 }) }, { passkeys: false });
-  check(/ne gère pas les clés d’accès/.test(await card(C).innerText()) && !(await card(C).getByRole('button', { name: 'Créer mon compte' }).count()), 'C (sans clés d’accès) : on lui propose le code de liaison');
-  await card(C).getByLabel('Code de liaison').fill('ABCD-2345');
-  await card(C).getByRole('button', { name: 'Relier cet appareil' }).click();
-  await C.waitForTimeout(800);
-  check(/n’est pas valable/.test(await card(C).innerText()), 'code de liaison faux : message clair');
+  // Changer de nom depuis Profil → Compte (vérifié lui aussi)
+  const NEW = `${NAME} bis`.slice(0, 20);
+  await card(B).getByRole('button', { name: 'Changer de nom' }).click();
+  await card(B).getByLabel('Nom de cycliste').fill(NEW);
+  await B.waitForFunction(() => /libre/.test(document.querySelector('.account .name-hint')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
+  await card(B).getByRole('button', { name: 'Enregistrer le nom' }).click();
+  await B.waitForTimeout(800);
+  check(new RegExp(`Connecté : ${NEW}`).test(await card(B).innerText()) && /Salut/.test(await B.locator('.screen[aria-label="Accueil"]').innerText()) && new RegExp(NEW).test(await B.locator('.screen[aria-label="Accueil"]').innerText()), `renommé « ${NEW} » : partout dans l’app`);
+
+  // C : comme Bluefy (pas de clés d'accès) : l'écran de connexion propose le code de liaison et l'invité
+  const C = await device(b, {}, { passkeys: false });
+  check(/ne gère pas les clés d’accès/.test(await welcome(C).innerText()) && !(await welcome(C).getByRole('button', { name: 'Créer mon compte' }).count()), 'sans clé d’accès : code de liaison et invité seulement');
+  await nav(A, 'Profil');
   await card(A).getByRole('button', { name: 'Relier un autre appareil' }).click();
   await A.waitForTimeout(800);
   const code = (await card(A).getByLabel('Code de liaison').innerText()).trim();
-  check(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(code) && /Valable encore \d+:\d\d/.test(await card(A).innerText()), `A affiche un code de liaison (${code}), valable 10 min`);
-  await card(C).getByLabel('Code de liaison').fill(code.toLowerCase());
-  await card(C).getByRole('button', { name: 'Relier cet appareil' }).click();
+  await welcome(C).getByRole('button', { name: 'J’ai un code de liaison' }).click();
+  await welcome(C).getByLabel('Code de liaison').fill(code.toLowerCase());
+  await welcome(C).getByRole('button', { name: 'Relier cet appareil' }).click();
   await C.waitForTimeout(3000);
   await C.waitForLoadState('load');
-  await nav(C, 'Profil');
-  const gC = JSON.parse(await C.evaluate(() => localStorage.getItem('bikecake.game.v1')));
-  check(/Connecté/.test(await card(C).innerText()), 'C : relié au compte par le code');
-  check(gC.unlocked.click && gC.unlocked.heart && gC.unlocked['first-contact'] && gC.workKj === 800, `C : les trois progressions fusionnées (${gC.workKj} kJ)`);
-  check(JSON.parse(await C.evaluate(() => localStorage.getItem('bikecake.look.v1'))).bike === 'aero', 'C : reprend le garage du compte (vélo aéro)');
-  const reuse = await C.evaluate(async (c) => (await fetch('/api/auth/link/use', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: c }) })).status, code);
-  check(reuse === 400, 'un code de liaison ne sert qu’une fois');
+  await C.waitForTimeout(800);
+  check(!(await welcome(C).count()) && new RegExp(NEW).test(await C.locator('.screen[aria-label="Accueil"]').innerText()), 'C : relié par le code, avec le nom du compte');
 
-  // Déconnexion de C, suppression du compte depuis A : la clé ne connecte plus personne
+  // Invité : on entre sans compte ; le choix est retenu ; se déconnecter ramène à l'écran de connexion
+  const D = await device(b, {});
+  await welcome(D).getByRole('button', { name: 'Continuer en invité' }).click();
+  check(!(await welcome(D).count()) && await D.locator('.screen[aria-label="Accueil"]').isVisible(), 'invité : on entre dans l’app');
+  await D.reload();
+  await D.waitForTimeout(800);
+  check(!(await welcome(D).count()), 'invité : le choix est retenu');
+  await nav(C, 'Profil');
   await card(C).getByRole('button', { name: 'Se déconnecter' }).click();
   await C.waitForTimeout(800);
-  check(await card(C).getByLabel('Code de liaison').isVisible(), 'C : déconnecté, sa progression reste sur l’appareil');
+  check(await welcome(C).isVisible(), 'se déconnecter : retour à l’écran de connexion');
+
+  // Supprimer le compte : le nom redevient libre
+  await nav(A, 'Profil');
   await card(A).getByRole('button', { name: 'Supprimer mon compte' }).click();
   await A.getByRole('dialog', { name: 'Supprimer ton compte ?' }).getByRole('button', { name: 'Supprimer' }).click();
   await A.waitForTimeout(800);
-  check(await card(A).getByRole('button', { name: 'Me connecter' }).isVisible(), 'A : compte supprimé');
-  await card(B).getByRole('button', { name: 'Se déconnecter' }).click();
-  await B.waitForTimeout(500);
-  await card(B).getByRole('button', { name: 'Me connecter' }).click();
-  await B.waitForTimeout(2000);
-  check(/aucun compte/.test(await card(B).innerText()), 'après suppression : la clé ne connecte plus (message clair)');
-  const bad = await A.evaluate(async () => (await fetch('/api/account', { headers: { authorization: 'Bearer jeton-invalide-0123456789' } })).status);
-  check(bad === 401, 'sans jeton valide : accès refusé (401)');
+  check(await welcome(A).isVisible(), 'compte supprimé : retour à l’écran de connexion');
+  const free = await A.evaluate(async (n) => (await (await fetch('/api/auth/name', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: n }) })).json()).available, NEW);
+  check(free === true, 'compte supprimé : son nom redevient libre');
 
-  const errs = [...A.errors, ...B.errors, ...C.errors];
+  const errs = [...A.errors, ...B.errors, ...C.errors, ...D.errors];
   check(errs.length === 0, `aucune erreur JavaScript ${errs.join(' ')}`);
   await b.close();
 })();

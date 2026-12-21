@@ -78,8 +78,12 @@ Pour le vrai relief d'une route GPX, l'app télécharge les tuiles d'altitude pu
 Tiles, données libres) : la zone est donc connue de ce service ; le tracé lui-même n'est envoyé nulle part.
 Les routes importées avant cette version gardent un relief inventé : les réimporter pour avoir le vrai.
 
-**Compte (facultatif)** : Profil → « Compte » → « Créer mon compte » : une **clé d'accès** (Face ID, Touch ID,
-Windows Hello…) est créée sur l'appareil ; ni mot de passe, ni courriel, ni aucune donnée personnelle. Sur un autre
+**Accueil et compte** : au premier lancement, un écran **Bienvenue** propose « Me connecter », « Créer mon compte »,
+« J'ai un code de liaison » ou « Continuer en invité » (l'invité joue comme avant, sans compte, et peut créer un compte
+plus tard dans Profil → « Compte »). « Créer mon compte » demande un **nom de cycliste** (2 à 20 caractères), vérifié
+en direct : deux comptes ne peuvent pas avoir le même nom (majuscules et accents ignorés). Ce nom est ensuite utilisé
+partout (garage, en ligne, courses) et ne se change que dans Profil → « Compte » → « Changer de nom ». Une **clé
+d'accès** (Face ID, Touch ID, Windows Hello…) est créée sur l'appareil ; ni mot de passe, ni courriel. Sur un autre
 appareil, « Me connecter » (la clé est synchronisée par iCloud ou Google, ou le téléphone à côté la prête). Dans
 **Bluefy** (pas de clés d'accès), « Relier un autre appareil » sur un appareil connecté affiche un **code de
 liaison** (8 caractères, 10 minutes, usage unique) à taper dans Bluefy. Ton niveau, tes quêtes, ton garage, ta FTP,
