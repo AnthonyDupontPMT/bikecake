@@ -86,6 +86,7 @@ export function World3D({ route, state, hud, quality, initialView, game, overlay
   const [progress, setProgress] = useState('Chargement de la 3D…');
   const [failed, setFailed] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const lastLoss = useRef(0);
   const [immersive, setImmersive] = useState(false);
   const [fps, setFps] = useState(0);
 
@@ -113,7 +114,16 @@ export function World3D({ route, state, hud, quality, initialView, game, overlay
           if (cancelled) return;
           setProgress(m);
           if (m) setWorld3DState({ state: 'loading', step: m });
-        }, { quality: effective, view: viewRef.current, adaptive: !NO_FALLBACK }),
+        }, { quality: effective, view: viewRef.current, adaptive: !NO_FALLBACK, onContextLost: () => {
+          if (cancelled) return;
+          // iOS a repris la carte graphique : nouvelle toile, nouvelle 3D (une fois par 20 s au plus)
+          setProgress('La 3D repart…');
+          setWorld3DState({ state: 'loading', step: 'contexte graphique perdu, reconstruction' });
+          if (Date.now() - lastLoss.current > 20_000) {
+            lastLoss.current = Date.now();
+            setTimeout(() => setAttempt((n) => n + 1), 600);
+          } else fail(new Error('contexte graphique perdu (mémoire insuffisante)'));
+        } }),
       )
       .then((w) => {
         if (cancelled) return w.dispose();
@@ -173,7 +183,7 @@ export function World3D({ route, state, hud, quality, initialView, game, overlay
 
   return (
     <div ref={box} className={`world${immersive ? ' immersive' : ''}${game ? ' game' : ''}${game && menuOpen ? ' menu-open' : ''}`}>
-      <canvas ref={canvas} className="world-canvas" aria-label="Vue 3D de la Boucle des Collines" />
+      <canvas key={attempt} ref={canvas} className="world-canvas" aria-label="Vue 3D de la Boucle des Collines" />
       {(progress || failed) && (
         <div className={`world-msg${failed ? ' failed' : ''}`} role={failed ? 'alert' : undefined}>
           {failed ?? progress}

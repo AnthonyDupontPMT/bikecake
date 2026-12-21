@@ -98,6 +98,8 @@ export interface WorldOptions {
   /** Faux : ni résolution dynamique ni coupure de l'occlusion (captures en développement). */
   adaptive?: boolean;
   view?: CameraView;
+  /** Le navigateur a retiré la carte graphique à la 3D (mémoire, mise en veille sur iPhone) : à reconstruire. */
+  onContextLost?: () => void;
 }
 
 export async function createWorld(canvas: HTMLCanvasElement, route: Route, getState: () => WorldState, onProgress?: (msg: string) => void, opts: WorldOptions = {}): Promise<World> {
@@ -105,10 +107,20 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
   const photo = opts.quality === 'photo';
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !low, powerPreference: low ? 'low-power' : 'high-performance' });
   // Résolution dynamique (qualité élevée) : sous 28 i/s, on dessine moins de pixels avant de tout simplifier.
-  const maxRatio = low ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+  // Téléphones et tablettes : la vue de jeu est plein écran, on limite les pixels (mémoire graphique d'iOS)
+  const touch = navigator.maxTouchPoints > 0 || /iPhone|iPad|Android/.test(navigator.userAgent);
+  const maxRatio = low ? 1 : Math.min(window.devicePixelRatio || 1, touch ? 1.25 : 1.5);
   let ratio = maxRatio;
   renderer.setPixelRatio(ratio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // Contexte WebGL perdu (iOS le fait quand la mémoire manque, ou au retour de veille) : on le signale pour reconstruire
+  let contextLost = false;
+  const onLost = (e: Event) => {
+    e.preventDefault();
+    contextLost = true;
+    opts.onContextLost?.();
+  };
+  canvas.addEventListener('webglcontextlost', onLost);
   renderer.info.autoReset = false;
   if (!low) {
     // Qualité élevée : rendu « photo » (tons filmiques, ombres douces)
@@ -457,9 +469,14 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     onProgress?.(tw === 'ville' ? 'Construction de la ville…' : tw === 'cote' ? 'La mer, les plages, le phare…' : 'Rochers et chalets…');
     await nextFrame();
     const ctx = { scene, track, low, bounds: { minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, margin }, textures };
-    if (tw === 'ville') buildCity(ctx);
-    else if (tw === 'cote') buildCoast(ctx);
-    else buildMountain(ctx);
+    // Un décor qui échoue (navigateur ancien, mémoire) ne doit pas empêcher de rouler : la route reste
+    try {
+      if (tw === 'ville') buildCity(ctx);
+      else if (tw === 'cote') buildCoast(ctx);
+      else buildMountain(ctx);
+    } catch (err) {
+      console.warn('Décor du monde indisponible', err);
+    }
   }
   // Inventaire du décor (développement : vérifié par les tests)
   const decorInfo: Record<string, number> = {};
@@ -691,6 +708,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
 
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
+    if (contextLost) return;
     if (!active) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
@@ -806,6 +824,7 @@ export async function createWorld(canvas: HTMLCanvasElement, route: Route, getSt
     },
     dispose() {
       cancelAnimationFrame(raf);
+      canvas.removeEventListener('webglcontextlost', onLost);
       scene.traverse((o) => {
         const m = o as THREE.Mesh;
         m.geometry?.dispose?.();

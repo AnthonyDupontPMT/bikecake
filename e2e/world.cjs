@@ -93,6 +93,12 @@ const check = (cond, label) => { console.log(`${cond ? 'OK  ' : 'ÉCHEC'} [3D] $
   await p.getByRole('tab', { name: 'Libre' }).click();
   await p.waitForTimeout(500);
   check((await p.locator('.world').count()) === 1, 'en mode Libre, la 3D reste affichée');
+  // Contexte graphique perdu (iOS, mémoire ou veille) : la 3D repart toute seule, sur une nouvelle toile
+  await p.evaluate(() => { const c = document.querySelector('.world-canvas'); window.__old = c; c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext(); });
+  await p.waitForTimeout(300);
+  check(/repart/.test(await p.locator('.world .world-msg').innerText().catch(() => '')), 'contexte graphique perdu : « La 3D repart… »');
+  await p.waitForFunction(() => !document.querySelector('.world .world-msg'), null, { timeout: 90_000 }).catch(() => {});
+  check(await p.evaluate(() => document.querySelector('.world-canvas') !== window.__old && !document.querySelector('.world .world-msg')), 'contexte graphique perdu : la 3D est reconstruite');
   check(errors.length === 0, `aucune erreur JavaScript ${errors.join(' ')}`);
   if (process.argv[2]) await p.screenshot({ path: `${process.argv[2]}/world-e2e.png` });
   await b.close();
