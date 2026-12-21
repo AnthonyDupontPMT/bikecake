@@ -133,6 +133,51 @@ export const BUILT_IN: Workout[] = [
     ],
   },
   {
+    id: 'chouquette', name: 'Endurance 20 min', builtIn: true,
+    description: 'Endurance courte, 20 min : quand on a peu de temps.',
+    blocks: [
+      { type: 'ramp', durationS: min(4), fromPct: 45, toPct: 65 },
+      { type: 'steady', durationS: min(12), pct: 70 },
+      { type: 'ramp', durationS: min(4), fromPct: 60, toPct: 45 },
+    ],
+  },
+  {
+    id: 'macaron', name: 'Express 20 min', builtIn: true,
+    description: '3 × 2 min au seuil, 1 min de récupération. 20 min.',
+    blocks: [
+      { type: 'ramp', durationS: min(5), fromPct: 45, toPct: 70 },
+      { type: 'intervals', repeat: 3, onS: min(2), onPct: 95, offS: min(1), offPct: 55 },
+      { type: 'ramp', durationS: min(6), fromPct: 60, toPct: 45 },
+    ],
+  },
+  {
+    id: 'cannele', name: 'Tempo 30 min', builtIn: true,
+    description: '2 × 8 min en tempo, 2 min de récupération. 30 min.',
+    blocks: [
+      { type: 'ramp', durationS: min(6), fromPct: 45, toPct: 70 },
+      { type: 'intervals', repeat: 2, onS: min(8), onPct: 85, offS: min(2), offPct: 55 },
+      { type: 'ramp', durationS: min(4), fromPct: 60, toPct: 45 },
+    ],
+  },
+  {
+    id: 'financier', name: 'Pyramide 30 min', builtIn: true,
+    description: '1-2-3-2-1 min de plus en plus fort, puis on redescend. 30 min.',
+    blocks: [
+      { type: 'ramp', durationS: min(6), fromPct: 45, toPct: 70 },
+      { type: 'steady', durationS: min(1), pct: 90 },
+      { type: 'steady', durationS: min(1), pct: 55 },
+      { type: 'steady', durationS: min(2), pct: 100 },
+      { type: 'steady', durationS: min(1), pct: 55 },
+      { type: 'steady', durationS: min(3), pct: 105 },
+      { type: 'steady', durationS: min(1), pct: 55 },
+      { type: 'steady', durationS: min(2), pct: 100 },
+      { type: 'steady', durationS: min(1), pct: 55 },
+      { type: 'steady', durationS: min(1), pct: 90 },
+      { type: 'steady', durationS: min(6), pct: 65 },
+      { type: 'ramp', durationS: min(5), fromPct: 60, toPct: 45 },
+    ],
+  },
+  {
     id: 'pain-perdu', name: 'Récupération active', builtIn: true,
     description: 'Récupération active, 30 min, sans forcer.',
     blocks: [{ type: 'steady', durationS: min(30), pct: 50 }],

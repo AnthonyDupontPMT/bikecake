@@ -39,6 +39,9 @@ describe('Modèle d’entraînement', () => {
       expect(new Set(BUILT_IN.map((x) => x.id)).size).toBe(BUILT_IN.length);
     }
     expect(stressScore(BUILT_IN.find((w) => w.id === 'pain-perdu')!)).toBe(13); // 30 min à 50 %
+    // séances courtes : deux de 20 min, deux de 30 min
+    for (const [id, m] of [['chouquette', 20], ['macaron', 20], ['cannele', 30], ['financier', 30]] as const)
+      expect(totalDuration(BUILT_IN.find((w) => w.id === id)!)).toBe(m * 60);
   });
 });
 
