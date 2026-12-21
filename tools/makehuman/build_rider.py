@@ -5,7 +5,8 @@ Construit le cycliste « Photo » de BikeCake à partir de MakeHuman (données C
 Usage : python3 tools/makehuman/build_rider.py <dossier makehuman/data> <sortie .glb>
 
 Le dossier vient de https://github.com/makehumancommunity/makehuman (makehuman/data :
-3dobjs/base.obj, rigs/default.mhskel, rigs/default_weights.mhw, targets/macrodetails).
+3dobjs/base.obj, rigs/default.mhskel, rigs/default_weights.mhw, targets/macrodetails, et pour le visage
+targets/mouth, targets/eyebrows, targets/cheek).
 
 Étapes :
 1. Corps de base + formes « macro » : homme, 25 ans, musclé, sec (silhouette de cycliste).
@@ -13,6 +14,8 @@ Le dossier vient de https://github.com/makehumancommunity/makehuman (makehuman/d
    et poitrine fusionnés dans leur parent. Pose de repos sans rotation (orientation = identité).
 3. Tenue peinte sur le corps (maillot et cuissard sont moulants) : une primitive par matière
    (peau, maillot, cuissard, chaussettes) pour changer la couleur du maillot à l'exécution.
+3b. Visage peint en couleurs de sommet (sourcils, lèvres, joues, barbe), cheveux courts (cuir chevelu décalé),
+   yeux (sphères d'aide MakeHuman, UV projetées de face).
 4. Export GLB (positions, normales lissées, UV, os, poids ; mètres, y en haut, face vers +z).
 """
 import json
@@ -73,6 +76,22 @@ for r, wr in races.items():
     delta += wr * target(f'{r}-male-young.target')
 V = (V + delta) * SCALE
 
+
+def mask(name):
+    """Zone d'une cible MakeHuman (0 → 1) : les sommets qu'elle déplace, pondérés par le déplacement."""
+    d = np.zeros(len(V))
+    for line in open(DATA / 'targets' / name):
+        if line.startswith('#') or not line.strip():
+            continue
+        i, x, y, z = line.split()
+        d[int(i)] = np.linalg.norm([float(x), float(y), float(z)])
+    return d / d.max()
+
+
+def ss(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
 # ---------------------------------------------------------------- 2. squelette
 skel = json.load(open(DATA / 'rigs/default.mhskel'))
 joint = {name: V[idx].mean(axis=0) for name, idx in skel['joints'].items()}
@@ -113,6 +132,36 @@ for b, lst in wts.items():
 
 # ---------------------------------------------------------------- 3. tenue
 body = [f for f in faces if f[2] == 'body']
+
+# Visage peint dans les couleurs de sommet (multipliées par la teinte de peau choisie) :
+# sourcils, lèvres, joues, barbe de trois jours. Zones tirées des cibles MakeHuman (CC0).
+X, Y, Z = (V[:, k] / SCALE for k in range(3))  # décimètres, comme les seuils ci-dessous
+brow_t = mask('eyebrows/eyebrows-trans-up.target')
+lo = Y[brow_t > 0.05].min()
+brows = ss(0.15, 0.5, brow_t) * ss(lo + 0.13, lo + 0.17, Y) * (1 - ss(lo + 0.25, lo + 0.31, Y)) * ss(0.08, 0.18, abs(X)) * (1 - ss(0.6, 0.7, abs(X)))
+lipm = np.maximum(mask('mouth/mouth-upperlip-volume-incr.target'), mask('mouth/mouth-lowerlip-volume-incr.target'))
+lips = 0.7 * ss(0.2, 0.6, lipm)
+ly0, ly1 = Y[lipm > 0.3].min(), Y[lipm > 0.3].max()
+cheek = 0.5 * ss(0.2, 0.9, np.maximum(mask('cheek/l-cheek-volume-incr.target'), mask('cheek/r-cheek-volume-incr.target')))
+stub = (1 - ss(ly1 + 0.02, ly1 + 0.15, Y)) * ss(ly0 - 0.75, ly0 - 0.45, Y) * (1 - lips) * ss(0.2, 0.6, Z)
+COL = np.ones((len(V), 3))
+COL *= (1 - 0.82 * brows)[:, None]
+COL *= 1 - lips[:, None] * np.array([0.08, 0.4, 0.38])
+COL *= 1 - cheek[:, None] * np.array([0, 0.12, 0.1])
+COL *= 1 - stub[:, None] * np.array([0.42, 0.4, 0.36])
+
+# Cheveux courts : le cuir chevelu, recopié 2,5 mm plus haut. Ligne des cheveux plus basse derrière que devant.
+headv = {v for v, d in vw.items() if max(d.items(), key=lambda x: x[1])[0] in ('head', 'neck03', 'neck02')}
+def hairy(v):
+    if v not in headv:
+        return False
+    x, y, z = X[v], Y[v], Z[v]
+    thr = (lo + 0.62) + ((6.85 - (lo + 0.62)) * (1 - ss(-0.35, 0.75, z)))
+    if abs(x) > 0.66 and y < lo + 0.15 and -0.45 < z < 0.55:  # oreilles et devant des oreilles
+        return False
+    return y > thr
+hair_faces = [(vi, ti, 'hair') for vi, ti, g in body if all(hairy(v) for v in vi)]
+eye_faces = [(vi, ti, g) for vi, ti, g in faces if g in ('helper-l-eye', 'helper-r-eye')]
 dominant = {}
 for v, d in vw.items():
     dominant[v] = max(d.items(), key=lambda x: x[1])[0]
@@ -155,7 +204,7 @@ def base_cls(v):
     if b.startswith(('upperarm', 'shoulder01', 'clavicle')):
         t = along(v, head['upperarm01' + side], head['lowerarm01' + side])
         return 'jersey' if t < 0.5 else 'skin'
-    if b.startswith('spine') or (b.startswith('neck01') and y < neckY + 0.02):
+    if b.startswith('spine') or (b.startswith(('neck01', 'neck02')) and y < neckY + 0.025):
         return 'jersey' if y > hipY + 0.11 else 'shorts'
     if b.startswith(('pelvis', 'root')):
         return 'jersey' if y > hipY + 0.11 else 'shorts'
@@ -165,12 +214,15 @@ def base_cls(v):
     return 'skin'
 
 
-MATS = ['skin', 'jersey', 'shorts', 'sock', 'trim', 'zip']
+MATS = ['skin', 'jersey', 'shorts', 'sock', 'trim', 'zip', 'hair', 'eye']
 prims = {m: [] for m in MATS}
+CLOTH = ['skin', 'jersey', 'shorts', 'sock', 'trim', 'zip']
 for vi, ti, _ in body:
     c = [cls(v) for v in vi]
-    m = max(MATS, key=lambda k: (c.count(k), k in ('zip', 'trim'), k == 'jersey'))
+    m = max(CLOTH, key=lambda k: (c.count(k), k in ('zip', 'trim'), k == 'jersey'))
     prims[m].append((vi, ti))
+prims['hair'] = [(vi, ti) for vi, ti, _ in hair_faces]
+prims['eye'] = [(vi, ti) for vi, ti, _ in eye_faces]
 
 # sommets uniques (sommet, uv) ; normales lissées sur le sommet d'origine (pas de couture visible)
 N = np.zeros_like(V)
@@ -181,26 +233,45 @@ for vi, ti, _ in body:
         N[v] += n
 N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
 
+# Yeux : sphères MakeHuman ; UV projetées de face (+z) pour l'iris dessiné par l'app
+eye_c = {}
+for g in ('helper-l-eye', 'helper-r-eye'):
+    vs = sorted({v for vi, _, gg in eye_faces if gg == g for v in vi})
+    c = V[vs].mean(axis=0)
+    r = np.linalg.norm(V[vs] - c, axis=1).max()
+    for v in vs:
+        eye_c[v] = (c, r)
+
 key = {}
-pos, nrm, uv, jnt, wgt = [], [], [], [], []
+pos, nrm, uv, jnt, wgt, col = [], [], [], [], [], []
 indices = {m: [] for m in MATS}
 for m in MATS:
     for vi, ti in prims[m]:
         ids = []
         for v, t in zip(vi, ti):
-            k = (v, t)
+            k = (m if m in ('hair', 'eye') else '', v, t)
             if k not in key:
                 key[k] = len(pos)
-                pos.append(V[v]); nrm.append(N[v]); uv.append([UV[t][0], 1 - UV[t][1]])
+                if m == 'eye':
+                    c, r = eye_c[v]
+                    n = (V[v] - c) / np.linalg.norm(V[v] - c)
+                    pos.append(V[v]); nrm.append(n); uv.append([0.5 + n[0] * 0.5, 0.5 - n[1] * 0.5])
+                else:
+                    pos.append(V[v] + (N[v] * 0.0025 if m == 'hair' else 0)); nrm.append(N[v]); uv.append([UV[t][0], 1 - UV[t][1]])
+                col.append(COL[v] if m == 'skin' else [1, 1, 1])
                 top = sorted(vw[v].items(), key=lambda x: -x[1])[:4] or [('root', 1.0)]
+                if m == 'eye':
+                    top = [('head', 1.0)]
                 s = sum(w for _, w in top)
                 j = [index[b] for b, _ in top] + [0] * (4 - len(top))
                 w = [w / s for _, w in top] + [0.0] * (4 - len(top))
                 jnt.append(j); wgt.append(w)
             ids.append(key[k])
+        if m == 'eye':  # MakeHuman : sphères tournées vers l'intérieur ? on garde l'ordre, double face dans l'app
+            pass
         indices[m] += [ids[0], ids[1], ids[2]] + ([ids[0], ids[2], ids[3]] if len(ids) == 4 else [])
 
-pos = np.array(pos, np.float32); nrm = np.array(nrm, np.float32); uv = np.array(uv, np.float32)
+pos = np.array(pos, np.float32); nrm = np.array(nrm, np.float32); uv = np.array(uv, np.float32); col = np.array(col, np.float32)
 jnt = np.array(jnt, np.uint8 if len(order) < 256 else np.uint16); wgt = np.array(wgt, np.float32)
 
 # ---------------------------------------------------------------- 4. GLB
@@ -226,13 +297,14 @@ A_NRM = add(nrm, 34962, 5126, 'VEC3')
 A_UV = add(uv, 34962, 5126, 'VEC2')
 A_J = add(jnt, 34962, 5121 if jnt.dtype == np.uint8 else 5123, 'VEC4')
 A_W = add(wgt, 34962, 5126, 'VEC4')
+A_C = add(col, 34962, 5126, 'VEC3')
 primitives, materials = [], []
 for m in MATS:
     if not indices[m]:
         continue
     ia = add(np.array(indices[m], np.uint32), 34963, 5125, 'SCALAR')
     materials.append({'name': m, 'pbrMetallicRoughness': {'baseColorFactor': [1, 1, 1, 1], 'metallicFactor': 0, 'roughnessFactor': 0.6}})
-    primitives.append({'attributes': {'POSITION': A_POS, 'NORMAL': A_NRM, 'TEXCOORD_0': A_UV, 'JOINTS_0': A_J, 'WEIGHTS_0': A_W},
+    primitives.append({'attributes': {'POSITION': A_POS, 'NORMAL': A_NRM, 'TEXCOORD_0': A_UV, 'JOINTS_0': A_J, 'WEIGHTS_0': A_W, **({'COLOR_0': A_C} if m == 'skin' else {})},
                        'indices': ia, 'material': len(materials) - 1})
 
 ibm = []

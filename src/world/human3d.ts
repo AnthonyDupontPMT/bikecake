@@ -14,6 +14,8 @@ export interface HumanTemplate {
   tails: Record<string, [number, number, number]>;
   /** Tête et pieds au repos (pour casque, lunettes, chaussures). */
   headBox: THREE.Box3;
+  /** Yeux au repos (pour placer les lunettes). */
+  eyeBox: THREE.Box3;
   footBox: { L: THREE.Box3; R: THREE.Box3 };
 }
 
@@ -38,9 +40,18 @@ export function loadHuman(): Promise<HumanTemplate> {
         if (sw.getX(i) > 0.5 && pred(bones[si.getX(i)])) b.expandByPoint(v.fromBufferAttribute(pos, i));
       return b;
     };
+    const eyeBox = new THREE.Box3();
+    g.scene.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (!m.isSkinnedMesh || (m.material as THREE.Material).name !== 'eye' || !m.geometry.index) return;
+      const idx = m.geometry.index;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < idx.count; i++) eyeBox.expandByPoint(v.fromBufferAttribute(pos, idx.getX(i)));
+    });
     return {
       scene: g.scene,
       tails,
+      eyeBox,
       headBox: box((n) => n === 'head'),
       footBox: { L: box((n) => n === clean('foot.L') || n === clean('toe1-1.L')), R: box((n) => n === clean('foot.R') || n === clean('toe1-1.R')) },
     };
@@ -50,14 +61,72 @@ export function loadHuman(): Promise<HumanTemplate> {
 
 /** Cibles de la pose, dans le repère du vélo (+x avant, +y haut, +z droite). */
 // Textures de tissu et de peau, générées une fois (répétées sur les UV MakeHuman)
-let shared: { knit: THREE.Texture; pores: THREE.Texture } | null = null;
+let shared: { knit: THREE.Texture; pores: THREE.Texture; eye: THREE.Texture } | null = null;
+
+/** Aérations du casque (carte alpha sur la sphère : u = tour, v = du sommet vers le bord). */
+let vents: THREE.Texture | null = null;
+function ventTexture(): THREE.Texture {
+  if (vents) return vents;
+  const w = 256, h = 128;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = '#000';
+  // fentes longues dans le sens avant-arrière : de part et d'autre de l'axe (u = 0,25 devant, 0,75 derrière)
+  const slot = (u: number, v0: number, v1: number, wd: number) => {
+    g.beginPath();
+    g.roundRect(u * w - wd / 2, v0 * h, wd, (v1 - v0) * h, wd / 2);
+    g.fill();
+  };
+  for (const u of [0.18, 0.22, 0.28, 0.32, 0.68, 0.72, 0.78, 0.82]) slot(u, 0.22, 0.72, 6);
+  for (const u of [0.07, 0.43, 0.57, 0.93]) slot(u, 0.3, 0.62, 5);
+  vents = new THREE.CanvasTexture(c);
+  return vents;
+}
+
+/** Œil vu de face (UV projetées depuis l'avant) : blanc, iris brun strié, pupille, reflet. */
+function eyeTexture(): THREE.Texture {
+  const n = 128;
+  const c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#e9e2da';
+  g.fillRect(0, 0, n, n);
+  const r = n * 0.2;
+  const iris = g.createRadialGradient(n / 2, n / 2, r * 0.3, n / 2, n / 2, r);
+  iris.addColorStop(0, '#6b4a2a');
+  iris.addColorStop(0.7, '#4a3019');
+  iris.addColorStop(1, '#231509');
+  g.fillStyle = iris;
+  g.beginPath();
+  g.arc(n / 2, n / 2, r, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = 'rgba(160,120,70,0.35)';
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    g.beginPath();
+    g.moveTo(n / 2 + Math.cos(a) * r * 0.4, n / 2 + Math.sin(a) * r * 0.4);
+    g.lineTo(n / 2 + Math.cos(a) * r * 0.9, n / 2 + Math.sin(a) * r * 0.9);
+    g.stroke();
+  }
+  g.fillStyle = '#080605';
+  g.beginPath();
+  g.arc(n / 2, n / 2, r * 0.38, 0, Math.PI * 2);
+  g.fill();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 function sharedTextures() {
   if (!shared) {
     const knit = knitNormal();
     knit.repeat.set(90, 90);
     const pores = poreNormal();
     pores.repeat.set(24, 24);
-    shared = { knit, pores };
+    shared = { knit, pores, eye: eyeTexture() };
   }
   return shared;
 }
@@ -95,14 +164,17 @@ export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boo
 
   const mats: THREE.Material[] = [];
   const tex = sharedTextures();
-  const skin = new THREE.MeshPhysicalMaterial({ color: opts.skin ?? '#b97c5a', roughness: 0.5, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color('#ff9f80'), normalMap: tex.pores, normalScale: new THREE.Vector2(0.35, 0.35) });
+  const skin = new THREE.MeshPhysicalMaterial({ color: opts.skin ?? '#b97c5a', vertexColors: true, roughness: 0.5, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color('#ff9f80'), normalMap: tex.pores, normalScale: new THREE.Vector2(0.35, 0.35) });
   const jersey = new THREE.MeshPhysicalMaterial({ color: opts.jersey, roughness: 0.7, sheen: 0.25, sheenRoughness: 0.8, sheenColor: new THREE.Color('#ffffff'), normalMap: tex.knit, normalScale: new THREE.Vector2(0.45, 0.45) });
   const shorts = new THREE.MeshPhysicalMaterial({ color: opts.shorts ?? '#121317', roughness: 0.38, sheen: 0.6, sheenRoughness: 0.35, sheenColor: new THREE.Color('#7a8090'), normalMap: tex.knit, normalScale: new THREE.Vector2(0.2, 0.2) });
   const sock = new THREE.MeshStandardMaterial({ color: opts.socks ?? '#efefea', roughness: 0.9, normalMap: tex.knit, normalScale: new THREE.Vector2(0.6, 0.6) });
   const trim = new THREE.MeshStandardMaterial({ color: '#1c2333', roughness: 0.6 });
   const zip = new THREE.MeshStandardMaterial({ color: '#c9ccd2', roughness: 0.3, metalness: 0.8 });
-  mats.push(skin, jersey, shorts, sock, trim, zip);
-  const byName: Record<string, THREE.Material> = { skin, jersey, shorts, sock, trim, zip };
+  // Cheveux courts (sous le casque) et yeux
+  const hair = new THREE.MeshStandardMaterial({ color: '#2b1d14', roughness: 0.85, normalMap: tex.knit, normalScale: new THREE.Vector2(1.2, 1.2) });
+  const eye = new THREE.MeshPhysicalMaterial({ map: tex.eye, roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02 });
+  mats.push(skin, jersey, shorts, sock, trim, zip, hair, eye);
+  const byName: Record<string, THREE.Material> = { skin, jersey, shorts, sock, trim, zip, hair, eye };
   model.traverse((o) => {
     const m = o as THREE.SkinnedMesh;
     if (!m.isSkinnedMesh) return;
@@ -157,9 +229,10 @@ export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boo
   const hs = hb.getSize(new THREE.Vector3());
   const helmetM = new THREE.MeshPhysicalMaterial({ color: opts.helmet ?? '#f4f1ea', roughness: 0.25, clearcoat: 0.8 });
   const darkM = new THREE.MeshStandardMaterial({ color: '#1d2027', roughness: 0.5 });
-  const lensM = new THREE.MeshPhysicalMaterial({ color: '#10161c', roughness: 0.05, metalness: 0.6, clearcoat: 1 });
+  const lensM = new THREE.MeshPhysicalMaterial({ color: '#2a1f3a', roughness: 0.04, metalness: 0.85, clearcoat: 1, iridescence: 0.8, iridescenceIOR: 1.6, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
+  const foamM = new THREE.MeshStandardMaterial({ color: '#15171c', roughness: 0.95, side: THREE.BackSide });
   const shoeM = new THREE.MeshStandardMaterial({ color: '#f2f2ef', roughness: 0.35 });
-  mats.push(helmetM, darkM, lensM, shoeM);
+  mats.push(helmetM, darkM, lensM, shoeM, foamM);
   const geos: THREE.BufferGeometry[] = [];
   const add = (g: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D) => {
     geos.push(g);
@@ -168,21 +241,45 @@ export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boo
     parent.add(mesh);
     return mesh;
   };
-  const helmet = add(new THREE.SphereGeometry(0.5, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), helmetM, B.head);
   const aero = opts.helmetModel === 'aero';
-  // Casque aéro : coque lisse, allongée vers l'arrière (queue), sans aérations
-  helmet.scale.set(hs.x * (aero ? 1.12 : 1.22), hs.y * (aero ? 0.86 : 0.82), hs.z * (aero ? 1.9 : 1.38));
+  // Casque : coque percée d'aérations (route) ou lisse et allongée (aéro), mousse sombre dessous, sangles
+  const helmet = add(new THREE.SphereGeometry(0.5, 40, 18, 0, Math.PI * 2, 0, Math.PI * 0.56), helmetM, B.head);
+  helmet.scale.set(hs.x * (aero ? 1.12 : 1.2), hs.y * (aero ? 0.86 : 0.8), hs.z * (aero ? 1.9 : 1.36));
   helmet.position.copy(hc).add(new THREE.Vector3(0, hs.y * 0.12, -hs.z * (aero ? 0.32 : 0.08)));
   helmet.rotation.x = aero ? -0.32 : -0.18;
+  const foam = add(new THREE.SphereGeometry(0.47, 32, 14, 0, Math.PI * 2, 0, Math.PI * 0.56), darkM, helmet);
+  foam.material = foamM;
   if (!aero) {
-    const vents = add(new THREE.SphereGeometry(0.505, 28, 6, 0, Math.PI * 2, 0, Math.PI * 0.18), darkM, helmet);
-    vents.scale.setScalar(1);
+    helmetM.alphaMap = ventTexture();
+    helmetM.alphaTest = 0.5;
+    helmetM.side = THREE.DoubleSide;
+  }
+  const strapM = darkM;
+  for (const sx of [-1, 1]) {
+    const pts = [
+      new THREE.Vector3(sx * hs.x * 0.47, hs.y * 0.02, hs.z * 0.02),
+      new THREE.Vector3(sx * hs.x * 0.44, -hs.y * 0.3, hs.z * 0.1),
+      new THREE.Vector3(sx * hs.x * 0.22, -hs.y * 0.5, hs.z * 0.22),
+      new THREE.Vector3(0, -hs.y * 0.53, hs.z * 0.3),
+    ].map((p) => p.add(hc));
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.0035 / scale, 4), strapM, B.head);
   }
   if (opts.glasses !== false) {
-    const glasses = add(new THREE.TorusGeometry(hs.x * 0.56, 0.012, 8, 32, Math.PI * 0.75), lensM, B.head);
-    glasses.rotation.set(Math.PI / 2, 0, Math.PI / 2 + Math.PI * 0.125);
-    glasses.scale.set(1, 1.05, 1.8);
-    glasses.position.copy(hc).add(new THREE.Vector3(0, hs.y * 0.04, hs.z * 0.02));
+    // Lunettes enveloppantes : un écran courbe devant les yeux, deux branches jusqu'aux oreilles
+    const eb = t.eyeBox.clone();
+    const ec = eb.getCenter(new THREE.Vector3()).sub(restHead('head'));
+    const es = eb.getSize(new THREE.Vector3());
+    const R = es.x * 0.5 + 0.03 / scale;
+    const lens = add(new THREE.SphereGeometry(R, 32, 8, Math.PI / 2 - 1.25, 2.5, Math.PI / 2 - 0.24, 0.46), lensM, B.head);
+    lens.scale.set(1, 1, 0.72);
+    lens.position.copy(ec).add(new THREE.Vector3(0, es.y * 0.05, es.z * 0.5 + 0.014 / scale - R * 0.72));
+    const frame = add(new THREE.TorusGeometry(R * Math.cos(0.24), 0.003 / scale, 4, 40, 2.5), darkM, lens);
+    frame.rotation.set(Math.PI / 2, 0, -(Math.PI / 2 - 1.25) + Math.PI);
+    frame.position.y = R * Math.sin(0.24);
+    for (const sx of [-1, 1]) {
+      const arm = add(new THREE.BoxGeometry(0.003 / scale, 0.008 / scale, hs.z * 0.55), darkM, B.head);
+      arm.position.copy(ec).add(new THREE.Vector3(sx * (hs.x * 0.45), es.y * 0.15, -hs.z * 0.2));
+    }
   }
   for (const s of ['L', 'R'] as const) {
     const fb = t.footBox[s];

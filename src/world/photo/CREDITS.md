@@ -22,4 +22,7 @@ Jenelle van Heerden), puis réduites.
 
 `../rider/cyclist.glb` : corps, squelette et poids de **MakeHuman** (CC0, github.com/makehumancommunity/makehuman),
 mis en forme (homme de 25 ans, musclé, sec) et habillé (maillot, cuissard, chaussettes peints sur le corps)
-par `tools/makehuman/build_rider.py`. Casque, lunettes et chaussures sont dessinés par l'app.
+par `tools/makehuman/build_rider.py`. Le visage (sourcils, lèvres, joues, barbe de trois jours) est peint dans les
+couleurs de sommet à partir des zones des cibles MakeHuman (CC0) ; les cheveux courts reprennent le cuir chevelu ;
+les yeux sont les sphères d'aide MakeHuman, avec un iris dessiné par l'app. Casque (aérations, mousse, sangles),
+lunettes enveloppantes et chaussures sont dessinés par l'app.
