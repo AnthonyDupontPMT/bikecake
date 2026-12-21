@@ -14,7 +14,8 @@ targets/mouth, targets/eyebrows, targets/cheek).
    et poitrine fusionnés dans leur parent. Pose de repos sans rotation (orientation = identité).
 3. Tenue peinte sur le corps (maillot et cuissard sont moulants) : une primitive par matière
    (peau, maillot, cuissard, chaussettes) pour changer la couleur du maillot à l'exécution.
-3b. Visage peint en couleurs de sommet (sourcils, lèvres, joues, barbe), cheveux courts (cuir chevelu décalé),
+3b. Bords nets (col, bas du cuissard) : faces découpées le long de lignes lisses.
+   Visage peint en couleurs de sommet (sourcils, lèvres, joues, barbe), cheveux courts (cuir chevelu décalé),
    yeux (sphères d'aide MakeHuman, UV projetées de face).
 4. Export GLB (positions, normales lissées, UV, os, poids ; mètres, y en haut, face vers +z).
 """
@@ -252,10 +253,10 @@ V = list(V); N = list(N); COL = list(COL); UVl = list(UV)
 edge_cache = {}
 
 
-def cut(a, b, ta, tb, level):
-    k = (min(a, b), max(a, b), min(ta, tb), max(ta, tb), level)
+def cut(a, b, ta, tb, f, fid, level):
+    k = (fid, min(a, b), max(a, b), min(ta, tb), max(ta, tb), level)
     if k not in edge_cache:
-        fa, fb = collar_f(V[a]) - level, collar_f(V[b]) - level
+        fa, fb = f(V[a]) - level, f(V[b]) - level
         t = fa / (fa - fb)
         nv = len(V)
         V.append(V[a] + (V[b] - V[a]) * t)
@@ -274,36 +275,60 @@ def cut(a, b, ta, tb, level):
     return edge_cache[k]
 
 
-def clip(poly, level, keep_below):
-    """Sutherland-Hodgman sur une liste de (sommet, uv) : garde la partie sous (ou sur) le niveau."""
+def clip(poly, f, fid, level, keep_below):
+    """Sutherland-Hodgman sur une liste de (sommet, uv) : garde la partie sous (ou sur) le niveau du champ f."""
+    if not poly:
+        return None
     out = []
     for i in range(len(poly)):
         (a, ta), (b, tb) = poly[i], poly[(i + 1) % len(poly)]
-        ia = (collar_f(V[a]) < level) == keep_below
-        ib = (collar_f(V[b]) < level) == keep_below
+        ia = (f(V[a]) < level) == keep_below
+        ib = (f(V[b]) < level) == keep_below
         if ia:
             out.append((a, ta))
         if ia != ib:
-            out.append(cut(a, b, ta, tb, level))
+            out.append(cut(a, b, ta, tb, f, fid, level))
     return out if len(out) >= 3 else None
 
 
-for m in CLOTH:
-    rest = []
-    for vi, ti in prims[m]:
-        if not in_collar(vi):
-            rest.append((vi, ti)); continue
-        poly = list(zip(vi, ti))
-        low = clip(poly, -COLLAR_BAND, True)
-        top = clip(poly, -COLLAR_BAND, False)
-        band = clip(top, 0, True) if top else None
-        skin_part = clip(top, 0, False) if top else None
-        for piece, mat in ((low, 'jersey'), (band, 'trim'), (skin_part, 'skin')):
-            if piece:
-                prims.setdefault('_' + mat, []).append(([v for v, _ in piece], [t for _, t in piece]))
-    prims[m] = rest
-for mat in ('jersey', 'trim', 'skin'):
-    prims[mat] += prims.pop('_' + mat, [])
+def split(region, f, fid, lo, hi, mats):
+    """Faces de la zone découpées en trois le long de deux lignes lisses (f = lo, f = hi) : mats[0] sous lo,
+    mats[1] (liseré) entre les deux, mats[2] au-dessus."""
+    extra = defaultdict(list)
+    for m in CLOTH:
+        rest = []
+        for vi, ti in prims[m]:
+            if not region(vi):
+                rest.append((vi, ti)); continue
+            poly = list(zip(vi, ti))
+            low = clip(poly, f, fid, lo, True)
+            top = clip(poly, f, fid, lo, False)
+            pieces = (low, clip(top, f, fid, hi, True), clip(top, f, fid, hi, False))
+            for piece, mat in zip(pieces, mats):
+                if piece:
+                    extra[mat].append(([v for v, _ in piece], [t for _, t in piece]))
+        prims[m] = rest
+    for mat, lst in extra.items():
+        prims[mat] += lst
+
+
+split(in_collar, collar_f, 'col', -COLLAR_BAND, 0, ('jersey', 'trim', 'skin'))
+
+# Bas du cuissard net, de la même façon : ligne lisse autour de la cuisse (à 70 % de la hanche au genou),
+# bande élastique sombre jusqu'à 78 %, puis la peau.
+for sd in ('.L', '.R'):
+    h0, h1 = head['upperleg01' + sd], head['lowerleg01' + sd]
+    ab = h1 - h0
+
+    def leg_f(p, h0=h0, ab=ab):
+        return float(np.dot(p - h0, ab) / np.dot(ab, ab))
+
+    def in_leg(vi, sd=sd, leg_f=leg_f):
+        return all(dominant.get(v, '').startswith(('upperleg', 'lowerleg')) and dominant.get(v, '').endswith(sd)
+                   and 0.5 < leg_f(V[v]) < 0.95 for v in vi)
+
+    split(in_leg, leg_f, 'leg' + sd, 0.7, 0.78, ('shorts', 'trim', 'skin'))
+
 V = np.array(V); N = np.array(N); COL = np.array(COL); UV = np.array(UVl)
 
 # Yeux : sphères MakeHuman ; UV projetées de face (+z) pour l'iris dessiné par l'app
