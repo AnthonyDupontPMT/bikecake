@@ -10,6 +10,10 @@ const LEVELS: Level[] = ['photo', 'high', 'low'];
 function isTouchDevice() {
   return typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 0 || /iPhone|iPad|Android/.test(navigator.userAgent));
 }
+/** Téléphone : écran tactile et petit côté de moins de 600 px. Sa mémoire graphique est comptée (iOS ferme l'onglet). */
+function isPhone() {
+  return isTouchDevice() && typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600;
+}
 
 /** Développement : ?nofallback garde la qualité choisie même si la 3D rame (captures en rendu logiciel). */
 const NO_FALLBACK = import.meta.env.DEV && typeof location !== 'undefined' && new URLSearchParams(location.search).has('nofallback');
@@ -71,7 +75,8 @@ export function World3D({ route, state, hud, quality, initialView, game, overlay
   };
   // Niveau de départ : celui choisi ; « auto » = Photo sur ordinateur, Belle sur tablette et téléphone.
   // Auto et Photo descendent d'un cran après 8 s sous 24 i/s (Photo → Belle → Légère pour Auto).
-  const start: Level = quality === 'auto' ? (isTouchDevice() ? 'high' : 'photo') : quality;
+  // Auto : Photo sur ordinateur, Belle sur tablette, Légère sur téléphone (vue de jeu plein écran)
+  const start: Level = quality === 'auto' ? (isPhone() ? 'low' : isTouchDevice() ? 'high' : 'photo') : quality;
   const [stepsDown, setStepsDown] = useState(0);
   const floor: Level = quality === 'auto' ? 'low' : quality === 'photo' ? 'high' : start;
   const effective = LEVELS[Math.min(LEVELS.indexOf(start) + stepsDown, LEVELS.indexOf(floor))];

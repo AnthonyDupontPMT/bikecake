@@ -59,6 +59,7 @@ import { useAccount } from './account/useAccount';
 import { AccountCard } from './components/AccountCard';
 
 const STALE_MS = 3000;
+const RIDE_GUARD = 'bikecake.rideGuard';
 
 export default function App() {
   const s = useSensors();
@@ -66,6 +67,24 @@ export default function App() {
   const [target, setTarget] = useState<Target>({ kind: 'free' });
   const [gear, setGear] = useState<number | undefined>(undefined);
   const [quality, setQualityState] = useState<Quality>(loadQuality);
+  // Garde-fou mémoire : si la page a redémarré juste en entrant dans la vue 3D (iOS ferme l'onglet quand la carte
+  // graphique manque de mémoire), on baisse la qualité d'un cran et on le dit.
+  const [crashNotice, setCrashNotice] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      const g = Number(sessionStorage.getItem(RIDE_GUARD)) || 0;
+      sessionStorage.removeItem(RIDE_GUARD);
+      if (!g || Date.now() - g > 120_000) return;
+      const q = loadQuality();
+      const lower: Quality | null = q === 'photo' ? 'high' : q === 'high' || q === 'auto' ? 'low' : null;
+      if (!lower) return;
+      setQualityState(lower);
+      saveQuality(lower);
+      setCrashNotice(`La page a redémarré en ouvrant la 3D : cet appareil manquait de mémoire. Qualité ${lower === 'low' ? '« Légère »' : '« Belle »'} activée (Réglages pour changer).`);
+    } catch {
+      /* sessionStorage indisponible */
+    }
+  }, []);
   // On arrive sur l'accueil ; un lien d'invitation (?groupe=CODE) ouvre directement le salon privé.
   const invited = typeof location !== 'undefined' && new URLSearchParams(location.search).has('groupe');
   const [screen, setScreen] = useState<Screen>(() => (invited ? 'details' : ((resumeScreen() as Screen | null) ?? 'home')));
@@ -303,6 +322,20 @@ export default function App() {
       progress: p.total > 0 ? p.elapsedS / p.total : 0,
     };
   })();
+  // Garde-fou mémoire : posé en entrant dans la vue 3D, retiré après 15 s sans redémarrage de la page
+  useEffect(() => {
+    if (screen !== 'ride') return;
+    try { sessionStorage.setItem(RIDE_GUARD, String(Date.now())); } catch { /* indisponible */ }
+    const clear = () => { try { sessionStorage.removeItem(RIDE_GUARD); } catch { /* indisponible */ } };
+    const t = setTimeout(clear, 15_000);
+    // Rechargement ou départ normal : pas un plantage (« pagehide » n'arrive pas quand iOS tue l'onglet)
+    window.addEventListener('pagehide', clear);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('pagehide', clear);
+      try { sessionStorage.removeItem(RIDE_GUARD); } catch { /* indisponible */ }
+    };
+  }, [screen]);
   // Menu de la sortie (vue de jeu) : fermé par défaut, état retenu ; Échap l'ouvre ou le ferme
   const [panel, setPanelState] = useState(() => { try { return localStorage.getItem('bikecake.ridePanel.v1') === '1'; } catch { return false; } });
   const setPanel = useCallback((f: boolean | ((o: boolean) => boolean)) => setPanelState((o) => {
@@ -694,6 +727,11 @@ export default function App() {
         {/* ---------- Accueil ---------- */}
         <section className="screen" hidden={screen !== 'home'} aria-label="Accueil">
           <SupportBanner />
+          {crashNotice && (
+            <div className="hint crash-notice" role="status">
+              {crashNotice} <button className="link" onClick={() => setCrashNotice(null)}>Compris</button>
+            </div>
+          )}
           <Home name={online.profile.name} color={online.profile.color} xp={game.xp} slices={game.slices} unlocked={game.unlocked}
             rideActive={riding} connected={connected}
             onEntry={(e) => { setEntry(e); go('mode'); }} onRide={() => go('ride')} onGarage={() => go('garage')} onVitrine={startVitrine}

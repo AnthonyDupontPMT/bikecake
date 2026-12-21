@@ -49,6 +49,30 @@ const current = (p) => p.locator('.screen:not([hidden]) .stepper [aria-current="
   check(await p.locator('.screen[aria-label="Rouler"]').isVisible() && /Enregistrement/.test(await p.locator('.ride').innerText()), 'départ rapide : on roule, la sortie s’enregistre');
   await p.waitForTimeout(1500);
   await endRide(p);
+
+  // Garde-fou mémoire : la page redémarre juste après l'entrée en selle (comme iOS quand la mémoire manque)
+  const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const q = await ctx2.newPage();
+  await q.addInitScript(() => {
+    localStorage.setItem('bikecake.onboarded.v1', '1');
+    if (localStorage.getItem('test.crashed') === '1') {
+      // 2e chargement : la page « a planté » en entrant dans la 3D (le garde-fou est resté posé)
+      localStorage.setItem('test.crashed', '2');
+      sessionStorage.setItem('bikecake.rideGuard', String(Date.now()));
+    }
+  });
+  await q.goto(URL0);
+  check(await q.evaluate(() => localStorage.getItem('bikecake.quality.v1')) === null, 'qualité « auto » au départ');
+  await q.evaluate(() => localStorage.setItem('test.crashed', '1'));
+  await q.reload();
+  await q.waitForTimeout(800);
+  check(await q.evaluate(() => localStorage.getItem('bikecake.quality.v1')) === 'low', 'redémarrage en ouvrant la 3D : qualité « Légère » activée');
+  check(/manquait de mémoire/.test(await q.locator('.crash-notice').innerText().catch(() => '')), 'redémarrage : l’app l’explique sur l’accueil');
+  await q.reload();
+  await q.waitForTimeout(500);
+  check(!(await q.locator('.crash-notice').count()), 'rechargement normal : pas d’alerte');
+  await ctx2.close();
+
   check(errors.length === 0, `aucune erreur JavaScript ${errors.join(' ')}`);
   await b.close();
 })();
