@@ -217,7 +217,20 @@ export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boo
     lUpper: len(`upperarm01.${s}`, `lowerarm01.${s}`),
     lFore: len(`lowerarm01.${s}`, `wrist.${s}`),
     fingers: [1, 2, 3, 4, 5].flatMap((f) => [1, 2, 3].map((k) => bone(`finger${f}-${k}.${s}`))).filter(Boolean),
+    hand: handFrame(s),
   });
+  /** Repère de la main au repos : direction (poignet → majeur), travers (index → auriculaire), axe de flexion des doigts. */
+  function handFrame(s: 'L' | 'R') {
+    const d = dirTo(`wrist.${s}`, `finger3-1.${s}`);
+    const a = restHead(`finger5-1.${s}`).sub(restHead(`finger2-1.${s}`));
+    a.addScaledVector(d, -a.dot(d)).normalize();
+    // la paume est du côté du pouce
+    const p = restHead(`finger1-2.${s}`).sub(restHead(`wrist.${s}`));
+    p.addScaledVector(d, -p.dot(d)).addScaledVector(a, -p.dot(a)).normalize();
+    const curl = new THREE.Vector3().crossVectors(d, p).normalize();
+    const rest = new THREE.Matrix4().makeBasis(d, a, new THREE.Vector3().crossVectors(d, a));
+    return { curl, palm: p, restInv: rest.clone().transpose() };
+  }
   const S = { R: side('R'), L: side('L') };
   // Taille : jambes à la mesure du vélo (selle réglée pour ~0,87 m de la hanche à la cheville)
   const scale = 0.87 / (S.L.lThigh + S.L.lShin);
@@ -339,6 +352,14 @@ export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boo
   const upW = new THREE.Vector3();
   const rightW = new THREE.Vector3();
   const rootRest = B.root.position.clone();
+  const HAND_BACK = 0.05;
+  const HAND_UP = 0.02;
+  const THUMB = [0, 0.9, 0.25, 0.1];
+  const hd = new THREE.Vector3();
+  const ha = new THREE.Vector3();
+  const hc3 = new THREE.Vector3();
+  const hm = new THREE.Matrix4();
+  const hq = new THREE.Quaternion();
 
   const pose = (tg: HumanTargets) => {
     const g = root.parent ?? root;
@@ -377,14 +398,27 @@ export function makeHuman(t: HumanTemplate, opts: { jersey: string; shadows: boo
     for (const [i, s] of [[0, 'R'], [1, 'L']] as const) {
       const L = S[s];
       worldPos(L.upper, shW);
-      toW(tg.hoods[i], wTarget);
+      // poignet un peu en arrière et au-dessus de la cocotte : la main l'entoure
+      toW(tg.hoods[i], wTarget).addScaledVector(fwdW, -HAND_BACK).addScaledVector(upW, HAND_UP);
       pole.copy(upW).multiplyScalar(-1).addScaledVector(rightW, i === 0 ? 0.7 : -0.7).addScaledVector(fwdW, -0.3);
       solve2(shW, wTarget, L.lUpper * scale, L.lFore * scale, pole, elbow);
       aim(L.upper, L.upperDir, elbow);
       aim(L.fore, L.foreDir, wTarget);
-      aim(L.wrist, L.wristDir, tmp.copy(wTarget).addScaledVector(fwdW, 0.1).addScaledVector(upW, -0.035));
-      // doigts : flexion autour de l'axe avant de la main au repos (paume tournée vers la cuisse)
-      for (const f of L.fingers) f.quaternion.setFromAxisAngle(Z, (s === 'L' ? -1 : 1) * (f.name.startsWith('finger1') ? 0.35 : 0.9));
+      // main en poignée de main sur la cocotte : doigts vers l'avant et un peu vers le bas, index en haut,
+      // paume vers l'intérieur ; puis les doigts s'enroulent autour de la cocotte, le pouce par-dessus
+      hd.copy(fwdW).addScaledVector(upW, -0.45).normalize();
+      ha.copy(upW).multiplyScalar(-1).addScaledVector(fwdW, -0.25);
+      ha.addScaledVector(hd, -ha.dot(hd)).normalize();
+      hm.makeBasis(hd, ha, hc3.crossVectors(hd, ha)).multiply(L.hand.restInv);
+      hq.setFromRotationMatrix(hm);
+      (L.wrist.parent as THREE.Object3D).getWorldQuaternion(q);
+      L.wrist.quaternion.copy(q.invert().multiply(hq));
+      for (const f of L.fingers) {
+        const k = Number(f.name.match(/finger(\d)-?(\d)/)?.[2] ?? 1);
+        const thumb = f.name.startsWith('finger1');
+        if (thumb) f.quaternion.setFromAxisAngle(L.hand.palm, (s === 'L' ? -1 : 1) * THUMB[k]).premultiply(hq.setFromAxisAngle(L.hand.curl, 0.15));
+        else f.quaternion.setFromAxisAngle(L.hand.curl, [0, 1.05, 1.15, 0.8][k]);
+      }
     }
   };
 

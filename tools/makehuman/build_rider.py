@@ -233,6 +233,79 @@ for vi, ti, _ in body:
         N[v] += n
 N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
 
+# Col net : les faces autour du cou sont découpées le long d'une ligne lisse (plus basse devant), au lieu de
+# suivre les arêtes du maillage (bord en dents de scie). Liseré sombre de 1,2 cm sous la ligne.
+neck_c = head['neck01']
+COLLAR_UP, COLLAR_DROP, COLLAR_BAND = 0.014, 0.016, 0.012
+
+
+def collar_f(p):
+    zn = np.clip((p[2] - neck_c[2]) / 0.06, -1, 1)
+    return p[1] - (neckY + COLLAR_UP - COLLAR_DROP * zn)
+
+
+def in_collar(vi):
+    return all(abs(V[v][0] - neck_c[0]) < 0.11 and abs(V[v][1] - neckY) < 0.07 and dominant.get(v, '').startswith(('neck', 'spine', 'clavicle', 'head')) for v in vi)
+
+
+V = list(V); N = list(N); COL = list(COL); UVl = list(UV)
+edge_cache = {}
+
+
+def cut(a, b, ta, tb, level):
+    k = (min(a, b), max(a, b), min(ta, tb), max(ta, tb), level)
+    if k not in edge_cache:
+        fa, fb = collar_f(V[a]) - level, collar_f(V[b]) - level
+        t = fa / (fa - fb)
+        nv = len(V)
+        V.append(V[a] + (V[b] - V[a]) * t)
+        n = N[a] + (N[b] - N[a]) * t
+        N.append(n / np.linalg.norm(n))
+        COL.append(COL[a] + (COL[b] - COL[a]) * t)
+        w = defaultdict(float)
+        for bn, x in vw[a].items():
+            w[bn] += x * (1 - t)
+        for bn, x in vw[b].items():
+            w[bn] += x * t
+        vw[nv] = w
+        nt = len(UVl)
+        UVl.append(UVl[ta] + (UVl[tb] - UVl[ta]) * t)
+        edge_cache[k] = (nv, nt)
+    return edge_cache[k]
+
+
+def clip(poly, level, keep_below):
+    """Sutherland-Hodgman sur une liste de (sommet, uv) : garde la partie sous (ou sur) le niveau."""
+    out = []
+    for i in range(len(poly)):
+        (a, ta), (b, tb) = poly[i], poly[(i + 1) % len(poly)]
+        ia = (collar_f(V[a]) < level) == keep_below
+        ib = (collar_f(V[b]) < level) == keep_below
+        if ia:
+            out.append((a, ta))
+        if ia != ib:
+            out.append(cut(a, b, ta, tb, level))
+    return out if len(out) >= 3 else None
+
+
+for m in CLOTH:
+    rest = []
+    for vi, ti in prims[m]:
+        if not in_collar(vi):
+            rest.append((vi, ti)); continue
+        poly = list(zip(vi, ti))
+        low = clip(poly, -COLLAR_BAND, True)
+        top = clip(poly, -COLLAR_BAND, False)
+        band = clip(top, 0, True) if top else None
+        skin_part = clip(top, 0, False) if top else None
+        for piece, mat in ((low, 'jersey'), (band, 'trim'), (skin_part, 'skin')):
+            if piece:
+                prims.setdefault('_' + mat, []).append(([v for v, _ in piece], [t for _, t in piece]))
+    prims[m] = rest
+for mat in ('jersey', 'trim', 'skin'):
+    prims[mat] += prims.pop('_' + mat, [])
+V = np.array(V); N = np.array(N); COL = np.array(COL); UV = np.array(UVl)
+
 # Yeux : sphères MakeHuman ; UV projetées de face (+z) pour l'iris dessiné par l'app
 eye_c = {}
 for g in ('helper-l-eye', 'helper-r-eye'):
@@ -269,7 +342,8 @@ for m in MATS:
             ids.append(key[k])
         if m == 'eye':  # MakeHuman : sphères tournées vers l'intérieur ? on garde l'ordre, double face dans l'app
             pass
-        indices[m] += [ids[0], ids[1], ids[2]] + ([ids[0], ids[2], ids[3]] if len(ids) == 4 else [])
+        for j in range(1, len(ids) - 1):
+            indices[m] += [ids[0], ids[j], ids[j + 1]]
 
 pos = np.array(pos, np.float32); nrm = np.array(nrm, np.float32); uv = np.array(uv, np.float32); col = np.array(col, np.float32)
 jnt = np.array(jnt, np.uint8 if len(order) < 256 else np.uint16); wgt = np.array(wgt, np.float32)
