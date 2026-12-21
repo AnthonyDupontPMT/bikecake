@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { importWithRetry } from '../lazyModule';
 import { COLORS } from '../../worker/roomCore';
 import type { Profile } from '../online/client';
 import { BIKES, FRAME_COLORS, HELMETS, HELMET_COLORS, SHORTS_COLORS, SKIN_TONES, SOCKS_COLORS, WHEELS, type Look } from '../look';
-import type { Garage as Garage3D } from '../world/garage3d';
+import { createGarage, type Garage as Garage3D } from '../world/garage3d';
 import { probeWebGL } from '../world/status';
 
 interface Props {
@@ -67,8 +66,8 @@ export function Garage({ profile, onProfile, look, onLook, realistic, active }: 
     }
     let cancelled = false;
     setMsg('Préparation du vélo…');
-    importWithRetry(() => import('../world/garage3d'), { autoReload: false })
-      .then(({ createGarage }) => createGarage(canvas.current!, { jersey: jerseyRef.current, look: lookRef.current, realistic }))
+    Promise.resolve()
+      .then(() => createGarage(canvas.current!, { jersey: jerseyRef.current, look: lookRef.current, realistic }))
       .then((x) => {
         if (cancelled) return x.dispose();
         g.current = x;

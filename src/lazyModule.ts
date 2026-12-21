@@ -52,8 +52,25 @@ export function reloadForModule(): boolean {
   } catch {
     return false; // sans sessionStorage, pas de garde-fou contre une boucle : on ne recharge pas
   }
-  location.reload();
+  // Copies gardées par le service worker ou le navigateur : on les efface, la page repart du réseau
+  void purgeAppCaches().finally(() => location.reload());
   return true;
+}
+
+/** Efface les fichiers de l'app gardés hors ligne (sauf les tuiles de relief) et le service worker. */
+export async function purgeAppCaches(): Promise<void> {
+  try {
+    if (typeof caches !== 'undefined') {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((k) => k !== 'bikecake-dem').map((k) => caches.delete(k)));
+    }
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+  } catch {
+    /* rien à effacer */
+  }
 }
 
 export async function importWithRetry<T>(load: () => Promise<T>, opts: { tries?: number; autoReload?: boolean } = {}): Promise<T> {

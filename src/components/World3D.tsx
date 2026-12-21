@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Route } from '../ride/route';
-import type { World, WorldState } from '../world/world3d';
-import { importWithRetry, reloadForModule } from '../lazyModule';
+// La 3D fait partie du code principal (plus de morceau chargé à part) : Safari garde en mémoire un import raté
+// jusqu'au rechargement de la page, et la 3D se prépare de toute façon dès l'ouverture de l'app.
+import { createWorld, type World, type WorldState } from '../world/world3d';
+import { reloadForModule } from '../lazyModule';
 import { explainWorldError, probeWebGL, setWorld3DState } from '../world/status';
 import { CAMERA_VIEWS, isCameraView, nextView, type CameraView } from '../world/cameras';
 
@@ -113,8 +115,8 @@ export function World3D({ route, state, hud, quality, initialView, game, overlay
       fail(new Error('WebGL 2 absent'));
       return;
     }
-    importWithRetry(() => import('../world/world3d'))
-      .then(({ createWorld }) =>
+    Promise.resolve()
+      .then(() =>
         createWorld(c, route, () => stateRef.current, (m) => {
           if (cancelled) return;
           setProgress(m);
