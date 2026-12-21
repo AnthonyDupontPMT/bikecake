@@ -915,7 +915,8 @@ input.text, .weight input, .ftp input, .block-row input, .block-row select, .rac
 
 /* ---------- v5 : vue de jeu (la sortie en plein écran, tableau de bord par-dessus) ---------- */
 .world.game { position: fixed; inset: 0; height: auto; z-index: 46; border-radius: 0; background: #0e1821; }
-.screen-ride .shell, body:has(.ride-screen:not([hidden]) .world.game) { overflow: hidden; }
+/* Vue de jeu : la page ne défile pas sous la route. Classe posée par l'app (Safari réévalue mal :has() en quittant Rouler) */
+html.in-ride, html.in-ride body { overflow: hidden; }
 .world.game .hud { left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); align-items: center; gap: 8px; }
 .world.game .hud-main { display: flex; align-items: baseline; gap: 4px; padding: 6px 22px 8px; border-radius: 20px;
   background: linear-gradient(180deg, #13212dee, #0b141ccc); box-shadow: 0 10px 30px #0006; border: 1px solid #ffffff1a; }

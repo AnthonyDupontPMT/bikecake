@@ -13,6 +13,8 @@ async function phone(b, gl = 'ok') {
   p.on('pageerror', (e) => p.errors.push(e.message));
   await p.addInitScript((mode) => {
     localStorage.setItem('bikecake.onboarded.v1', '1');
+    // qualité « Belle » : rendu logiciel sans carte graphique (Photo, le défaut, a son propre test)
+    if (!localStorage.getItem('bikecake.quality.v1')) localStorage.setItem('bikecake.quality.v1', 'high');
     if (mode === 'ok') return;
     const orig = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...rest) {

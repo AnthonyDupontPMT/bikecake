@@ -93,6 +93,11 @@ export default function App() {
   const [activity, setActivity] = useState<Activity>('ride');
   // Gardé pour le rechargement automatique (module 3D) : on revient sur l'écran où l'on était.
   useEffect(() => rememberScreen(screen), [screen]);
+  // La page ne défile pas pendant la vue de jeu, et défile de nouveau partout ailleurs
+  useEffect(() => {
+    document.documentElement.classList.toggle('in-ride', screen === 'ride');
+    return () => document.documentElement.classList.remove('in-ride');
+  }, [screen]);
   const [look, setLookState] = useState<Look>(loadLook);
   const setLook = (l: Look) => { setLookState(l); saveLook(l); };
   const go = useCallback((sc: Screen) => {

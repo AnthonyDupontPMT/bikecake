@@ -86,6 +86,22 @@ const current = (p) => p.locator('.screen:not([hidden]) .stepper [aria-current="
   check(!(await q.locator('.crash-notice').count()), 'rechargement normal : pas d’alerte');
   await ctx2.close();
 
+  // Après une sortie, l'accueil défile de nouveau (iPhone : le blocage de la vue de jeu restait actif)
+  const ph = await b.newContext({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
+  const r = await ph.newPage();
+  await r.addInitScript(fake, 'normal');
+  await r.goto(URL0);
+  await r.getByRole('button', { name: /^Rouler : balade sur/ }).click();
+  await passLoading(r);
+  check(await r.evaluate(() => getComputedStyle(document.body).overflow === 'hidden'), 'vue de jeu : la page ne défile pas sous la route');
+  await r.locator('.ride-panel').getByRole('button', { name: '‹ Accueil' }).click();
+  await r.waitForTimeout(300);
+  await r.evaluate(() => window.scrollTo(0, 600));
+  await r.waitForTimeout(200);
+  const y = await r.evaluate(() => ({ y: window.scrollY, html: getComputedStyle(document.documentElement).overflow, body: getComputedStyle(document.body).overflow }));
+  check(y.y > 100 && y.body !== 'hidden' && y.html !== 'hidden', `retour à l’accueil : la page défile de nouveau (${JSON.stringify(y)})`);
+  await ph.close();
+
   check(errors.length === 0, `aucune erreur JavaScript ${errors.join(' ')}`);
   await b.close();
 })();
