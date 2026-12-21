@@ -19,7 +19,7 @@ export interface DeviceInfo {
   batteryPct?: number;
 }
 
-export type TrainerSource = 'ftms' | 'cps' | 'demo';
+export type TrainerSource = 'ftms' | 'cps' | 'demo' | 'phone';
 
 export interface TrainerCapabilities {
   source: TrainerSource;

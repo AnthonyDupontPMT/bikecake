@@ -39,6 +39,8 @@ interface Hud {
   /** Temps de la sortie (s), en vue de jeu. */
   elapsedS?: number;
   cadenceRpm?: number;
+  /** Puissance estimée (téléphone capteur, sans capteur de puissance). */
+  estimated?: boolean;
 }
 
 interface Props {
@@ -196,7 +198,9 @@ export function World3D({ route, state, hud, quality, initialView, game, overlay
       )}
       <div className="hud">
         <div className="hud-main">
+          {hud.estimated && <span className="hud-approx" title="Puissance estimée à partir de la cadence du téléphone">≈</span>}
           <span className="num">{hud.powerW !== undefined ? Math.round(hud.powerW) : '—'}</span><span className="unit">W</span>
+          {hud.estimated && <span className="hud-target">estimée</span>}
           {hud.targetW ? <span className="hud-target">cible {hud.targetW} W</span> : null}
         </div>
         <div className="hud-row hud-stats">

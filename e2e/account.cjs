@@ -143,6 +143,24 @@ const card = (p) => p.locator('.account');
   await ob.getByRole('button', { name: 'Passer cette étape' }).click();
   check(/Ton home trainer/.test(await ob.innerText()), 'profil : « Passer cette étape » mène à l’étape suivante');
 
+  // Téléphone capteur relié par le compte : deux appareils du même compte partagent le même lien
+  const viaAccount = await E.evaluate(() => new Promise((done) => {
+    const tok = JSON.parse(localStorage.getItem('bikecake.account.v1')).token;
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const url = (role) => `${proto}://${location.host}/api/sensor?role=${role}&token=${encodeURIComponent(tok)}`;
+    const screen = new WebSocket(url('display'));
+    screen.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.t === 'c') { done(m.rpm); screen.close(); }
+    };
+    screen.onopen = () => {
+      const phone = new WebSocket(url('sensor'));
+      phone.onopen = () => setTimeout(() => phone.send(JSON.stringify({ t: 'c', rpm: 84, q: 0.9 })), 300);
+    };
+    setTimeout(() => done(null), 8000);
+  }));
+  check(viaAccount === 84, `téléphone capteur relié par le compte : cadence reçue par l’écran (${viaAccount})`);
+
   const errs = [...A.errors, ...B.errors, ...C.errors, ...D.errors, ...E.errors];
   check(errs.length === 0, `aucune erreur JavaScript ${errs.join(' ')}`);
   await b.close();

@@ -4,6 +4,8 @@ import { ZwiftClick } from '../ble/zwiftClick';
 import { BleTrainer, isCancel } from '../ble/bleTrainer';
 import { errMsg } from '../ble/bleSensor';
 import { DemoTrainer } from '../ble/demoTrainer';
+import { PhoneTrainer } from '../sensor/phoneTrainer';
+import type { LinkKey } from '../sensor/link';
 import type { ConnState, DeviceInfo, LogEntry, Metrics, Trainer } from '../ble/types';
 
 const MAX_LOGS = 300;
@@ -128,6 +130,12 @@ export function useSensors() {
   }, [trainerState, trainer]);
 
   const startDemo = useCallback(() => attachTrainer(new DemoTrainer()), [attachTrainer]);
+  /** Sans trainer : un téléphone sur la cuisse donne la cadence (puissance estimée). */
+  const startPhone = useCallback((key: LinkKey, weightKg?: number) => {
+    const t = new PhoneTrainer(key, weightKg);
+    void attachTrainer(t);
+    return t;
+  }, [attachTrainer]);
 
   const disconnectTrainer = useCallback(async () => {
     await trainer?.disconnect();
@@ -177,6 +185,12 @@ export function useSensors() {
         document.body.dispatchEvent(new KeyboardEvent('keydown', { key: dir > 0 ? '+' : '-', bubbles: true }));
         setClickPresses((n) => n + 1);
         setClickInfo({ info: { ...c.info }, version: c.version });
+      };
+      // Flèches et boutons : naviguer dans l'app comme au clavier (A = valider, B = retour, Y = menu, Z = vue)
+      c.onNav = (nb) => {
+        const key = { left: 'ArrowLeft', up: 'ArrowUp', right: 'ArrowRight', down: 'ArrowDown', a: 'Enter', b: 'Escape', y: 'm', z: 'v' }[nb];
+        (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+        setClickPresses((n) => n + 1);
       };
       await c.connect();
       setClickInfo({ info: { ...c.info }, version: c.version });
@@ -230,6 +244,7 @@ export function useSensors() {
     appLog,
     connectTrainer,
     startDemo,
+    startPhone,
     disconnectTrainer,
     connectHrm,
     disconnectHrm,

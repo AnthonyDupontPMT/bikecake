@@ -10,8 +10,9 @@
   "keep_vars": true,
   // Sorties en ligne : une « salle » (Durable Object SQLite, inclus dans l'offre gratuite) par route ou groupe.
   // Comptes (clés d'accès, codes de liaison) : un Durable Object SQLite lui aussi. Rien à configurer.
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "ACCOUNTS", "class_name": "Accounts" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Accounts"] }],
+  // Téléphone capteur (cadence relayée vers l'écran de la sortie) : un troisième, sans stockage.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "ACCOUNTS", "class_name": "Accounts" }, { "name": "SENSORS", "class_name": "SensorLink" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Accounts"] }, { "tag": "v3", "new_sqlite_classes": ["SensorLink"] }],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

@@ -42,7 +42,7 @@ export function Diagnostics({ logs, trainer, onClear, onCopied }: { logs: LogEnt
       <p className="muted small">Version {__APP_VERSION__}</p>
       {caps && (
         <dl className="caps">
-          <dt>Profil</dt><dd>{caps.source === 'ftms' ? 'FTMS (contrôle complet)' : caps.source === 'cps' ? 'Cycling Power (lecture seule)' : 'Démo'}</dd>
+          <dt>Profil</dt><dd>{caps.source === 'ftms' ? 'FTMS (contrôle complet)' : caps.source === 'cps' ? 'Cycling Power (lecture seule)' : caps.source === 'phone' ? 'Téléphone capteur (cadence, puissance estimée)' : 'Démo'}</dd>
           <dt>ERG</dt><dd>{caps.erg ? 'oui' : 'non'}{caps.powerRange && ` · ${caps.powerRange.min}–${caps.powerRange.max} W`}</dd>
           <dt>Pente</dt><dd>{caps.sim ? 'oui' : 'non'}</dd>
           <dt>Résistance</dt><dd>{caps.resistance ? 'oui' : 'non'}{caps.resistanceRange && ` · ${caps.resistanceRange.min}–${caps.resistanceRange.max}`}</dd>

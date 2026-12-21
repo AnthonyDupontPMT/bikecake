@@ -181,6 +181,8 @@ export class Accounts {
       await this.core.logout(s.key);
       return json({ ok: true });
     }
+    // Identifiant seul (pour lier un téléphone capteur au même compte)
+    if (path === '/api/account/id' && req.method === 'GET') return json({ id: s.account.id });
     if (path === '/api/account/name' && req.method === 'POST') {
       const r = await this.core.rename(s.account, input.name);
       return isFail(r) ? fail(r) : json({ account: publicAccount(r) });

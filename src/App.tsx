@@ -41,6 +41,8 @@ import { Garage } from './components/Garage';
 import { loadLook, saveLook, type Look } from './look';
 import { Settings } from './components/Settings';
 import { Onboarding } from './components/Onboarding';
+import { PhoneLink } from './components/PhoneLink';
+import { PhoneSensor } from './components/PhoneSensor';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { isOnboarded, loadQuality, saveQuality, setOnboarded, type Quality } from './settings';
 import { isIOS } from './ble/platform';
@@ -109,6 +111,9 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showEquip, setShowEquip] = useState(false);
   const vitrineInUrl = typeof location !== 'undefined' && new URLSearchParams(location.search).has('vitrine');
+  // Téléphone capteur (?capteur ou ?capteur=CODE) : ce téléphone mesure la cadence pour un autre écran
+  const [sensorMode, setSensorMode] = useState(() => typeof location !== 'undefined' && new URLSearchParams(location.search).has('capteur'));
+  const [phoneLink, setPhoneLink] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(() => !isOnboarded() && !vitrineInUrl);
   const [vitrine, setVitrine] = useState(false);
   const [road, setRoad] = useState<{ grade: number; mode: Mode }>({ grade: 0, mode: 'free' });
@@ -513,7 +518,7 @@ export default function App() {
         title="Home trainer"
         state={s.trainerState}
         info={s.trainer?.info}
-        detail={caps && (caps.source === 'ftms' ? 'Protocole FTMS' : caps.source === 'cps' ? 'Lecture seule (Cycling Power)' : 'Simulation')}
+        detail={caps && (caps.source === 'ftms' ? 'Protocole FTMS' : caps.source === 'cps' ? 'Lecture seule (Cycling Power)' : caps.source === 'phone' ? 'Cadence du téléphone · puissance estimée' : 'Simulation')}
         connectLabel="Rechercher le trainer"
         onConnect={() => s.connectTrainer()}
         onDisconnect={s.disconnectTrainer}
@@ -527,6 +532,7 @@ export default function App() {
               <button className="btn" onClick={s.reconnectKnown}>Reconnecter « {s.knownTrainer} »</button>
             )}
             <button className="btn ghost" onClick={s.startDemo}>Mode démo</button>
+            <button className="btn ghost" onClick={() => setPhoneLink(true)} title="Sans trainer : la cadence vient d’un téléphone sur la cuisse">Téléphone comme capteur</button>
             {hasBt && (
               <button className="link" onClick={() => s.connectTrainer(true)} title="Si le trainer n’apparaît pas dans la liste">
                 Tous les appareils
@@ -621,6 +627,19 @@ export default function App() {
       : s.trainerState === 'disconnected' ? { cls: 'off', text: 'Non connecté' }
         : { cls: 'wait', text: s.trainerState === 'reconnecting' ? 'Reconnexion…' : 'Connexion…' };
 
+  if (sensorMode) {
+    const q = new URLSearchParams(location.search).get('capteur');
+    return (
+      <PhoneSensor token={account.session?.token} accountName={accountName} initialCode={q || undefined}
+        onExit={() => {
+          setSensorMode(false);
+          const u = new URL(location.href);
+          u.searchParams.delete('capteur');
+          history.replaceState(null, '', u);
+        }} />
+    );
+  }
+
   return (
     <div className={`app shell screen-${screen}${connected ? ' is-connected' : ''}`}>
       <header className="topbar">
@@ -665,6 +684,7 @@ export default function App() {
                       ...raceBots.filter((b) => b.finishedAt === undefined).map((b) => ({ id: b.id, name: b.name, color: b.color, d: b.d, v: b.v, at: Date.now() })),
                     ] }}
                   hud={{
+                    estimated: caps?.source === 'phone',
                     powerW: trainerStale ? undefined : m.powerW,
                     speedKmh: ride.live.speedMs * 3.6,
                     gradePct: ride.live.routeGradePct,
@@ -836,6 +856,7 @@ export default function App() {
             <div className="row me-actions">
               <button className="btn small" onClick={() => go('garage')}>Garage</button>
               <button className="btn small ghost" onClick={() => setShowSettings(true)}>Réglages</button>
+              <button className="btn small ghost" onClick={() => setSensorMode(true)}>Ce téléphone sert de capteur</button>
             </div>
           </div>
           <div className="two-col">
@@ -899,6 +920,7 @@ export default function App() {
             route={ride.route}
             state={{ distanceM: ride.live.distanceM, speedMs: ride.live.speedMs, cadenceRpm: trainerStale ? undefined : m.cadenceRpm, powerW: trainerStale ? undefined : m.powerW, ftpW: wo.ftp, color: online.profile.color, look, others: vitrineCompanions }}
             hud={{
+                    estimated: caps?.source === 'phone',
               powerW: trainerStale ? undefined : m.powerW,
               speedKmh: ride.live.speedMs * 3.6,
               gradePct: ride.live.routeGradePct,
@@ -920,6 +942,10 @@ export default function App() {
         <Settings nameLocked={!!accountName} profile={online.profile} onProfile={setProfile} weightKg={ride.weightKg} onWeight={ride.setWeight}
           ftp={wo.ftp} onFtp={wo.setFtp} quality={quality} onQuality={(q) => { setQualityState(q); saveQuality(q); }}
           onOnboarding={() => { setShowSettings(false); setShowOnboarding(true); }} onClose={() => setShowSettings(false)} />
+      )}
+      {phoneLink && (
+        <PhoneLink token={account.session?.token} accountName={accountName} onClose={() => setPhoneLink(false)}
+          onStart={(key) => s.startPhone(key, ride.weightKg)} />
       )}
       {showWelcome && <Welcome account={account} onGuest={() => setGuest(true)} suggested={online.profile.name} />}
       {showOnboarding && !showWelcome && (
