@@ -76,7 +76,7 @@ export default function App() {
       sessionStorage.removeItem(RIDE_GUARD);
       if (!g || Date.now() - g > 120_000) return;
       const q = loadQuality();
-      const lower: Quality | null = q === 'photo' ? 'high' : q === 'high' || q === 'auto' ? 'low' : null;
+      const lower: Quality | null = q === 'photo' || q === 'auto' ? 'high' : q === 'high' ? 'low' : null;
       if (!lower) return;
       setQualityState(lower);
       saveQuality(lower);

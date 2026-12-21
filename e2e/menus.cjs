@@ -79,7 +79,7 @@ const current = (p) => p.locator('.screen:not([hidden]) .stepper [aria-current="
   await q.evaluate(() => localStorage.setItem('test.crashed', '1'));
   await q.reload();
   await q.waitForTimeout(800);
-  check(await q.evaluate(() => localStorage.getItem('bikecake.quality.v1')) === 'low', 'redémarrage en ouvrant la 3D : qualité « Légère » activée');
+  check(await q.evaluate(() => localStorage.getItem('bikecake.quality.v1')) === 'high', 'redémarrage en ouvrant la 3D : qualité « Belle » activée (au lieu de Photo)');
   check(/manquait de mémoire/.test(await q.locator('.crash-notice').innerText().catch(() => '')), 'redémarrage : l’app l’explique sur l’accueil');
   await q.reload();
   await q.waitForTimeout(500);

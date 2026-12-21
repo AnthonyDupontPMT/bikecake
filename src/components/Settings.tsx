@@ -94,7 +94,7 @@ export function Settings(p: Props) {
             <button key={q} role="radio" aria-checked={p.quality === q} className={`btn small${p.quality === q ? ' primary' : ' ghost'}`} onClick={() => p.onQuality(q)}>{label}</button>
           ))}
         </div>
-        <p className="muted small">« Photo » : textures photographiées et lumière du ciel (1,2 Mo de plus à la première fois). « Automatique » choisit Photo sur ordinateur, Belle sur tablette, Légère sur téléphone (la vue de jeu plein écran y demande beaucoup de mémoire), et descend d’un cran si la 3D passe sous 24 images par seconde (Photo aussi, vers Belle).</p>
+        <p className="muted small">« Photo » : textures photographiées et lumière du ciel (1,2 Mo de plus à la première fois). « Automatique » (par défaut) commence en Photo sur tous les appareils, et descend d’un cran si la 3D passe sous 24 images par seconde (Photo aussi, vers Belle).</p>
 
         <h3>Données</h3>
         <p className="muted small">Tout (sorties, séances, routes, records, progression) reste dans ce navigateur. Une sauvegarde permet de le retrouver ailleurs.</p>

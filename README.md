@@ -52,7 +52,7 @@ casque route ou aéro, lunettes, cuissard, chaussettes, teint) avec un aperçu 3
 | **Courses** | Contre **les pâtissiers** (cyclistes virtuels), course de **groupe**, course **programmée** toutes les 30 min. Catégories A–D par W/kg. |
 | **En ligne** | **Monde libre** (route ouverte à tous) ou **salon privé** (code + lien, départ ensemble) ; balade, séance ou course ; les autres apparaissent en 3D ; **aspiration** dans les roues. |
 | **Atelier** | Quêtes, XP, niveaux pâtissiers, parts de gâteau (1 part = 350 kJ). |
-| **Réglages** | Profil, qualité 3D (**photo** : textures photographiées, vrais arbres, cycliste humain réaliste sur un vélo détaillé, lumière du ciel ; belle : ciel réaliste, ombres, cycliste détaillé ; légère pour les appareils modestes), **sauvegarde / restauration** de toutes les données, aide. |
+| **Réglages** | Profil, qualité 3D (**photo**, par défaut sur tous les appareils, qui descend d’un cran si la 3D rame : textures photographiées, vrais arbres, cycliste humain réaliste sur un vélo détaillé, lumière du ciel ; belle : ciel réaliste, ombres, cycliste détaillé ; légère pour les appareils modestes), **sauvegarde / restauration** de toutes les données, aide. |
 
 **Clavier** : `+` / `-` vitesses, `↑` / `↓` consigne (`Maj` = grand pas), `1`–`5` mode, `V` vue suivante.
 **Vues** : bouton 🎥 sur la 3D (aussi en immersion) : poursuite, de côté, de face, première personne, vue du ciel,
